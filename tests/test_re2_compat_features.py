@@ -71,6 +71,11 @@ from tests._support import build_matcher, run_matcher
         (r"\177", "", "\x7f", True),
         (r"[\012]", "", "\n", True),
         (r"a{,2}", "", "a{,2}", True),
+        # A quantifier after \Q...\E repeats its last character only.
+        (r"a\Qbc\E*", "", "abccc", True),
+        (r"a\Qbc\E*", "", "abcbc", False),
+        (r"\Qab\E{2}", "", "abb", True),
+        (r"a\Q\E{2}", "", "aa", True),
         # "*/" and "/*" in the pattern must not break the comment in the C file.
         ("a*/b", "", "aa/b", True),
         ("a/*b*/", "", "a//bb/", True),
@@ -117,6 +122,10 @@ def test_pcaret_unicode_property_compiles() -> None:
         (r"a{2,1}", "min greater than max"),
         (r"a*{2}", "bad repetition operator"),
         (r"a{2}{3}", "bad repetition operator"),
+        (r"a**", "bad repetition operator"),
+        (r"a{2}*", "bad repetition operator"),
+        (r"\Q\E*", "nothing to repeat"),
+        (r"a{99999999999}", "repetition number is too large"),
         (r"[z-a]", "bad character class range"),
         (r"[a-\d]", "bad character class range"),
         (r"(?i-)a", "nothing after -"),

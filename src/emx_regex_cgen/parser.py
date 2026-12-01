@@ -121,6 +121,12 @@ CATEGORY_SPACE = _Const("CATEGORY_SPACE")
 CATEGORY_NOT_SPACE = _Const("CATEGORY_NOT_SPACE")
 
 
+class _Quoted(list):
+    """The literals of a ``\\Q...\\E`` run of two or more characters (or
+    none); only lives inside the parser.  A quantifier after it repeats the
+    last character only, as in re2."""
+
+
 class _FlagDirective:
     """A parsed ``(?flags)`` directive; only lives inside the parser."""
 
@@ -247,18 +253,30 @@ class _Parser:
             if self._quantifier() is not None:
                 raise self._error("nothing to repeat", pos)
             return atom_result
-        quant = self._quantifier()
-        if quant is not None:
+        if isinstance(atom_result, _Quoted) and not atom_result:
+            # An empty "\Q\E" is no atom: "\Q\E*" has nothing to repeat.
             pos = self.pos
-            if self._peek() == "{" and self._quantifier() is not None:
-                # re2 rejects a counted repeat of a repeat ("a*{2}"); taking
-                # "{2}" as literal text would silently change the pattern.
-                raise self._error("bad repetition operator", pos)
-            op, lo, hi = quant
-            if isinstance(atom_result, list):
-                return (op, (lo, hi, atom_result))
-            return (op, (lo, hi, [atom_result]))
-        return atom_result
+            if self._quantifier() is not None:
+                raise self._error("nothing to repeat", pos)
+            return atom_result
+        while self.source.startswith("\\Q\\E", self.pos):
+            self.pos += 4  # "a\Q\E{2}" is "a{2}"
+        quant = self._quantifier()
+        if quant is None:
+            return atom_result
+        pos = self.pos
+        if self._quantifier() is not None:
+            # re2 rejects a repeat of a repeat ("a**", "a*{2}"); taking
+            # "{2}" as literal text would silently change the pattern.
+            raise self._error("bad repetition operator", pos)
+        op, lo, hi = quant
+        if isinstance(atom_result, _Quoted):
+            # "\Qab\E*" repeats the "b" only.
+            *head, last = atom_result
+            return [*head, (op, (lo, hi, [last]))]
+        if isinstance(atom_result, list):
+            return (op, (lo, hi, atom_result))
+        return (op, (lo, hi, [atom_result]))
 
     def _atom(self):
         """Parse a single atom.
@@ -488,7 +506,7 @@ class _Parser:
 
         m = int(m_str)
         if m >= MAXREPEAT:
-            raise OverflowError("the repetition number is too large")
+            raise self._error("the repetition number is too large", saved)
 
         if self._peek() == "}":
             self._advance()
@@ -508,7 +526,7 @@ class _Parser:
                 if n_str:
                     n = int(n_str)
                     if n >= MAXREPEAT:
-                        raise OverflowError("the repetition number is too large")
+                        raise self._error("the repetition number is too large", saved)
                     if n < m:
                         raise self._error("bad repetition operator: min greater than max", saved)
                 if self._peek() == "?":
@@ -773,9 +791,7 @@ class _Parser:
                 self.pos += 2
                 break
             items.append((LITERAL, ord(self._advance())))
-        if not items:
-            return []
-        return items if len(items) > 1 else items[0]
+        return items[0] if len(items) == 1 else _Quoted(items)
 
     def _octal_escape(self, first_digit: str, esc_pos: int) -> int:
         r"""Parse an octal escape.

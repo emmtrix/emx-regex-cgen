@@ -13,8 +13,8 @@
       "case_idx": 492,
       "pattern": "(){2,4294967295}",
       "flags": "",
-      "dfa_error": "OverflowError: the repetition number is too large",
-      "bitnfa_error": "OverflowError: the repetition number is too large"
+      "dfa_error": "error: the repetition number is too large at position 2",
+      "bitnfa_error": "error: the repetition number is too large at position 2"
     },
     {
       "case_idx": 719,
