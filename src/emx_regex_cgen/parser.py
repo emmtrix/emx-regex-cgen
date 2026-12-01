@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import re as _re
 import sys as _sys
+import unicodedata as _unicodedata
 
 from .unicode_data import resolve_property as _resolve_property
 
@@ -56,6 +57,18 @@ def _is_hex(text: str) -> bool:
     """True for a non-empty string of ASCII hex digits (``int(x, 16)`` would
     also take a sign, spaces and underscores)."""
     return bool(text) and all(c in "0123456789abcdefABCDEF" for c in text)
+
+
+# Characters re2 allows in a capture group name: letters, marks, decimal
+# digits and connector punctuation ("_").
+_NAME_CATEGORIES = frozenset({"Lu", "Ll", "Lt", "Lm", "Lo", "Mn", "Mc", "Nd", "Pc"})
+
+
+def _is_group_name(name: str) -> bool:
+    """True for a valid (non-empty) capture group name."""
+    return bool(name) and all(
+        _unicodedata.category(c) in _NAME_CATEGORIES for c in name
+    )
 
 
 class PatternError(_re.error):
@@ -259,11 +272,16 @@ class _Parser:
             if self._quantifier() is not None:
                 raise self._error("nothing to repeat", pos)
             return atom_result
+        # Free-spacing mode allows blanks and comments before a quantifier
+        # ("(?x)a *" is "a*", as in PCRE and Python).
+        self._skip_verbose()
         while self.source.startswith("\\Q\\E", self.pos):
             self.pos += 4  # "a\Q\E{2}" is "a{2}"
+            self._skip_verbose()
         quant = self._quantifier()
         if quant is None:
             return atom_result
+        self._skip_verbose()
         pos = self.pos
         if self._quantifier() is not None:
             # re2 rejects a repeat of a repeat ("a**", "a*{2}"); taking
@@ -347,6 +365,10 @@ class _Parser:
 
             if ch is not None and ch in "imsxU-":
                 return self._flag_group(start_pos)
+            if ch == ")":
+                # "(?)" is an empty flag group in re2.
+                self._advance()
+                return _FlagDirective(0, 0)
 
             # Unknown extension — e.g. ``(?<...)``, ``(?U)``
             raise self._error(
@@ -381,6 +403,8 @@ class _Parser:
             self._advance()
         if self._at_end:
             raise self._error("missing >, unterminated name", name_start)
+        if not _is_group_name(self.source[name_start : self.pos]):
+            raise self._error("bad capture group name", name_start)
         self._advance()  # consume '>'
 
         items = self._regex()
@@ -858,6 +882,8 @@ def parse(pattern: str, flags: int = 0) -> list:
     The parser itself uses MULTILINE (to choose the ``^``/``$`` variant)
     and VERBOSE; the compiler applies IGNORECASE and DOTALL.
     """
+    if not isinstance(pattern, str):
+        raise TypeError(f"pattern must be a str, not {type(pattern).__name__}")
     # Temporarily raise the recursion limit so that deeply nested groups
     # (e.g. 200+ levels) don't hit Python's default ceiling.
     old_limit = _sys.getrecursionlimit()

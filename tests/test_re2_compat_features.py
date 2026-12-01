@@ -76,6 +76,14 @@ from tests._support import build_matcher, run_matcher
         (r"a\Qbc\E*", "", "abcbc", False),
         (r"\Qab\E{2}", "", "abb", True),
         (r"a\Q\E{2}", "", "aa", True),
+        # Free-spacing mode: blanks and comments may precede a quantifier.
+        ("(?x)a *", "", "aaa", True),
+        ("(?x)a {2}", "", "aa", True),
+        ("(?x)a {2}", "", "a{2}", False),
+        ("(?x)a #c\n *", "", "aa", True),
+        # "(?)" is an empty flag group; Unicode letters make a group name.
+        ("(?)a", "", "a", True),
+        ("(?P<\u00e9>a)", "", "a", True),
         # "*/" and "/*" in the pattern must not break the comment in the C file.
         ("a*/b", "", "aa/b", True),
         ("a/*b*/", "", "a//bb/", True),
@@ -122,6 +130,9 @@ def test_pcaret_unicode_property_compiles() -> None:
         (r"a{2,1}", "min greater than max"),
         (r"a*{2}", "bad repetition operator"),
         (r"a{2}{3}", "bad repetition operator"),
+        ("(?x)a* *", "bad repetition operator"),
+        (r"(?P<>a)", "bad capture group name"),
+        (r"(?<a-b>a)", "bad capture group name"),
         (r"a**", "bad repetition operator"),
         (r"a{2}*", "bad repetition operator"),
         (r"\Q\E*", "nothing to repeat"),

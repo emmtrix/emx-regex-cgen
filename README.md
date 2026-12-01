@@ -240,13 +240,15 @@ options:
 
 The accepted syntax and the match semantics follow re2:
 
-- **Groups** — `(…)`, `(?:…)`, `(?P<name>…)` and `(?<name>…)` all group;
+- **Groups** — `(…)`, `(?:…)`, `(?P<name>…)` and `(?<name>…)` all group
+  (a name is letters, digits and `_`, as in re2);
   captures do not exist in a fullmatch automaton.  Lazy quantifiers
   (`*?`, `+?`, …) and the `U` flag are accepted and match the same
   language as their greedy forms.
 - **Inline flags** — `(?i)`, `(?s)`, `(?m)`, `(?x)` and `(?i:…)` /
   `(?-i:…)`.  A bare `(?flags)` applies until the end of the enclosing
-  group, including later alternatives.
+  group, including later alternatives.  Under `(?x)` blanks and `#`
+  comments are ignored, also before a quantifier (`(?x)a *` is `a*`).
 - **Anchors** — `^` / `\A` match at the start of the input, `$` / `\z`
   only at its end (no "before a final `\n`" as in Python or PCRE).  With
   `m`, `^` and `$` also match after / before every `\n`.  `\b` / `\B`

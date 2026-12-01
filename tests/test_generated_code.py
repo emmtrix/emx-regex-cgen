@@ -421,3 +421,8 @@ def test_prefix_must_be_c_identifier(prefix: str) -> None:
         generate_c_code(compile_regex("a"), prefix=prefix)
     with pytest.raises(ValueError, match="prefix"):
         generate_bitnfa_c_code(compile_nfa("a"), prefix=prefix)
+
+
+def test_pattern_must_be_str() -> None:
+    with pytest.raises(TypeError, match="pattern must be a str"):
+        generate(b"a")  # type: ignore[arg-type]
