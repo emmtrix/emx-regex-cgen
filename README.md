@@ -255,8 +255,12 @@ The accepted syntax and the match semantics follow re2:
 - **Character classes** — ranges, escapes, `\p{…}` / `\P{…}` and POSIX
   classes `[[:alpha:]]` / `[[:^alpha:]]` (ASCII, inside a bracket
   expression only).
-- **Not supported** — back-references, look-ahead and look-behind; these
-  raise `PatternError`.
+- **Errors as in re2** — back-references, look-ahead and look-behind,
+  unknown escapes (`\h`, `\R`, `\Z`, …: only ASCII punctuation may be
+  escaped to stand for itself), reversed ranges (`[z-a]`), `{m,n}` with
+  m > n and a counted repeat of a repeat (`a*{2}`) raise `PatternError`.
+- **Repeat counts** — unlike re2, counts above 1000 are accepted; the
+  automaton size limits apply instead.
 
 ### CLI Options
 
