@@ -40,7 +40,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--flags",
         default=_DEFAULTS["flags"],
-        help="Regex flags: i (case-insensitive), s (dot-all), m (multiline), x (verbose)",
+        help="Regex flags: i (case-insensitive), s (dot-all), m (multiline); "
+        "x is accepted and ignored (use inline (?x) for free-spacing)",
     )
     parser.add_argument(
         "--encoding",
