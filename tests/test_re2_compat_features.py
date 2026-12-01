@@ -66,7 +66,6 @@ from tests._support import build_matcher, run_matcher
         ("[^[:alpha:]]", "", "5", True),
         ("[[:^alpha:]x]", "", "x", True),
         # "*/" and "/*" in the pattern must not break the comment in the C file.
-
         ("a*/b", "", "aa/b", True),
         ("a/*b*/", "", "a//bb/", True),
     ],
@@ -99,6 +98,7 @@ def test_pcaret_unicode_property_compiles() -> None:
         (r"(?i)*", "nothing to repeat"),
         (r"a(?i){2}", "nothing to repeat"),
         (r"[[:foo:]]", "unknown POSIX class"),
+        (r"[a-[:digit:]]", "bad character class range"),
     ],
 )
 def test_rejected_patterns(pattern: str, message: str) -> None:

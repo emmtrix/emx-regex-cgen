@@ -530,6 +530,8 @@ class _Parser:
                 and self.source[self.pos + 1] != "]"
             ):
                 self._advance()  # consume '-'
+                if _POSIX_RE.match(self.source, self.pos):
+                    raise self._error("bad character class range")
                 hi_atom = self._cc_atom()
                 if atom[0] is LITERAL and hi_atom[0] is LITERAL:
                     items.append((RANGE, (atom[1], hi_atom[1])))
