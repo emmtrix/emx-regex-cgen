@@ -1,8 +1,8 @@
 """emx-regex-cgen: A regex to C code generator.
 
-Generates portable, static C code that performs fullmatch on a given
-regular expression pattern.  The generated code uses a table-driven DFA
-approach with a branch-free inner loop suitable for auto-vectorisation.
+Generates portable, static C code that performs a fullmatch of a regular
+expression (re2 syntax).  Two engines are available: a table-driven,
+minimised DFA and a bit-parallel position NFA; see :func:`generate`.
 """
 
 from .codegen import generate

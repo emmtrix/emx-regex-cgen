@@ -13,15 +13,16 @@ static C code for embedded and performance-critical applications.
 - **Table-driven DFA** — every regex is compiled to a minimised
   deterministic finite automaton; the generated C code performs a single
   linear scan over the input.
-- **Bit-parallel NFA** — the regex is compiled to a Thompson NFA and
-  simulated with precomputed bitmasks; the hot loop is fully unrolled
+- **Bit-parallel NFA** — the regex is compiled to a position NFA (a
+  Thompson NFA without ε-states) and simulated with precomputed bitmasks; the hot loop is fully unrolled
   with no loops over words. The variant (`uint8`, `uint16`, `uint32`,
   or `uint32_t[N]`) is selected automatically based on the number of
   NFA positions.
 - **No dynamic memory allocation** — all data is `static const`; no
   `malloc`, no `free`.
-- **Branch-free inner loop** — the matching loop contains a single table
-  lookup per byte (DFA) or unrolled bitwise operations (bitnfa).
+- **Simple inner loop** — the matching loop performs a single table
+  lookup per byte (DFA, branch-free unless `early_exit` is set) or one
+  bit test per NFA position (bitnfa); no data-dependent inner loops.
 - **re2 feature set** — supports the same subset of regular expressions
   as Google's [re2](https://github.com/google/re2) library (no
   back-references, no look-around).
@@ -74,6 +75,18 @@ result = generate(r"[\x80-\xff]+", encoding="bytes")
 result = generate(r"hello", engine="bitnfa")
 ```
 
+Invalid or unsupported patterns raise `emx_regex_cgen.PatternError`, a
+subclass of `re.error`; invalid option values raise `ValueError`.
+
+```python
+from emx_regex_cgen import PatternError, generate
+
+try:
+    generate(r"(?<=a)b")
+except PatternError as exc:
+    print(exc)  # look-behind is not supported at position 0
+```
+
 #### `generate()` options
 
 ```python
@@ -97,7 +110,7 @@ Library arguments map directly to the generator settings:
 | Argument | Type | Default | Meaning |
 |----------|------|---------|---------|
 | `pattern` | `str` | - | Regular expression to compile. |
-| `flags` | `str` | `""` | Regex flags: `i` (ignore case), `s` (dot-all), `m` (multiline), `x` (verbose syntax accepted for compatibility). |
+| `flags` | `str` | `""` | Regex flags: `i` (ignore case), `s` (dot-all), `m` (multiline). `x` is accepted and ignored; inline `(?x)` enables free-spacing syntax. |
 | `emit_main` | `bool` | `False` | Include a standalone `main()` function in the generated C code. |
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`. |
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics. |
@@ -153,12 +166,12 @@ emx-regex-cgen --engine bitnfa 'hello' --emit-main -o bitnfa_matcher.c
 
 ```
 usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--prefix PREFIX]
-                  [--flags FLAGS] [--encoding {utf8,bytes}]
-                  [--engine {auto,dfa,bitnfa}]
-                  [--row-dedup {yes,no,auto}]
-                  [--alphabet-compression {yes,no,auto}]
-                  [--size-threshold SIZE_THRESHOLD]
-                  [--early-exit {yes,no}] pattern
+                      [--flags FLAGS] [--encoding {utf8,bytes}]
+                      [--row-dedup {auto,yes,no}]
+                      [--alphabet-compression {auto,yes,no}]
+                      [--size-threshold SIZE_THRESHOLD]
+                      [--early-exit {yes,no}] [--engine {auto,dfa,bitnfa}]
+                      pattern
 
 Generate C code that performs a fullmatch for a regular expression.
 
@@ -166,29 +179,37 @@ positional arguments:
   pattern               Regular expression pattern
 
 options:
-  -o, --output          Output file (default: stdout)
-  --emit-main           Also emit a main() function (exit 0=match, 1=no match, 2=error)
-  --prefix PREFIX       Prefix for all generated C identifiers (default: regex)
-  --flags FLAGS         Regex flags: i (case-insensitive), s (dot-all), m (multiline)
+  -h, --help            show this help message and exit
+  -o, --output OUTPUT   Output file (default: stdout)
+  --emit-main           Also emit a main() function (exit 0=match, 1=no match,
+                        2=error)
+  --prefix PREFIX       Prefix for all generated C identifiers: arrays and
+                        match function (default: regex)
+  --flags FLAGS         Regex flags: i (case-insensitive), s (dot-all), m
+                        (multiline); x is accepted and ignored (use inline
+                        (?x) for free-spacing)
   --encoding {utf8,bytes}
                         Input encoding: utf8 (default, Unicode-aware) or bytes
                         (raw byte semantics)
-  --engine {auto,dfa,bitnfa}
-                        Backend engine: auto (try DFA first, fall back to bitnfa; default),
-                        dfa (table-driven minimised DFA),
-                        bitnfa (bit-parallel NFA)
-  --row-dedup {yes,no,auto}
-                        Transition-row deduplication: yes (always), no (never),
-                        auto (when table exceeds --size-threshold; default). DFA only.
-  --alphabet-compression {yes,no,auto}
-                        Alphabet compression into equivalence classes: yes (always),
-                        no (never), auto (when table exceeds --size-threshold; default).
-                        DFA only.
-  --size-threshold N    Table-size threshold (cells = states × 256) for auto mode
-                        (default: 8192). DFA only.
+  --row-dedup {auto,yes,no}
+                        Transition-row deduplication: yes (always), no
+                        (never), auto (when table exceeds --size-threshold;
+                        default)
+  --alphabet-compression {auto,yes,no}
+                        Alphabet compression into equivalence classes: yes
+                        (always), no (never), auto (when table exceeds --size-
+                        threshold; default)
+  --size-threshold SIZE_THRESHOLD
+                        Table-size threshold (cells = states × 256) for auto
+                        mode (default: 8192)
   --early-exit {yes,no}
-                        Emit early-exit check in DFA loop: yes (break when dead state
-                        is reached), no (always process full input; default). DFA only.
+                        Emit early-exit check inside the DFA loop: yes (break
+                        when dead state is reached), no (always process full
+                        input; default)
+  --engine {auto,dfa,bitnfa}
+                        Backend engine: auto (try DFA first, fall back to
+                        bitnfa; default), dfa (table-driven minimised DFA),
+                        bitnfa (bit-parallel NFA)
 ```
 
 ## Supported Features
@@ -214,6 +235,29 @@ options:
 | Word boundary `\b` / `\B` | `\bword\b` | [word\_boundary.c](tests/golden/word_boundary.c) | [word\_boundary\_bitnfa.c](tests/golden/word_boundary_bitnfa.c) |
 | Unicode property `\p{…}` / `\P{…}` | `\p{Nd}+` | [unicode\_property.c](tests/golden/unicode_property.c) | [unicode\_property\_bitnfa.c](tests/golden/unicode_property_bitnfa.c) |
 
+### Syntax and Semantics
+
+The accepted syntax and the match semantics follow re2:
+
+- **Groups** — `(…)`, `(?:…)`, `(?P<name>…)` and `(?<name>…)` all group;
+  captures do not exist in a fullmatch automaton.  Lazy quantifiers
+  (`*?`, `+?`, …) and the `U` flag are accepted and match the same
+  language as their greedy forms.
+- **Inline flags** — `(?i)`, `(?s)`, `(?m)`, `(?x)` and `(?i:…)` /
+  `(?-i:…)`.  A bare `(?flags)` applies until the end of the enclosing
+  group, including later alternatives.
+- **Anchors** — `^` / `\A` match at the start of the input, `$` / `\z`
+  only at its end (no "before a final `\n`" as in Python or PCRE).  With
+  `m`, `^` and `$` also match after / before every `\n`.  `\b` / `\B`
+  are ASCII word boundaries.  Since the generated function performs a
+  fullmatch, anchors matter where they sit inside the pattern, e.g.
+  `a(?m:$)\nb`.
+- **Character classes** — ranges, escapes, `\p{…}` / `\P{…}` and POSIX
+  classes `[[:alpha:]]` / `[[:^alpha:]]` (ASCII, inside a bracket
+  expression only).
+- **Not supported** — back-references, look-ahead and look-behind; these
+  raise `PatternError`.
+
 ### CLI Options
 
 | Option | Effect | Golden reference |
@@ -221,7 +265,7 @@ options:
 | `--flags i` | Case-insensitive matching | [flag\_ignorecase.c](tests/golden/flag_ignorecase.c) · [bitnfa](tests/golden/flag_ignorecase_bitnfa.c) |
 | `--flags s` | Dot matches `\n` (dot-all) | [flag\_dotall.c](tests/golden/flag_dotall.c) · [bitnfa](tests/golden/flag_dotall_bitnfa.c) |
 | `--flags m` | Multiline anchors | [flag\_multiline.c](tests/golden/flag_multiline.c) · [bitnfa](tests/golden/flag_multiline_bitnfa.c) |
-| `--flags x` | Verbose / free-spacing mode | [flag\_verbose.c](tests/golden/flag_verbose.c) · [bitnfa](tests/golden/flag_verbose_bitnfa.c) |
+| `--flags x` | Accepted and ignored; free-spacing needs inline `(?x)` (as in the golden) | [flag\_verbose.c](tests/golden/flag_verbose.c) · [bitnfa](tests/golden/flag_verbose_bitnfa.c) |
 | `--encoding bytes` | Raw byte semantics (no UTF-8) | [encoding\_bytes.c](tests/golden/encoding_bytes.c) · [bitnfa](tests/golden/encoding_bytes_bitnfa.c) |
 | `--prefix NAME` | Custom identifier prefix | [prefix.c](tests/golden/prefix.c) · [bitnfa](tests/golden/prefix_bitnfa.c) |
 | `--emit-main` | Include standalone `main()` | [emit\_main.c](tests/golden/emit_main.c) · [bitnfa](tests/golden/emit_main_bitnfa.c) |
@@ -270,7 +314,7 @@ static const uint8_t regex_alphabet[256] = { /* byte → class */ };
 
 static const uint8_t regex_transitions[6][5] = {
     /* states 0, 6 */ { 0 },
-    /* state 1 */     { [2] = 4 },
+    /* state 1 */ { [2] = 4 },
     ...
 };
 
@@ -289,47 +333,44 @@ bool regex_match(const char *input, size_t len) {
 
 The generator produces:
 
-1. A **transition mask table**
-   (`static const uint16_t regex_trans[P][256]`) where *P* is the number
-   of NFA positions.  Each entry is a bitmask of destination positions
-   for the given (source position, input byte) pair.  The integer width
-   (`uint8_t` / `uint16_t` / `uint32_t` / `uint32_t[N]`) is chosen
-   automatically.
+1. One **transition mask table** per NFA position that needs one
+   (`static const uint8_t regex_trans_P[256]`).  Each entry is the bitmask
+   of destination positions for the input byte.  The integer width
+   (`uint8_t` / `uint16_t` / `uint32_t`, or `uint32_t[N]` words beyond 32
+   positions) is chosen automatically.  A position that moves on a single
+   byte gets an inline comparison instead of a table.
 2. A **match function** with a fully unrolled inner loop — one
-   `if (state & bit) next |= table[pos][b];` per active position.
+   `if (state & bit) next |= …;` per active position.
 3. Optionally a **`main()` function** for standalone executables.
 
-#### Example Output (pattern `hello`, `--engine bitnfa`)
+#### Example Output (pattern `h[ae]llo`, `--engine bitnfa`)
 
 ```c
-static const uint16_t regex_trans[10][256] = {
-    /* position 0 */ { ['h'] = 0x0006u },
-    /* position 1 */ { 0 },
-    /* position 2 */ { ['e'] = 0x0018u },
-    ...
-};
+static const uint8_t regex_trans_1[256] = { ['a'] = 0x04u, ['e'] = 0x04u };
 
 bool regex_match(const char *input, size_t len) {
-    uint16_t state = 0x0001u;
+    uint8_t state = 0x01u;
     for (size_t i = 0; i < len; i++) {
         unsigned char b = (unsigned char)input[i];
-        uint16_t next = 0;
-        if (state & 0x0001u) next |= regex_trans[0][b];
-        if (state & 0x0004u) next |= regex_trans[2][b];
-        if (state & 0x0010u) next |= regex_trans[4][b];
-        if (state & 0x0040u) next |= regex_trans[6][b];
-        if (state & 0x0100u) next |= regex_trans[8][b];
+        uint8_t next = 0;
+        if (state & 0x01u) next |= ((b == 'h') ? 0x02u : 0u);
+        if (state & 0x02u) next |= regex_trans_1[b];
+        if (state & 0x04u) next |= ((b == 'l') ? 0x08u : 0u);
+        if (state & 0x08u) next |= ((b == 'l') ? 0x10u : 0u);
+        if (state & 0x10u) next |= ((b == 'o') ? 0x20u : 0u);
         state = next;
     }
-    return (state & 0x0200u) != 0;
+    return (state & 0x20u) != 0;
 }
 ```
 
 ## Testing
 
-Tests are parameterised from `re2_compat_results.json`, which contains
-2 500+ patterns extracted from the PCRE2 test suite and validated against
-Google re2.
+Tests are parameterised from two suites in `tests/data/`:
+`re2_compat_results.json` (2 500+ patterns extracted from the PCRE2 test
+suite and validated against Google re2) and
+`tokenizer_compat_results.json` (pre-tokenizer regexes of popular Hugging
+Face `tokenizer.json` files, validated with the `regex` module).
 
 ```bash
 # Run all tests (parallel)
@@ -343,7 +384,7 @@ ruff check src/ tests/
 
 1. **Generate** C code from the regex pattern.
 2. **Compile** with `gcc -O2`.
-3. **Execute** the binary with each test subject as `argv[1]`.
+3. **Execute** the binary on each test subject.
 4. **Compare** the exit code against the expected match/no-match result.
 
 ## Development

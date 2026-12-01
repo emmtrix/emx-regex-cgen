@@ -386,6 +386,11 @@ def test_generate_c_code_rejects_invalid_modes(option: str) -> None:
         generate_c_code(compile_regex("a"), **{option: "on"})
 
 
+def test_unknown_flag_is_rejected() -> None:
+    with pytest.raises(ValueError, match="unknown flag"):
+        generate("a", flags="I")
+
+
 def test_compile_regex_rejects_invalid_encoding() -> None:
     with pytest.raises(ValueError, match="encoding must be one of"):
         compile_regex("a", encoding="latin1")

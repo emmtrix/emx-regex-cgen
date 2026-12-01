@@ -1132,6 +1132,11 @@ def _build_nfa(
     re_flags = 0
     ci = False
     da = False
+    unknown = sorted(set(flags) - set("imsx"))
+    if unknown:
+        raise ValueError(
+            f"unknown flag(s) {''.join(unknown)!r}; supported flags are i, m, s, x"
+        )
     for f in flags:
         if f == "i":
             ci = True
