@@ -410,3 +410,10 @@ def test_engine_auto_does_not_swallow_dfa_limit_when_bitnfa_also_fails() -> None
         pytest.raises(ValueError, match="NFA has 300 positions"),
     ):
         generate("hello", engine="auto")
+
+
+@pytest.mark.parametrize("prefix", ["", "1x", "my-re", "a b", "x;int y"])
+def test_prefix_must_be_c_identifier(prefix: str) -> None:
+    """A prefix that is not a C identifier would produce C that does not compile."""
+    with pytest.raises(ValueError, match="prefix"):
+        generate("a", prefix=prefix)

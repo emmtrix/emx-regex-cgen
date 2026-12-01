@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .c_util import (
     byte_designator,
+    check_prefix,
     comment_text,
     includes,
     main_function,
@@ -230,6 +231,7 @@ def generate(
     """
     check_choice("engine", engine, ENGINES)
     check_choice("encoding", encoding, ENCODINGS)
+    check_prefix(prefix)
 
     def bitnfa() -> GeneratedCode:
         from .codegen_bitnfa import generate_bitnfa_c_code

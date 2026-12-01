@@ -2,6 +2,20 @@
 
 from __future__ import annotations
 
+import re
+
+_C_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def check_prefix(prefix: str) -> None:
+    """Raise :class:`ValueError` unless *prefix* is a C identifier.
+
+    It starts every generated name (``<prefix>_match``), so anything else
+    would produce C that does not compile.
+    """
+    if not isinstance(prefix, str) or not _C_IDENTIFIER.fullmatch(prefix):
+        raise ValueError(f"prefix must be a C identifier, got {prefix!r}")
+
 
 def comment_text(text: str) -> str:
     r"""Make *text* safe to embed inside a C block comment.

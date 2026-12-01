@@ -112,8 +112,8 @@ Library arguments map directly to the generator settings:
 | `pattern` | `str` | - | Regular expression to compile. |
 | `flags` | `str` | `""` | Regex flags: `i` (ignore case), `s` (dot-all), `m` (multiline). `x` is accepted and ignored; inline `(?x)` enables free-spacing syntax. |
 | `emit_main` | `bool` | `False` | Include a standalone `main()` function in the generated C code. |
-| `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`. |
-| `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics. |
+| `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
+| `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
 | `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for transition-row deduplication. |
 | `alphabet_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for byte equivalence-class compression. |
