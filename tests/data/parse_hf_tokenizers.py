@@ -87,6 +87,9 @@ CORPUS = (
     "CamelCaseWord HTTPServer iPhone xmlHTTPRequest URL/path/to/file.c ++i; a->b; x != y\n"
     "𝐀𝐁𝐂 bold 𝟙𝟚𝟛 𐐀𐐨 Deseret 𠀀𠀁 ext-B ✓ ≠ ∑ €100 £5 ½ ² Ⅻ\n"
     "🙂we 🚀go 𝐀bc x𝐀 ✓ok 中文abc\n"
+    # Non-ASCII White_Space (\s in HF) and look-alikes that are not (\x1c, ZWSP).
+    "nbsp\u00a0here  \u00a0\u00a0two ideo\u3000space\u3000\u3000 ls\u2028ps\u2029nel\u0085"
+    "thin\u2009x \u202f\u205f\u1680 fs\x1cgs zw\u200bsp\n"
 )
 
 MAX_POSITIVE = 40

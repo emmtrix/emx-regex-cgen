@@ -14,6 +14,16 @@ _DEFAULTS = {
 }
 
 
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid integer {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="emx-regex-cgen",
@@ -48,6 +58,19 @@ def main(argv: list[str] | None = None) -> None:
         choices=ENCODINGS,
         default=_DEFAULTS["encoding"],
         help="Input encoding: utf8 (default, Unicode-aware) or bytes (raw byte semantics)",
+    )
+    parser.add_argument(
+        "--unicode-classes",
+        action="store_true",
+        help="Unicode \\d (Nd) and \\s (White_Space), as in Hugging Face "
+        "tokenizers; rejects \\w, \\b and POSIX classes (utf8 only)",
+    )
+    parser.add_argument(
+        "--max-dfa-states",
+        type=_positive_int,
+        default=_DEFAULTS["max_dfa_states"],
+        help="DFA state limit; beyond it engine auto falls back to bitnfa "
+        "and engine dfa fails (default: %(default)s)",
     )
     parser.add_argument(
         "--row-dedup",
@@ -110,6 +133,8 @@ def main(argv: list[str] | None = None) -> None:
             alphabet_compression=args.alphabet_compression,
             size_threshold=args.size_threshold,
             early_exit=(args.early_exit == "yes"),
+            unicode_classes=args.unicode_classes,
+            max_dfa_states=args.max_dfa_states,
         )
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)

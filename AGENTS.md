@@ -34,7 +34,8 @@ src/emx_regex_cgen/
    conditional ε-edges, evaluated against the previous/next byte.
 3. **DFA** – Subset construction converts the NFA to a DFA; with
    assertions a DFA state also records the class of the previous byte.
-   More than 10 000 states raise `DFAStateLimitExceeded`.
+   More than `max_dfa_states` (default 10 000) states raise
+   `DFAStateLimitExceeded`.
 4. **Minimise** – Hopcroft's algorithm reduces the DFA.
 5. **Emit** – A table-driven C function is generated from the DFA.
 

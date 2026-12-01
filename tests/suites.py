@@ -9,18 +9,35 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import NamedTuple
 
 DATA = Path(__file__).resolve().parent / "data"
 
-# name -> (cases JSON, expected-errors JSON, test-id prefix).  Both JSON files
-# share the layout of ``re2_compat_results.json`` / ``re2_compat_errors.json``;
-# regenerate the error files with ``python tests/update_codegen_errors.py``.
-CODEGEN_SUITES: dict[str, tuple[Path, Path, str]] = {
-    "re2": (DATA / "re2_compat_results.json", DATA / "re2_compat_errors.json", "tc"),
-    "tokenizer": (
+
+class Suite(NamedTuple):
+    """One fullmatch suite.
+
+    Both JSON files share the layout of ``re2_compat_results.json`` /
+    ``re2_compat_errors.json``; regenerate the error files with
+    ``python tests/update_codegen_errors.py``.
+    """
+
+    cases: Path
+    errors: Path
+    prefix: str  # test-id prefix
+    options: dict  # extra generate() keyword arguments
+
+
+CODEGEN_SUITES: dict[str, Suite] = {
+    "re2": Suite(
+        DATA / "re2_compat_results.json", DATA / "re2_compat_errors.json", "tc", {}
+    ),
+    # HF tokenizers (Oniguruma) use Unicode \s, like the ``regex`` oracle.
+    "tokenizer": Suite(
         DATA / "tokenizer_compat_results.json",
         DATA / "tokenizer_compat_errors.json",
         "tok",
+        {"unicode_classes": True},
     ),
 }
 

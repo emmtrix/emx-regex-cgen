@@ -19,7 +19,7 @@ from emx_regex_cgen import generate  # noqa: E402
 from tests.suites import CODEGEN_SUITES, format_exception  # noqa: E402
 
 
-def update_suite(results_json: Path, errors_json: Path) -> None:
+def update_suite(results_json: Path, errors_json: Path, options: dict) -> None:
     with open(results_json, encoding="utf-8") as fh:
         cases = json.load(fh)["test_cases"]
 
@@ -40,7 +40,7 @@ def update_suite(results_json: Path, errors_json: Path) -> None:
 
         for engine in ("dfa", "bitnfa"):
             try:
-                generate(pattern, flags=flags, engine=engine)
+                generate(pattern, flags=flags, engine=engine, **options)
             except Exception as exc:
                 entry[f"{engine}_error"] = format_exception(exc)
                 total_expected_errors += 1
@@ -60,8 +60,8 @@ def update_suite(results_json: Path, errors_json: Path) -> None:
 
 
 def main() -> None:
-    for results_json, errors_json, _prefix in CODEGEN_SUITES.values():
-        update_suite(results_json, errors_json)
+    for spec in CODEGEN_SUITES.values():
+        update_suite(spec.cases, spec.errors, spec.options)
 
 
 if __name__ == "__main__":

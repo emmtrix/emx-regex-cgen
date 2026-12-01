@@ -25,16 +25,16 @@ from tests.suites import CODEGEN_SUITES  # noqa: E402
 
 def _load_codegen_cases() -> dict[str, list[dict]]:
     cases: dict[str, list[dict]] = {}
-    for suite, (cases_json, _errors_json, _prefix) in CODEGEN_SUITES.items():
-        with open(cases_json, encoding="utf-8") as fh:
+    for suite, spec in CODEGEN_SUITES.items():
+        with open(spec.cases, encoding="utf-8") as fh:
             cases[suite] = json.load(fh)["test_cases"]
     return cases
 
 
 def _load_codegen_errors() -> dict[tuple[str, str, int], str]:
     errors: dict[tuple[str, str, int], str] = {}
-    for suite, (_cases_json, errors_json, _prefix) in CODEGEN_SUITES.items():
-        with open(errors_json, encoding="utf-8") as fh:
+    for suite, spec in CODEGEN_SUITES.items():
+        with open(spec.errors, encoding="utf-8") as fh:
             data = json.load(fh)
         for entry in data["errors"]:
             case_idx = entry["case_idx"]
@@ -66,7 +66,7 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
 
     params: list[pytest.ParameterSet] = []
     for suite, cases in metafunc.config._codegen_cases.items():
-        prefix = CODEGEN_SUITES[suite][2]
+        prefix = CODEGEN_SUITES[suite].prefix
         for idx, tc in enumerate(cases):
             if not tc["subjects"]:
                 continue

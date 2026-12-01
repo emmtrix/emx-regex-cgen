@@ -516,6 +516,15 @@ def _category_ranges(cat: str) -> list[tuple[int, int]]:
 # Public API
 # ---------------------------------------------------------------------------
 
+# Unicode White_Space: ``\s`` of Oniguruma (HF tokenizers) and of the
+# ``regex`` module.
+WHITE_SPACE: tuple[tuple[int, int], ...] = (
+    (0x09, 0x0D), (0x20, 0x20), (0x85, 0x85), (0xA0, 0xA0), (0x1680, 0x1680),
+    (0x2000, 0x200A), (0x2028, 0x2029), (0x202F, 0x202F), (0x205F, 0x205F),
+    (0x3000, 0x3000),
+)
+
+
 def resolve_property(name: str) -> list[tuple[int, int]]:
     """Return a sorted list of ``(lo, hi)`` code-point ranges for *name*.
 

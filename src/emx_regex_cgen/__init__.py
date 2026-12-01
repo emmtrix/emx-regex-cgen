@@ -6,7 +6,8 @@ minimised DFA and a bit-parallel position NFA; see :func:`generate`.
 """
 
 from .codegen import generate
+from .compiler import DFAStateLimitExceeded
 from .parser import PatternError
 from .result import GeneratedCode
 
-__all__ = ["generate", "GeneratedCode", "PatternError"]
+__all__ = ["generate", "DFAStateLimitExceeded", "GeneratedCode", "PatternError"]

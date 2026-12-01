@@ -102,6 +102,8 @@ generate(
     alphabet_compression="auto",
     size_threshold=8192,
     early_exit=False,
+    unicode_classes=False,
+    max_dfa_states=10000,
 )
 ```
 
@@ -119,6 +121,8 @@ Library arguments map directly to the generator settings:
 | `alphabet_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for byte equivalence-class compression. |
 | `size_threshold` | `int` | `8192` | DFA only: threshold used by `"auto"` for `row_dedup` and `alphabet_compression`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
+| `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
+| `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
 
 Example with multiple options:
 
@@ -160,6 +164,9 @@ emx-regex-cgen --encoding bytes '[\x80-\xff]+' --emit-main -o byte_matcher.c
 
 # Use the bit-parallel NFA backend
 emx-regex-cgen --engine bitnfa 'hello' --emit-main -o bitnfa_matcher.c
+
+# Hugging Face tokenizer regex: \s is Unicode White_Space (e.g. U+00A0, U+3000)
+emx-regex-cgen --unicode-classes ' ?[^\s\p{L}\p{N}]+' -o punct.c
 ```
 
 ## CLI Reference
@@ -167,6 +174,7 @@ emx-regex-cgen --engine bitnfa 'hello' --emit-main -o bitnfa_matcher.c
 ```
 usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--prefix PREFIX]
                       [--flags FLAGS] [--encoding {utf8,bytes}]
+                      [--unicode-classes] [--max-dfa-states MAX_DFA_STATES]
                       [--row-dedup {auto,yes,no}]
                       [--alphabet-compression {auto,yes,no}]
                       [--size-threshold SIZE_THRESHOLD]
@@ -192,6 +200,12 @@ options:
   --encoding {utf8,bytes}
                         Input encoding: utf8 (default, Unicode-aware) or bytes
                         (raw byte semantics)
+  --unicode-classes     Unicode \d (Nd) and \s (White_Space), as in Hugging
+                        Face tokenizers; rejects \w, \b and POSIX classes
+                        (utf8 only)
+  --max-dfa-states MAX_DFA_STATES
+                        DFA state limit; beyond it engine auto falls back to
+                        bitnfa and engine dfa fails (default: 10000)
   --row-dedup {auto,yes,no}
                         Transition-row deduplication: yes (always), no
                         (never), auto (when table exceeds --size-threshold;
@@ -257,7 +271,12 @@ The accepted syntax and the match semantics follow re2:
   `a(?m:$)\nb`.
 - **Character classes** — ranges, escapes, `\p{…}` / `\P{…}` and POSIX
   classes `[[:alpha:]]` / `[[:^alpha:]]` (ASCII, inside a bracket
-  expression only).
+  expression only).  `\d`, `\s` and `\w` are ASCII as in re2; with
+  `unicode_classes` `\d` and `\s` follow Unicode as in Hugging Face
+  tokenizers (Oniguruma), while `\w`, `\b` and POSIX classes are
+  rejected because engines disagree on their Unicode meaning.  Like
+  `\p{…}`, Unicode `\d` follows the Unicode version of the Python
+  that runs the generator.
 - **Errors as in re2** — back-references, look-ahead and look-behind,
   unknown escapes (`\h`, `\R`, `\Z`, …: only ASCII punctuation may be
   escaped to stand for itself), reversed ranges (`[z-a]`), `{m,n}` with
@@ -279,6 +298,8 @@ The accepted syntax and the match semantics follow re2:
 | `--alphabet-compression yes` | Byte equivalence-class compression | [alphabet\_compression.c](tests/golden/alphabet_compression.c) |
 | `--row-dedup yes` | Transition-row deduplication | [row\_dedup.c](tests/golden/row_dedup.c) |
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
+| `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
+| `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
 
 ### Bit-NFA Variants
 
@@ -377,7 +398,8 @@ Tests are parameterised from two suites in `tests/data/`:
 `re2_compat_results.json` (2 500+ patterns extracted from the PCRE2 test
 suite and validated against Google re2) and
 `tokenizer_compat_results.json` (pre-tokenizer regexes of popular Hugging
-Face `tokenizer.json` files, validated with the `regex` module).
+Face `tokenizer.json` files, validated with the `regex` module and run
+with `unicode_classes=True`).
 
 ```bash
 # Run all tests (parallel)
