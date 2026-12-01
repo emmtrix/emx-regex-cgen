@@ -104,8 +104,9 @@ def main(argv: list[str] | None = None) -> None:
         choices=MODES,
         default=_DEFAULTS["alphabet_compression"],
         help=(
-            "Alphabet compression into equivalence classes: yes (always), "
-            "no (never), auto (when it makes the tables smaller; default)"
+            "Alphabet compression into equivalence classes: yes (unless "
+            "it needs 256 columns), no (never), auto (when it makes the "
+            "tables smaller; default)"
         ),
     )
     parser.add_argument(

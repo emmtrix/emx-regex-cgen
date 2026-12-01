@@ -4,6 +4,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* byte classes:
+ *   0: 0-'c', 'e'-'n', 'p'-'q', 's'-'v', ...
+ *   1: 'd'
+ *   2: 'o'
+ *   3: 'r'
+ *   4: 'w'
+ */
 static const uint8_t regex_alphabet[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

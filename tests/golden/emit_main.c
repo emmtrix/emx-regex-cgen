@@ -6,6 +6,10 @@
 #include <string.h>
 #include <stdio.h>
 
+/* byte classes:
+ *   0: 0-'/', ':'-255
+ *   1: '0'-'9'
+ */
 static const uint8_t regex_alphabet[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

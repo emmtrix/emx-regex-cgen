@@ -6,6 +6,7 @@ from typing import NamedTuple
 
 from .c_util import (
     byte_designator,
+    byte_literal,
     check_prefix,
     includes,
     main_function,
@@ -59,6 +60,24 @@ def _compute_alphabet_classes(
     return class_map, len(class_reps), class_reps
 
 
+def _class_legend(class_map: list[int], num_classes: int) -> list[str]:
+    """A comment naming the bytes of each class (at most four ranges)."""
+    ranges: list[list[tuple[int, int]]] = [[] for _ in range(num_classes)]
+    for b, c in enumerate(class_map):
+        if ranges[c] and ranges[c][-1][1] == b - 1:
+            ranges[c][-1] = (ranges[c][-1][0], b)
+        else:
+            ranges[c].append((b, b))
+    lines = ["/* byte classes:"]
+    for c, rs in enumerate(ranges):
+        text = ", ".join(
+            byte_literal(lo) if lo == hi else f"{byte_literal(lo)}-{byte_literal(hi)}"
+            for lo, hi in rs[:4]
+        )
+        lines.append(f" * {c:>3}: {text}{', ...' if len(rs) > 4 else ''}")
+    return lines + [" */"]
+
+
 class _Tables(NamedTuple):
     """The transition table of a DFA as C definitions."""
 
@@ -97,7 +116,7 @@ def _transition_tables(
 
     # Alphabet compression: the rows get one column per byte class, padded
     # to a power of two so that a row starts at state << k (a multiply
-    # would lengthen the dependent load chain by ~15 %).  "auto" applies
+    # would lengthen the dependent load chain by ~16 %).  "auto" applies
     # it when the map and the narrower table are smaller than 256 columns.
     do_alphabet = False
     if alphabet_compression != "no":
@@ -142,6 +161,7 @@ def _transition_tables(
 
     if do_alphabet:
         # num_classes < 256 here (otherwise compression was switched off).
+        global_lines += _class_legend(class_map, num_classes)
         global_lines.append(f"static const uint8_t {prefix}_alphabet[256] = {{")
         for row_start in range(0, 256, 16):
             row_end = min(row_start + 16, 256)

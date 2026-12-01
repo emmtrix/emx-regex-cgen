@@ -243,8 +243,8 @@ options:
                         default)
   --alphabet-compression {auto,yes,no}
                         Alphabet compression into equivalence classes: yes
-                        (always), no (never), auto (when it makes the tables
-                        smaller; default)
+                        (unless it needs 256 columns), no (never), auto (when
+                        it makes the tables smaller; default)
   --size-threshold SIZE_THRESHOLD
                         Table-size threshold (cells = states × 256) for --row-
                         dedup auto (default: 8192)
@@ -455,7 +455,7 @@ The generator produces:
    optimisations: *M* is the number of unique rows (with row dedup) or
    states; *C* is the number of equivalence classes rounded up to a power
    of two (with alphabet compression) or 256.  The power of two keeps the
-   row address a shift: a multiply would make every byte ~15 % slower.
+   row address a shift: a multiply would make every byte ~16 % slower.
    With more than 128 classes the table stays at 256 columns.
 3. An optional **row map** (`static const uint8_t regex_row_map[N]`)
    mapping `state → row index` (emitted when row deduplication is active).
