@@ -16,7 +16,7 @@ import pytest
 from emx_regex_cgen import GeneratedCode, generate
 from emx_regex_cgen.codegen import generate_c_code
 from emx_regex_cgen.codegen_bitnfa import generate_bitnfa_c_code
-from emx_regex_cgen.compiler import compile_nfa, compile_regex
+from emx_regex_cgen.compiler import DFAStateLimitExceeded, compile_nfa, compile_regex
 
 # ---------------------------------------------------------------------------
 # Type and structure tests
@@ -324,10 +324,10 @@ def test_engine_auto_uses_dfa_for_simple_pattern() -> None:
 
 def test_engine_auto_falls_back_to_bitnfa_on_dfa_limit() -> None:
     """engine='auto' must fall back to bitnfa when DFA compilation raises
-    'DFA state limit exceeded'."""
+    DFAStateLimitExceeded."""
     with patch(
         "emx_regex_cgen.codegen.compile_regex",
-        side_effect=ValueError("DFA state limit exceeded (10000)"),
+        side_effect=DFAStateLimitExceeded("DFA state limit exceeded (10000)"),
     ):
         result = generate("hello", engine="auto")
     # bitnfa metadata comment includes 'engine:   bitnfa'; DFA doesn't
@@ -337,8 +337,58 @@ def test_engine_auto_falls_back_to_bitnfa_on_dfa_limit() -> None:
 
 def test_engine_auto_does_not_swallow_other_valueerrors() -> None:
     """engine='auto' must re-raise ValueError messages that are not DFA state limit errors."""
-    with pytest.raises(ValueError, match="encoding must be"):
-        generate("hello", engine="auto", encoding="invalid")
+    with (
+        patch(
+            "emx_regex_cgen.codegen.compile_regex",
+            side_effect=ValueError("some other failure"),
+        ),
+        pytest.raises(ValueError, match="some other failure"),
+    ):
+        generate("hello", engine="auto")
+
+
+def test_engine_dfa_does_not_fall_back() -> None:
+    """engine='dfa' must raise the state-limit error instead of falling back."""
+    with (
+        patch(
+            "emx_regex_cgen.codegen.compile_regex",
+            side_effect=DFAStateLimitExceeded("DFA state limit exceeded (10000)"),
+        ),
+        pytest.raises(DFAStateLimitExceeded),
+    ):
+        generate("hello", engine="dfa")
+
+
+def test_dfa_state_limit_raises_dedicated_error() -> None:
+    """The real subset construction raises DFAStateLimitExceeded (a ValueError)."""
+    with pytest.raises(DFAStateLimitExceeded) as info:
+        compile_regex(r"[ab]*a[ab]{14}")
+    assert isinstance(info.value, ValueError)
+
+
+@pytest.mark.parametrize(
+    "option,value",
+    [
+        ("engine", "nfa"),
+        ("encoding", "latin1"),
+        ("row_dedup", "maybe"),
+        ("alphabet_compression", "on"),
+    ],
+)
+def test_generate_rejects_invalid_options(option: str, value: str) -> None:
+    with pytest.raises(ValueError, match=f"{option} must be one of"):
+        generate("hello", **{option: value})
+
+
+@pytest.mark.parametrize("option", ["row_dedup", "alphabet_compression"])
+def test_generate_c_code_rejects_invalid_modes(option: str) -> None:
+    with pytest.raises(ValueError, match=f"{option} must be one of"):
+        generate_c_code(compile_regex("a"), **{option: "on"})
+
+
+def test_compile_regex_rejects_invalid_encoding() -> None:
+    with pytest.raises(ValueError, match="encoding must be one of"):
+        compile_regex("a", encoding="latin1")
 
 
 def test_engine_auto_does_not_swallow_dfa_limit_when_bitnfa_also_fails() -> None:
@@ -346,7 +396,7 @@ def test_engine_auto_does_not_swallow_dfa_limit_when_bitnfa_also_fails() -> None
     with (
         patch(
             "emx_regex_cgen.codegen.compile_regex",
-            side_effect=ValueError("DFA state limit exceeded (10000)"),
+            side_effect=DFAStateLimitExceeded("DFA state limit exceeded (10000)"),
         ),
         patch(
             "emx_regex_cgen.codegen.compile_nfa",

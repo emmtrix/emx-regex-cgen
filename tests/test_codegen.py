@@ -25,16 +25,9 @@ from pathlib import Path
 import pytest
 
 from tests._support import build_matcher, run_matcher
+from tests.suites import format_exception
 
 _RE_NFA_POS = re.compile(r"NFA has \d+ positions")
-
-
-def _format_exception(exc: Exception) -> str:
-    # Use "error" for re.error regardless of Python version (3.13 renamed it
-    # to re.PatternError, which changes type(exc).__name__).
-    if isinstance(exc, re.error):
-        return f"error: {exc}"
-    return f"{type(exc).__name__}: {exc}"
 
 
 def _normalize_error(msg: str) -> str:
@@ -62,7 +55,7 @@ def test_fullmatch(
     try:
         exe = build_matcher(pattern, tmp_path, flags=flags, engine=engine)
     except Exception as exc:
-        actual_error = _format_exception(exc)
+        actual_error = format_exception(exc)
         if expected_error is None:
             # Tolerate NFA/DFA limit failures that differ across Python
             # versions due to unicode database changes.

@@ -3,9 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import sys
 
-from .codegen import generate
+from .codegen import ENCODINGS, ENGINES, MODES, generate
+
+# Option defaults come from generate() so the two cannot drift apart.
+_DEFAULTS = {
+    name: param.default for name, param in inspect.signature(generate).parameters.items()
+}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -27,24 +33,25 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         "--prefix",
-        default="regex",
-        help="Prefix for all generated C identifiers: arrays and match function (default: regex)",
+        default=_DEFAULTS["prefix"],
+        help="Prefix for all generated C identifiers: arrays and match function "
+        "(default: %(default)s)",
     )
     parser.add_argument(
         "--flags",
-        default="",
+        default=_DEFAULTS["flags"],
         help="Regex flags: i (case-insensitive), s (dot-all), m (multiline), x (verbose)",
     )
     parser.add_argument(
         "--encoding",
-        choices=["utf8", "bytes"],
-        default="utf8",
+        choices=ENCODINGS,
+        default=_DEFAULTS["encoding"],
         help="Input encoding: utf8 (default, Unicode-aware) or bytes (raw byte semantics)",
     )
     parser.add_argument(
         "--row-dedup",
-        choices=["yes", "no", "auto"],
-        default="auto",
+        choices=MODES,
+        default=_DEFAULTS["row_dedup"],
         help=(
             "Transition-row deduplication: yes (always), no (never), "
             "auto (when table exceeds --size-threshold; default)"
@@ -52,8 +59,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         "--alphabet-compression",
-        choices=["yes", "no", "auto"],
-        default="auto",
+        choices=MODES,
+        default=_DEFAULTS["alphabet_compression"],
         help=(
             "Alphabet compression into equivalence classes: yes (always), "
             "no (never), auto (when table exceeds --size-threshold; default)"
@@ -62,16 +69,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--size-threshold",
         type=int,
-        default=8192,
+        default=_DEFAULTS["size_threshold"],
         help=(
             "Table-size threshold (cells = states × 256) for auto mode "
-            "(default: 8192)"
+            "(default: %(default)s)"
         ),
     )
     parser.add_argument(
         "--early-exit",
         choices=["yes", "no"],
-        default="no",
+        default="yes" if _DEFAULTS["early_exit"] else "no",
         help=(
             "Emit early-exit check inside the DFA loop: yes (break when dead "
             "state is reached), no (always process full input; default)"
@@ -79,8 +86,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         "--engine",
-        choices=["auto", "dfa", "bitnfa"],
-        default="auto",
+        choices=ENGINES,
+        default=_DEFAULTS["engine"],
         help=(
             "Backend engine: auto (try DFA first, fall back to bitnfa; default), "
             "dfa (table-driven minimised DFA), "
