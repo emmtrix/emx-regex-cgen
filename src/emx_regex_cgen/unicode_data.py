@@ -15,7 +15,6 @@ Script ranges are embedded from the Unicode 15.0.0 standard.
 
 from __future__ import annotations
 
-import re as _re
 import unicodedata as _ud
 from functools import lru_cache as _lru_cache
 
@@ -520,7 +519,7 @@ def _category_ranges(cat: str) -> list[tuple[int, int]]:
 def resolve_property(name: str) -> list[tuple[int, int]]:
     """Return a sorted list of ``(lo, hi)`` code-point ranges for *name*.
 
-    Raises :class:`re.error` when *name* is not a recognised property.
+    Raises :class:`ValueError` when *name* is not a recognised property.
     """
     # 1. Check for special properties.
     if name == "Any":
@@ -539,4 +538,4 @@ def resolve_property(name: str) -> list[tuple[int, int]]:
     if name in _SCRIPT_RANGES:
         return _SCRIPT_RANGES[name]
 
-    raise _re.error(f"unknown Unicode property name: {name!r}")
+    raise ValueError(f"unknown Unicode property name: {name!r}")

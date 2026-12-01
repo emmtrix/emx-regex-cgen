@@ -7,7 +7,6 @@ explicit dead state.
 
 from __future__ import annotations
 
-import re
 from bisect import bisect_left
 from collections import deque
 
@@ -31,15 +30,16 @@ from .parser import (
     CATEGORY_NOT_WORD,
     CATEGORY_SPACE,
     CATEGORY_WORD,
+    DOTALL,
+    FLAGS,
+    IGNORECASE,
     IN,
     LITERAL,
-    MAX_REPEAT,
     MAXREPEAT,
-    MIN_REPEAT,
+    MULTILINE,
     NEGATE,
-    NOT_LITERAL,
     RANGE,
-    SUBPATTERN,
+    REPEAT,
     UNICODE_PROPERTY,
 )
 from .parser import (
@@ -351,9 +351,9 @@ def _strip_edge_item(item, at_start: bool, at_end: bool):
     if op == BRANCH:
         _, branches = val
         return (BRANCH, (None, [_strip_edge_anchors(b, at_start, at_end) for b in branches]))
-    if op == SUBPATTERN:
-        gid, add, delete, pattern = val
-        return (SUBPATTERN, (gid, add, delete, _strip_edge_anchors(pattern, at_start, at_end)))
+    if op == FLAGS:
+        add, delete, pattern = val
+        return (FLAGS, (add, delete, _strip_edge_anchors(pattern, at_start, at_end)))
     return item
 
 
@@ -543,52 +543,41 @@ class NFABuilder:
 
 
     def _char_set(self, items: list) -> set[int]:
-        """Resolve an ``IN`` item list to a set of byte values.
+        """Resolve a bytes-mode ``IN`` item list to a set of byte values.
 
-        In UTF-8 mode only ASCII code-points (0-127) are included; non-ASCII
-        code-points are handled separately via multi-byte UTF-8 paths.
-        In bytes mode all byte values (0-255) are included directly.
+        (UTF-8 mode resolves classes to code-point intervals instead, see
+        :meth:`_class_intervals`.)
         """
-        byte_limit = 256 if self.bytes_mode else 128
         chars: set[int] = set()
         negate = False
         for op, value in items:
             if op == NEGATE:
                 negate = True
-            elif op == LITERAL:
-                if self.case_insensitive:
-                    for alt in self._case_variants(value):
-                        if alt < byte_limit:
-                            chars.add(alt)
-                elif value < byte_limit:
-                    chars.add(value)
+                continue
+            if op == LITERAL:
+                codes = range(value, value + 1)
             elif op == RANGE:
-                lo, hi = value
-                for c in range(lo, min(hi + 1, byte_limit)):
-                    if self.case_insensitive:
-                        for alt in self._case_variants(c):
-                            if alt < byte_limit:
-                                chars.add(alt)
-                    else:
-                        chars.add(c)
-                # Case-insensitive (UTF-8 mode only): also find ASCII chars whose
-                # non-ASCII case-fold equivalents fall within [lo, hi].
-                if not self.bytes_mode and self.case_insensitive and hi >= 128:
-                    non_ascii_lo = max(lo, 128)
-                    for cf_key, equivalents in _CF_TABLE.items():
-                        if len(cf_key) == 1 and ord(cf_key) <= 127:
-                            if any(non_ascii_lo <= eq <= hi for eq in equivalents):
-                                for alt in equivalents:
-                                    if alt <= 127:
-                                        chars.add(alt)
+                codes = range(value[0], min(value[1], 255) + 1)
             elif op == CATEGORY:
-                chars |= set(_category_bytes(value))
+                chars |= _category_bytes(value)
+                continue
             elif op == UNICODE_PROPERTY:
                 prop_name, prop_negate = value
-                chars |= set(_unicode_property_bytes(prop_name, prop_negate, byte_limit))
-        chars &= set(range(byte_limit))
+                chars |= _unicode_property_bytes(prop_name, prop_negate, 256)
+                continue
+            elif op == IN:
+                chars |= self._char_set(value)
+                continue
+            else:
+                continue
+            for c in codes:
+                if self.case_insensitive:
+                    chars.update(alt for alt in self._case_variants(c) if alt < 256)
+                elif c < 256:
+                    chars.add(c)
+        chars &= set(range(256))
         if negate:
-            chars = set(range(byte_limit)) - chars
+            chars = set(range(256)) - chars
         return chars
 
     # -- fragment builders ---------------------------------------------------
@@ -603,13 +592,13 @@ class NFABuilder:
 
     def _push_runtime_flags(self, add_flags: int, del_flags: int) -> tuple[bool, bool]:
         old = (self.case_insensitive, self.dot_all)
-        if add_flags & re.IGNORECASE:
+        if add_flags & IGNORECASE:
             self.case_insensitive = True
-        if del_flags & re.IGNORECASE:
+        if del_flags & IGNORECASE:
             self.case_insensitive = False
-        if add_flags & re.DOTALL:
+        if add_flags & DOTALL:
             self.dot_all = True
-        if del_flags & re.DOTALL:
+        if del_flags & DOTALL:
             self.dot_all = False
         return old
 
@@ -633,8 +622,6 @@ class NFABuilder:
         op, val = item
         if op == LITERAL:
             return self._literal(val)
-        if op == NOT_LITERAL:
-            return self._not_literal(val)
         if op == ANY:
             return self._any()
         if op == BYTE:
@@ -643,9 +630,9 @@ class NFABuilder:
             return self._in(val)
         if op == BRANCH:
             return self._branch(val)
-        if op == SUBPATTERN:
-            return self._subpat(val)
-        if op in (MAX_REPEAT, MIN_REPEAT):
+        if op == FLAGS:
+            return self._flags(val)
+        if op == REPEAT:
             return self._repeat(val)
         if op == AT:
             kind = _ASSERTION_KIND.get(val)
@@ -661,44 +648,6 @@ class NFABuilder:
         if not self.bytes_mode and _is_surrogate(code):
             return s0, s1
         self._add_char(s0, code, s1)
-        return s0, s1
-
-    def _not_literal(self, code: int) -> tuple[int, int]:
-        s0, s1 = self._new(), self._new()
-        if self.bytes_mode:
-            excluded: set[int] = set()
-            if self.case_insensitive:
-                for alt in self._case_variants(code):
-                    if alt <= 255:
-                        excluded.add(alt)
-            elif code <= 255:
-                excluded.add(code)
-            for b in range(256):
-                if b not in excluded:
-                    self._tr(s0, b, s1)
-            return s0, s1
-        excluded_ascii: set[int] = set()
-        excluded_nonascii: set[int] = set()
-        if self.case_insensitive:
-            for alt in self._case_variants(code):
-                if alt <= 127:
-                    excluded_ascii.add(alt)
-                else:
-                    excluded_nonascii.add(alt)
-        else:
-            if code <= 127:
-                excluded_ascii.add(code)
-            else:
-                excluded_nonascii.add(code)
-        for b in range(128):
-            if b not in excluded_ascii:
-                self._tr(s0, b, s1)
-        # Accept multi-byte UTF-8 except excluded code-points
-        if excluded_nonascii:
-            excl = _set_to_intervals(excluded_nonascii)
-            self._add_utf8_intervals(s0, s1, _clip(_complement(excl), 0x80, 0x10FFFF))
-        else:
-            self._add_utf8_paths(s0, s1)
         return s0, s1
 
     def _any(self) -> tuple[int, int]:
@@ -767,6 +716,10 @@ class NFABuilder:
             elif op == UNICODE_PROPERTY:
                 prop_name, item_negate = value
                 ivs = list(_resolve_property(prop_name))
+            elif op == IN:
+                # Nested class (POSIX [:name:]); folds and negates itself.
+                acc.extend(self._class_intervals(value))
+                continue
             else:
                 continue
             ivs = _normalize(ivs)
@@ -787,8 +740,8 @@ class NFABuilder:
             self._eps(frag[1], s1)
         return s0, s1
 
-    def _subpat(self, val) -> tuple[int, int]:
-        _gid, add_flags, del_flags, pattern = val
+    def _flags(self, val) -> tuple[int, int]:
+        add_flags, del_flags, pattern = val
         saved = self._push_runtime_flags(add_flags, del_flags)
         try:
             return self._seq(pattern)
@@ -1201,54 +1154,6 @@ def _renumber(dfa: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Pre-processing
-# ---------------------------------------------------------------------------
-
-def _preprocess_pattern(pattern: str) -> str:
-    r"""Pre-process PCRE2 / re2 pattern extensions.
-
-    * POSIX character classes ``[:alpha:]`` etc. → equivalent ranges.
-    """
-    # POSIX class mapping (inside [...])
-    _POSIX = {
-        "[:alnum:]": "a-zA-Z0-9",
-        "[:^alnum:]": "^a-zA-Z0-9",
-        "[:alpha:]": "a-zA-Z",
-        "[:^alpha:]": "^a-zA-Z",
-        "[:ascii:]": "\\x00-\\x7f",
-        "[:^ascii:]": "^\\x00-\\x7f",
-        "[:blank:]": " \\t",
-        "[:^blank:]": "^ \\t",
-        "[:cntrl:]": "\\x00-\\x1f\\x7f",
-        "[:^cntrl:]": "^\\x00-\\x1f\\x7f",
-        "[:digit:]": "0-9",
-        "[:^digit:]": "^0-9",
-        "[:graph:]": "!-~",
-        "[:^graph:]": "^!-~",
-        "[:lower:]": "a-z",
-        "[:^lower:]": "^a-z",
-        "[:print:]": " -~",
-        "[:^print:]": "^ -~",
-        "[:punct:]": "!-/:-@[-`{-~",
-        "[:^punct:]": "^!-/:-@[-`{-~",
-        "[:space:]": " \\t\\n\\r\\f\\v",
-        "[:^space:]": "^ \\t\\n\\r\\f\\v",
-        "[:upper:]": "A-Z",
-        "[:^upper:]": "^A-Z",
-        "[:word:]": "a-zA-Z0-9_",
-        "[:^word:]": "^a-zA-Z0-9_",
-        "[:xdigit:]": "0-9a-fA-F",
-        "[:^xdigit:]": "^0-9a-fA-F",
-    }
-
-    # Replace POSIX classes inside character classes
-    for posix, replacement in _POSIX.items():
-        pattern = pattern.replace(posix, replacement)
-
-    return pattern
-
-
-# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
@@ -1264,17 +1169,16 @@ def _build_nfa(
     for f in flags:
         if f == "i":
             ci = True
-            re_flags |= re.IGNORECASE
+            re_flags |= IGNORECASE
         elif f == "s":
             da = True
-            re_flags |= re.DOTALL
+            re_flags |= DOTALL
         elif f == "m":
-            re_flags |= re.MULTILINE
-        # Note: 'x' (verbose) is intentionally NOT mapped to re.VERBOSE.
+            re_flags |= MULTILINE
+        # Note: 'x' (verbose) is intentionally NOT mapped to VERBOSE.
         # re2 does not support verbose mode; the flag is a PCRE2 test
         # directive that we ignore.
 
-    pattern = _preprocess_pattern(pattern)
     parsed = _parse_regex(pattern, re_flags)
 
     builder = NFABuilder(case_insensitive=ci, dot_all=da, bytes_mode=(encoding == "bytes"))
