@@ -18,7 +18,7 @@ import re as _re
 import sys as _sys
 import unicodedata as _unicodedata
 
-from .unicode_data import onig_property_name
+from .unicode_data import UNICODE_VERSIONS, onig_property_name
 from .unicode_data import resolve_property as _resolve_property
 
 # ---------------------------------------------------------------------------
@@ -1013,7 +1013,7 @@ class _Parser:
         try:
             if self._onig:
                 name = onig_property_name(name)
-            _resolve_property(name)
+            _resolve_property(name, UNICODE_VERSIONS["oniguruma" if self._onig else "re2"])
         except ValueError:
             raise self._error(
                 f"unknown Unicode property name: {name!r}", esc_pos,

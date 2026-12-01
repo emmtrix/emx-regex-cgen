@@ -53,6 +53,7 @@ from .parser import (
 from .parser import (
     parse as _parse_regex,
 )
+from .unicode_data import DEFAULT_VERSION, UNICODE_VERSIONS, full_folds, simple_folds
 from .unicode_data import WHITE_SPACE as _WHITE_SPACE
 from .unicode_data import resolve_property as _resolve_property
 
@@ -107,42 +108,20 @@ def _is_surrogate(code: int) -> bool:
 
 
 @cache
-def _casefold_table() -> MappingProxyType[str, frozenset[int]]:
-    """Build a lookup: fold-key → set of code-points in the same class.
-
-    Uses ``str.casefold()`` for single-character folds and falls back to
-    ``str.lower()`` for characters with multi-character casefolds (e.g. ß).
-    This matches re2's *simple* case-folding behaviour.  Built on first use
-    (it scans all of Unicode, ~1 s), so patterns without ``i`` never pay.
-    """
-    table: dict[str, set[int]] = {}
-    for cp in range(0x110000):
-        ch = chr(cp)
-        cf = ch.casefold()
-        if len(cf) == 1:
-            table.setdefault(cf, set()).add(cp)
-        else:
-            # Multi-char casefold (e.g. ß→ss): use lower() as simple fold
-            lc = ch.lower()
-            if len(lc) == 1:
-                table.setdefault(lc, set()).add(cp)
+def _casefold_table(version: str) -> MappingProxyType[int, frozenset[int]]:
+    """Simple case fold → the code points that fold to it, itself included:
+    the simple case-folding classes (re2's ``(?i)``) of Unicode *version*."""
+    table: dict[int, set[int]] = {}
+    for cp, fold in simple_folds(version).items():
+        table.setdefault(fold, {fold}).add(cp)
     return MappingProxyType({k: frozenset(v) for k, v in table.items()})
 
 
 @cache
-def _multi_folds() -> MappingProxyType[int, str]:
-    """Code point → its full case fold, for the code points whose full
-    fold has more than one character ("ß" → "ss", "ﬃ" → "ffi")."""
-    return MappingProxyType({
-        cp: cf for cp in range(0x110000) if len(cf := chr(cp).casefold()) > 1
-    })
-
-
-@cache
-def _fold_sequences() -> MappingProxyType[str, tuple[int, ...]]:
+def _fold_sequences(version: str) -> MappingProxyType[str, tuple[int, ...]]:
     """Full case fold → the code points that fold to it ("ss" → ß, ẞ)."""
     table: dict[str, list[int]] = {}
-    for cp, cf in _multi_folds().items():
+    for cp, cf in full_folds(version).items():
         table.setdefault(cf, []).append(cp)
     return MappingProxyType({k: tuple(v) for k, v in table.items()})
 
@@ -167,7 +146,8 @@ def _unicode_property_bytes(
     name: str, negate: bool, byte_limit: int,
 ) -> frozenset[int]:
     """Return byte values matching Unicode property *name* within [0, *byte_limit*)."""
-    ranges = _resolve_property(name)
+    # Bytes mode is re2 only.
+    ranges = _resolve_property(name, UNICODE_VERSIONS["re2"])
     chars: set[int] = set()
     for lo, hi in ranges:
         if lo >= byte_limit:
@@ -192,10 +172,17 @@ _NOT_CATEGORY = {
 
 
 @cache
-def _cased_cps() -> tuple[int, ...]:
+def _cased_cps(version: str) -> tuple[int, ...]:
     """Every code point that has at least one other simple case-fold
     equivalent, sorted."""
-    return tuple(sorted(cp for cls in _casefold_table().values() if len(cls) > 1 for cp in cls))
+    table = _casefold_table(version)
+    return tuple(sorted(cp for cls in table.values() if len(cls) > 1 for cp in cls))
+
+
+def _case_variants(code: int, version: str) -> frozenset[int]:
+    """The simple case-folding class of *code* in Unicode *version*."""
+    fold = simple_folds(version).get(code, code)
+    return _casefold_table(version).get(fold, frozenset({code}))
 
 
 def _normalize(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -216,14 +203,17 @@ def _set_to_intervals(cps) -> list[tuple[int, int]]:
     return _normalize([(c, c) for c in cps])
 
 
-def _add_same_folds(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+def _add_same_folds(ivs: list[tuple[int, int]], version: str) -> list[tuple[int, int]]:
     """Add to folded intervals the code points that share a multi-character
     full fold with a member: Oniguruma's (?i) "[ﬅ]" matches "ﬆ" ("st")."""
-    seqs = _fold_sequences()
+    seqs = _fold_sequences(version)
     extra = [
-        (x, x) for cp, cf in _multi_folds().items() if _in_intervals(ivs, cp) for x in seqs[cf]
+        (x, x)
+        for cp, cf in full_folds(version).items()
+        if _in_intervals(ivs, cp)
+        for x in seqs[cf]
     ]
-    return _fold_intervals(_normalize(ivs + extra)) if extra else ivs
+    return _fold_intervals(_normalize(ivs + extra), version) if extra else ivs
 
 
 def _in_intervals(ivs: list[tuple[int, int]], code: int) -> bool:
@@ -253,14 +243,14 @@ def _complement(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return _remove_surrogates(out)
 
 
-def _fold_intervals(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Close normalized *ivs* under simple case folding."""
+def _fold_intervals(ivs: list[tuple[int, int]], version: str) -> list[tuple[int, int]]:
+    """Close normalized *ivs* under simple case folding (Unicode *version*)."""
     extra: list[tuple[int, int]] = []
+    cased = _cased_cps(version)
     for lo, hi in ivs:
-        cased = _cased_cps()
         i = bisect_left(cased, lo)
         while i < len(cased) and cased[i] <= hi:
-            for alt in NFABuilder._case_variants(cased[i]):
+            for alt in _case_variants(cased[i], version):
                 extra.append((alt, alt))
             i += 1
     return _normalize(ivs + extra) if extra else ivs
@@ -441,6 +431,7 @@ class NFABuilder:
         bytes_mode: bool = False,
         unicode_classes: bool = False,
         onig_fold: bool = False,
+        unicode_version: str = DEFAULT_VERSION,
         max_dfa_states: int = MAX_DFA_STATES,
     ):
         self._next: int = 0
@@ -470,6 +461,8 @@ class NFABuilder:
         # and "ß" match each other, see :meth:`_fold_run`), and a negated
         # item of a class is complemented before the class is folded.
         self.onig_fold = onig_fold
+        # The Unicode version of properties and case folding.
+        self.unicode_version = unicode_version
         self.max_dfa_states = max_dfa_states  # for look-ahead bodies
 
     # -- state helpers -------------------------------------------------------
@@ -537,20 +530,7 @@ class NFABuilder:
             if code < 128 and chr(code).isalpha():
                 return frozenset({ord(chr(code).lower()), ord(chr(code).upper())})
             return frozenset({code})
-        return self._case_variants(code)
-
-    @staticmethod
-    def _case_variants(code: int) -> frozenset[int]:
-        """Return the Unicode simple-case-fold equivalence class of *code*."""
-        ch = chr(code)
-        cf = ch.casefold()
-        if len(cf) == 1:
-            return _casefold_table().get(cf, frozenset({code}))
-        # Multi-character casefold (e.g. ß → ss): use lower() as key
-        lc = ch.lower()
-        if len(lc) == 1:
-            return _casefold_table().get(lc, frozenset({code}))
-        return frozenset({code})
+        return _case_variants(code, self.unicode_version)
 
     def _add_utf8_paths(self, src: int, dst: int) -> None:
         """Add transitions for every valid multi-byte UTF-8 sequence.
@@ -766,8 +746,9 @@ class NFABuilder:
         matches itself (each literal folded) or those code points; nothing
         is regrouped across units, so "sss" matches "ßs" but not "sß".
         """
-        multi = _multi_folds()
-        seqs = _fold_sequences()
+        multi = full_folds(self.unicode_version)
+        simple = simple_folds(self.unicode_version)
+        seqs = _fold_sequences(self.unicode_version)
         frags = []
         i = 0
         while i < len(codes):
@@ -779,7 +760,7 @@ class NFABuilder:
             for k in (3, 2):
                 chunk = codes[i : i + k]
                 if len(chunk) == k and not any(c in multi for c in chunk):
-                    folded = "".join(chr(c).casefold() for c in chunk)
+                    folded = "".join(chr(simple.get(c, c)) for c in chunk)
                     if folded in seqs:
                         frags.append(self._fold_unit(seqs[folded], folded))
                         i += k
@@ -841,6 +822,7 @@ class NFABuilder:
                 bytes_mode=self.bytes_mode,
                 unicode_classes=self.unicode_classes,
                 onig_fold=self.onig_fold,
+                unicode_version=self.unicode_version,
             )
             start, accept = sub._seq(items)
             try:
@@ -907,7 +889,9 @@ class NFABuilder:
             # An Oniguruma bracket class also matches the full folds of its
             # members, after the class itself ("[sß]" finds "s" in "ss").
             folds = dict.fromkeys(
-                cf for cp, cf in _multi_folds().items() if _in_intervals(ivs, cp)
+                cf
+                for cp, cf in full_folds(self.unicode_version).items()
+                if _in_intervals(ivs, cp)
             )
             if folds:
                 return self._alternatives([
@@ -920,7 +904,7 @@ class NFABuilder:
         """Code-point intervals of a positive ``\\d`` / ``\\s`` / ``\\w``."""
         if self.unicode_classes:
             if cat == CATEGORY_DIGIT:
-                return list(_resolve_property("Nd"))
+                return list(_resolve_property("Nd", self.unicode_version))
             if cat == CATEGORY_SPACE:
                 return list(_WHITE_SPACE)
         return _set_to_intervals(_category_bytes(cat))
@@ -952,7 +936,7 @@ class NFABuilder:
                 ivs = self._category_intervals(value)
             elif op == UNICODE_PROPERTY:
                 prop_name, item_negate = value
-                ivs = list(_resolve_property(prop_name))
+                ivs = list(_resolve_property(prop_name, self.unicode_version))
             elif op == IN:
                 # Nested class (POSIX [:name:]); folds and negates itself.
                 acc.extend(self._class_intervals(value))
@@ -964,9 +948,9 @@ class NFABuilder:
                 ivs = _complement(ivs)
                 item_negate = False
             if fold:
-                ivs = _fold_intervals(ivs)
+                ivs = _fold_intervals(ivs, self.unicode_version)
                 if self.onig_fold:
-                    ivs = _add_same_folds(ivs)
+                    ivs = _add_same_folds(ivs, self.unicode_version)
             if item_negate:
                 ivs = _complement(ivs)
             acc.extend(ivs)
@@ -1570,6 +1554,7 @@ def parse_to_nfa(
         bytes_mode=(encoding == "bytes"),
         unicode_classes=unicode_classes,
         onig_fold=onig,
+        unicode_version=UNICODE_VERSIONS[syntax],
         max_dfa_states=max_dfa_states,
     )
     start, accept = builder.build(parsed, full_match=full_match)
