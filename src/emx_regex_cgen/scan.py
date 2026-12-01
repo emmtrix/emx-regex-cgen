@@ -63,6 +63,7 @@ def compile_scan(
     *,
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
+    syntax: str = "re2",
 ) -> dict:
     """Compile *pattern* to a minimised leftmost-first scan DFA.
 
@@ -93,7 +94,13 @@ def compile_scan(
     """
     check_max_dfa_states(max_dfa_states)
     builder, start, accept = parse_to_nfa(
-        pattern, flags, encoding, unicode_classes, max_dfa_states, full_match=False
+        pattern,
+        flags,
+        encoding,
+        unicode_classes,
+        max_dfa_states,
+        full_match=False,
+        syntax=syntax,
     )
     return _minimize(_ScanBuilder(builder, start, accept, max_dfa_states).build())
 

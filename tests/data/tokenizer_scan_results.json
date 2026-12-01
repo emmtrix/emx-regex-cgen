@@ -6,7 +6,7 @@
   "test_cases": [
     {
       "pattern": "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "EleutherAI/gpt-neox-20b (pre_tokenizer.ByteLevel)",
         "FacebookAI/roberta-base (pre_tokenizer.ByteLevel)",
@@ -132,7 +132,7 @@
     },
     {
       "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "THUDM/glm-4-9b-chat-hf (pre_tokenizer.Split)",
         "Xenova/gpt-4 (pre_tokenizer.Split)",
@@ -256,7 +256,7 @@
     },
     {
       "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "Qwen/Qwen2.5-7B-Instruct (pre_tokenizer.Split)",
         "Qwen/Qwen3-8B (pre_tokenizer.Split)"
@@ -374,7 +374,7 @@
     },
     {
       "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "unsloth/Mistral-Nemo-Instruct-2407 (pre_tokenizer.Split)"
       ],
@@ -491,7 +491,7 @@
     },
     {
       "pattern": "[一-龥぀-ゟ゠-ヿ]+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/DeepSeek-V3 (pre_tokenizer.Split)"
       ],
@@ -608,7 +608,7 @@
     },
     {
       "pattern": "[!\"#$%&'()*+,\\-./:;<=>?@\\[\\\\\\]^_`{|}~][A-Za-z]+|[^\r\n\\p{L}\\p{P}\\p{S}]?[\\p{L}\\p{M}]+| ?[\\p{P}\\p{S}]+[\r\n]*|\\s*[\r\n]+|\\s+(?!\\S)|\\s+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/DeepSeek-V3 (pre_tokenizer.Split)"
       ],
@@ -725,7 +725,7 @@
     },
     {
       "pattern": "[\r\n]",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/deepseek-coder-6.7b-base (pre_tokenizer.Split)",
         "deepseek-ai/deepseek-llm-7b-base (pre_tokenizer.Split)"
@@ -843,7 +843,7 @@
     },
     {
       "pattern": "\\s?\\p{L}+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/deepseek-coder-6.7b-base (pre_tokenizer.Split)"
       ],
@@ -960,7 +960,7 @@
     },
     {
       "pattern": "\\s?\\p{P}+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/deepseek-coder-6.7b-base (pre_tokenizer.Split)"
       ],
@@ -1077,7 +1077,7 @@
     },
     {
       "pattern": "[一-龥ࠀ-一가-퟿]+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/deepseek-coder-6.7b-base (pre_tokenizer.Split)",
         "deepseek-ai/deepseek-llm-7b-base (pre_tokenizer.Split)"
@@ -1195,7 +1195,7 @@
     },
     {
       "pattern": "\\s?[A-Za-zµÀ-ÖØ-öø-ƺƼ-ƿǄ-ʓʕ-ʯͰ-ͳͶͷͻ-ͽͿΆΈ-ΊΌΎ-ΡΣ-ϵϷ-ҁҊ-ԯԱ-ՖႠ-ჅᎠ-Ᏽᏸ-ᏽᲐ-ᲺᲽ-Ჿᴀ-ᴫᵫ-ᵷᵹ-ᶚḀ-ἕἘ-Ἕἠ-ὅὈ-Ὅὐ-ὗὙὛὝὟ-ώᾀ-ᾴᾶ-ᾼιῂ-ῄῆ-ῌῐ-ΐῖ-Ίῠ-Ῥῲ-ῴῶ-ῼℂℇℊ-ℓℕℙ-ℝℤΩℨK-ℭℯ-ℴℹℼ-ℿⅅ-ⅉⅎↃↄⰀ-ⱻⱾ-ⳤⳫ-ⳮⳲⳳꙀ-ꙭꚀ-ꚛꜢ-ꝯꝱ-ꞇꞋ-ꞎꭰ-ꮿﬀ-ﬆﬓ-ﬗＡ-Ｚａ-ｚ𐐀-𐑏𐒰-𐓓𐓘-𐓻𐲀-𐲲𐳀-𐳲𑢠-𑣟𞤀-𞥃]+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/deepseek-llm-7b-base (pre_tokenizer.Split)"
       ],
@@ -1312,7 +1312,7 @@
     },
     {
       "pattern": "\\s?[!-/:-~！-／：-～‘-‟　-。]+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/deepseek-llm-7b-base (pre_tokenizer.Split)"
       ],
@@ -1429,7 +1429,7 @@
     },
     {
       "pattern": "\\s+$",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "deepseek-ai/deepseek-llm-7b-base (pre_tokenizer.Split)"
       ],
@@ -1546,7 +1546,7 @@
     },
     {
       "pattern": "[0-9][0-9][0-9]",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "tiiuae/falcon-7b (pre_tokenizer.Split)"
       ],
@@ -1663,7 +1663,7 @@
     },
     {
       "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "MiniMaxAI/MiniMax-M1-80k (pre_tokenizer.Split)",
         "Xenova/gpt-4o (pre_tokenizer.Split)",
@@ -1782,7 +1782,7 @@
     },
     {
       "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\r\n]*|\\s*[\r\n]+|\\s+(?!\\S)|\\s+",
-      "flags": "m",
+      "syntax": "oniguruma",
       "models": [
         "stabilityai/stablelm-2-1_6b (pre_tokenizer.Split)"
       ],

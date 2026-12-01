@@ -17,6 +17,7 @@ import re as _re
 import sys as _sys
 import unicodedata as _unicodedata
 
+from .unicode_data import onig_property_name
 from .unicode_data import resolve_property as _resolve_property
 
 # ---------------------------------------------------------------------------
@@ -36,6 +37,12 @@ VERBOSE = 8
 UNICODE_CLASSES = 16
 # (?U): quantifiers are lazy unless followed by "?" (parser only).
 UNGREEDY = 32
+# Oniguruma syntax, as Hugging Face tokenizers compile their regexes
+# (parser only; implies UNICODE_CLASSES).  See :func:`parse`.
+ONIGURUMA = 64
+
+# ``\h``: a hex digit in Oniguruma.
+_HEX_DIGIT = [(0x30, 0x39), (0x41, 0x46), (0x61, 0x66)]
 
 
 # POSIX bracket classes ``[:name:]`` (ASCII only, as in re2).
@@ -128,6 +135,8 @@ AT_BEGINNING_STRING = _Const("AT_BEGINNING_STRING")
 AT_END = _Const("AT_END")
 AT_END_STRING = _Const("AT_END_STRING")
 AT_BEGINNING_LINE = _Const("AT_BEGINNING_LINE")
+# Oniguruma's ``^``: start of input, or after a "\n" that is not the last byte.
+AT_BEGINNING_LINE_ONIG = _Const("AT_BEGINNING_LINE_ONIG")
 AT_END_LINE = _Const("AT_END_LINE")
 AT_BOUNDARY = _Const("AT_BOUNDARY")
 AT_NON_BOUNDARY = _Const("AT_NON_BOUNDARY")
@@ -215,13 +224,25 @@ class _Parser:
 
     # -- verbose-mode helpers ------------------------------------------------
 
+    @property
+    def _onig(self) -> bool:
+        return bool(self.flags & ONIGURUMA)
+
     def _skip_verbose(self) -> None:
-        """When VERBOSE is active, skip whitespace and ``#`` comments."""
+        """When VERBOSE is active, skip whitespace and ``#`` comments; in
+        Oniguruma syntax skip ``(?#...)`` comments."""
+        while self._onig and self.source.startswith("(?#", self.pos):
+            end = self.source.find(")", self.pos)
+            if end < 0:
+                raise self._error("end pattern in group", self.pos)
+            self.pos = end + 1
         if not (self.flags & VERBOSE):
             return
         while not self._at_end:
             ch = self._peek()
-            if ch is not None and ch in " \t\n\r\v\f":
+            if self._onig and self.source.startswith("(?#", self.pos):
+                self._skip_verbose()
+            elif ch is not None and ch in " \t\n\r\v\f":
                 self._advance()
             elif ch == "#":
                 while not self._at_end and self._peek() != "\n":
@@ -304,12 +325,22 @@ class _Parser:
         if quant is None:
             return atom_result
         self._skip_verbose()
+        op, lo, hi, lazy = quant
+        if self._onig:
+            # Oniguruma repeats a repeat: "a**" is "(?:a*)*", "a{2}?" is
+            # "(?:a{2})?" (not lazy), "a{2,3}+" is "(?:a{2,3})+".
+            items = atom_result if isinstance(atom_result, list) else [atom_result]
+            node = (op, (lo, hi, items, lazy))
+            while (quant := self._quantifier()) is not None:
+                op, lo, hi, lazy = quant
+                node = (op, (lo, hi, [node], lazy))
+                self._skip_verbose()
+            return node
         pos = self.pos
         if self._quantifier() is not None:
             # re2 rejects a repeat of a repeat ("a**", "a*{2}"); taking
             # "{2}" as literal text would silently change the pattern.
             raise self._error("bad repetition operator", pos)
-        op, lo, hi, lazy = quant
         if isinstance(atom_result, _Quoted):
             # "\Qab\E*" repeats the "b" only.
             *head, last = atom_result
@@ -336,12 +367,14 @@ class _Parser:
             return (ANY, None)
         if ch == "^":
             self._advance()
+            if self._onig:
+                return (AT, AT_BEGINNING_LINE_ONIG)
             if self.flags & MULTILINE:
                 return (AT, AT_BEGINNING_LINE)
             return (AT, AT_BEGINNING)
         if ch == "$":
             self._advance()
-            if self.flags & MULTILINE:
+            if self.flags & (MULTILINE | ONIGURUMA):
                 return (AT, AT_END_LINE)
             return (AT, AT_END)
         if ch == "\\":
@@ -372,9 +405,13 @@ class _Parser:
                 self._advance()
                 return items  # inline the content
 
-            if ch == "P":
+            if ch == "P" and not self._onig:
                 self._advance()
                 return self._named_group_P(start_pos)
+
+            if ch == "'" and self._onig:
+                self._advance()
+                return self._named_group_common(start_pos, "'")
 
             if ch in ("=", "!"):
                 self._advance()
@@ -386,9 +423,9 @@ class _Parser:
                     raise self._error("look-behind is not supported", start_pos)
                 return self._named_group_angle(start_pos)
 
-            if ch is not None and ch in "imsxU-":
+            if ch is not None and ch in self._flag_chars + "-":
                 return self._flag_group(start_pos)
-            if ch == ")":
+            if ch == ")" and not self._onig:
                 # "(?)" is an empty flag group in re2.
                 self._advance()
                 return _FlagDirective(0, 0)
@@ -430,14 +467,15 @@ class _Parser:
         """Parse ``(?<name>...)``."""
         return self._named_group_common(start_pos)
 
-    def _named_group_common(self, start_pos: int):
-        """Parse the common ``<name>...`` part of a named group."""
+    def _named_group_common(self, start_pos: int, close: str = ">"):
+        """Parse the common ``<name>...`` part of a named group (after the
+        opening ``<``, or ``'`` for Oniguruma's ``(?'name'...)``)."""
 
         name_start = self.pos
-        while not self._at_end and self._peek() != ">":
+        while not self._at_end and self._peek() != close:
             self._advance()
         if self._at_end:
-            raise self._error("missing >, unterminated name", name_start)
+            raise self._error(f"missing {close}, unterminated name", name_start)
         if not _is_group_name(self.source[name_start : self.pos]):
             raise self._error("bad capture group name", name_start)
         self._advance()  # consume '>'
@@ -487,7 +525,7 @@ class _Parser:
                 removing = True
                 self._advance()
                 continue
-            if ch not in "imsxU":
+            if ch is None or ch not in self._flag_chars:
                 break
             self._advance()
             saw_any = True
@@ -503,13 +541,18 @@ class _Parser:
             raise self._error("bad inline flags: nothing after -", self.pos)
         return add_flags, del_flags
 
-    @staticmethod
-    def _flag_bit(ch: str) -> int:
+    @property
+    def _flag_chars(self) -> str:
+        """The inline flag letters: Oniguruma (Ruby) has no ``s`` and ``U``."""
+        return "imx" if self._onig else "imsxU"
+
+    def _flag_bit(self, ch: str) -> int:
         """Map one inline flag character to its parser/compiler bit."""
         if ch == "i":
             return IGNORECASE
         if ch == "m":
-            return MULTILINE
+            # Oniguruma's (Ruby's) "m" is dot-all; ^ and $ always see lines.
+            return DOTALL if self._onig else MULTILINE
         if ch == "s":
             return DOTALL
         if ch == "x":
@@ -527,15 +570,14 @@ class _Parser:
     def _quantifier(self):
         """Parse a quantifier: ``(REPEAT, min, max, lazy)`` or ``None``."""
         ch = self._peek()
-        if ch == "*":
+        if ch is not None and ch in "*+?":
+            pos = self.pos
             self._advance()
-            return (REPEAT, 0, MAXREPEAT, self._lazy())
-        if ch == "+":
-            self._advance()
-            return (REPEAT, 1, MAXREPEAT, self._lazy())
-        if ch == "?":
-            self._advance()
-            return (REPEAT, 0, 1, self._lazy())
+            lo, hi = {"*": (0, MAXREPEAT), "+": (1, MAXREPEAT), "?": (0, 1)}[ch]
+            lazy = self._lazy()
+            if self._onig and not lazy and self._peek() == "+":
+                raise self._error("possessive quantifier is not supported", pos)
+            return (REPEAT, lo, hi, lazy)
         if ch == "{":
             return self._bounded_quantifier()
         return None
@@ -563,16 +605,21 @@ class _Parser:
         while not self._at_end and self._peek().isdigit():
             m_str += self._advance()
 
-        if not m_str:
+        # Oniguruma: "{,n}" is "{0,n}" ("{,}" stays literal text).
+        if not m_str and not (self._onig and self._peek() == ","):
             self.pos = saved
             return None
 
-        m = int(m_str)
+        m = int(m_str or "0")
         if m >= MAXREPEAT:
             raise self._error("the repetition number is too large", saved)
 
         if self._peek() == "}":
             self._advance()
+            if self._onig:
+                # "a{2}?" is "(?:a{2})?" and "a{2}+" is "(?:a{2})+": the
+                # caller parses the "?" / "+" as a repeat of this repeat.
+                return (REPEAT, m, m, False)
             return (REPEAT, m, m, self._lazy())
 
         if self._peek() == ",":
@@ -581,7 +628,7 @@ class _Parser:
             while not self._at_end and self._peek().isdigit():
                 n_str += self._advance()
 
-            if self._peek() == "}":
+            if self._peek() == "}" and (m_str or n_str):
                 self._advance()
                 n = MAXREPEAT
                 if n_str:
@@ -617,6 +664,11 @@ class _Parser:
             if posix:
                 items.append(self._posix_class(posix))
                 continue
+            if self._onig and (
+                self._peek() == "[" or self.source.startswith("&&", self.pos)
+            ):
+                # "[a[b]]" is a union, "[a-z&&[^b]]" an intersection.
+                raise self._error("nested character class or && is not supported")
             range_pos = self.pos
             atom = self._cc_atom()
 
@@ -638,6 +690,8 @@ class _Parser:
                     if hi_atom[1] < atom[1]:
                         raise self._error("bad character class range", range_pos)
                     items.append((RANGE, (atom[1], hi_atom[1])))
+                elif self._onig:
+                    raise self._error("bad character class range", range_pos)
                 else:
                     items.append(atom)
                     items.append((LITERAL, ord("-")))
@@ -692,25 +746,13 @@ class _Parser:
             return (CATEGORY, CATEGORY_SPACE)
         if ch == "S":
             return (CATEGORY, CATEGORY_NOT_SPACE)
+        if ch in "hH" and self._onig:
+            items = [(RANGE, r) for r in _HEX_DIGIT]
+            return (IN, items if ch == "h" else [(NEGATE, None), *items])
 
-        if ch == "n":
-            return (LITERAL, 10)
-        if ch == "t":
-            return (LITERAL, 9)
-        if ch == "r":
-            return (LITERAL, 13)
-        if ch == "f":
-            return (LITERAL, 12)
-        if ch == "v":
-            return (LITERAL, 11)
-        if ch == "a":
-            return (LITERAL, 7)
-
-        if ch == "x":
-            return (LITERAL, self._hex_escape(esc_pos))
-
-        if ch == "0" or ("1" <= ch <= "7" and self._octal_follows()):
-            return (LITERAL, self._octal_escape(ch, esc_pos))
+        literal = self._char_escape(ch, esc_pos)
+        if literal is not None:
+            return (LITERAL, literal)
 
         if ch in "pP":
             name, negate = self._unicode_property(ch, esc_pos)
@@ -718,6 +760,32 @@ class _Parser:
             return (UNICODE_PROPERTY, (name, negate))
 
         return self._punct_escape(ch, esc_pos)
+
+    def _char_escape(self, ch: str, esc_pos: int) -> int | None:
+        """The code point of a character escape ``\\<ch>...`` (``\\n``,
+        ``\\x41``, ``\\101``, ...; *ch* consumed), or ``None``."""
+        simple = {"n": 10, "t": 9, "r": 13, "f": 12, "v": 11, "a": 7}
+        if self._onig:
+            simple["e"] = 27
+        if ch in simple:
+            return simple[ch]
+        if ch == "x":
+            return self._hex_escape(esc_pos)
+        if ch == "0" or ("1" <= ch <= "7" and self._octal_follows()):
+            return self._octal_escape(ch, esc_pos)
+        if not self._onig:
+            return None
+        if ch == "o" and self._peek() == "{":
+            return self._braced_number(8, "o", esc_pos)
+        if ch == "c" or (ch == "C" and self._peek() == "-"):
+            # Control character: "\cA" / "\C-A" is 0x01, "\c?" is 0x7F.
+            if ch == "C":
+                self._advance()
+            if self._at_end or not 0x20 < ord(self._peek()) < 0x7F:
+                raise self._error(f"bad escape \\{ch}", esc_pos)
+            c = self._advance()
+            return 0x7F if c == "?" else ord(c) & 0x1F
+        return None
 
     # -- escape outside character class --------------------------------------
 
@@ -750,40 +818,33 @@ class _Parser:
             return (AT, AT_BEGINNING_STRING)
         if ch == "z":
             return (AT, AT_END_STRING)
-        if ch == "C":
+        if ch == "C" and not self._onig:
             return (BYTE, None)
-
-        # Common character escapes.
-        if ch == "n":
-            return (LITERAL, 10)
-        if ch == "t":
-            return (LITERAL, 9)
-        if ch == "r":
-            return (LITERAL, 13)
-        if ch == "f":
-            return (LITERAL, 12)
-        if ch == "v":
-            return (LITERAL, 11)
-        if ch == "a":
-            return (LITERAL, 7)
-
-        # Hex escape.
-        if ch == "x":
-            return (LITERAL, self._hex_escape(esc_pos))
-        if ch == "Q":
+        if ch == "Q" and not self._onig:
             return self._quoted_literal()
 
-        # Octal escape — ``\0`` always starts one outside char classes.
-        if ch == "0":
-            return (LITERAL, self._octal_escape(ch, esc_pos))
+        if self._onig:
+            if ch in "hH":
+                items = [(RANGE, r) for r in _HEX_DIGIT]
+                return (IN, items if ch == "h" else [(NEGATE, None), *items])
+            if ch == "N":  # any character but "\n", whatever the flags
+                return (IN, [(NEGATE, None), (LITERAL, 10)])
+            if ch == "O":  # any character
+                return (FLAGS, (DOTALL, 0, [(ANY, None)]))
+            if ch == "Z":
+                # End of input, or before a final "\n": not followed by
+                # a character other than "\n", nor by "\n" and anything.
+                newline = (LITERAL, 10)
+                not_newline = (IN, [(NEGATE, None), newline])
+                anything = (FLAGS, (DOTALL, 0, [(ANY, None)]))
+                branches = [[not_newline], [newline, anything]]
+                return (LOOKAHEAD, (True, [(BRANCH, (None, branches))]))
 
-        # Digit escapes 1–7 can be octal inside char classes in sre_parse
-        # but outside they are group references.  We don't support
-        # back-references, so treat multi-digit sequences starting with
-        # 1–7 as octal (matching sre_parse behaviour when no groups
-        # exist) and single digits as errors.
-        if "1" <= ch <= "7" and self._octal_follows():
-            return (LITERAL, self._octal_escape(ch, esc_pos))
+        # Character escapes: "\n", "\x41", octal "\101" (a single "\1" to
+        # "\9" would be a back-reference), ...
+        literal = self._char_escape(ch, esc_pos)
+        if literal is not None:
+            return (LITERAL, literal)
 
         # Unicode property escapes.
         if ch in "pP":
@@ -799,6 +860,10 @@ class _Parser:
 
     def _check_ascii_only(self, what: str, pos: int) -> None:
         """Reject an ASCII-only construct under :data:`UNICODE_CLASSES`."""
+        if self._onig:
+            raise self._error(
+                f"{what} is not supported with syntax 'oniguruma' (Unicode meaning)", pos
+            )
         if self.flags & UNICODE_CLASSES:
             raise self._error(f"{what} is not supported with unicode_classes", pos)
 
@@ -821,29 +886,33 @@ class _Parser:
     # -- shared escape helpers -----------------------------------------------
 
     def _hex_escape(self, esc_pos: int) -> int:
-        r"""Parse ``\xNN`` or ``\x{NNNN}``."""
+        r"""Parse ``\xNN`` or ``\x{NNNN}`` (Oniguruma: also ``\xN``)."""
         if not self._at_end and self._peek() == "{":
-            self._advance()
-            start = self.pos
-            while not self._at_end and self._peek() != "}":
-                self._advance()
-            if self._at_end:
-                raise self._error("incomplete escape \\x{...", esc_pos)
-            hex_str = self.source[start : self.pos]
-            self._advance()
-            if not _is_hex(hex_str):
-                raise self._error(f"bad escape \\x{{{hex_str}}}", esc_pos)
-            val = int(hex_str, 16)
-            if val > 0x10FFFF:
-                raise self._error(f"bad escape \\x{{{hex_str}}}", esc_pos)
-            return val
-        if self.pos + 2 > len(self.source):
-            raise self._error("incomplete escape \\x", esc_pos)
+            return self._braced_number(16, "x", esc_pos)
         hex_str = self.source[self.pos : self.pos + 2]
+        if self._onig and hex_str[:1] and _is_hex(hex_str[0]) and not _is_hex(hex_str):
+            hex_str = hex_str[0]
+        if len(hex_str) < 2 and not (self._onig and hex_str):
+            raise self._error("incomplete escape \\x", esc_pos)
         if not _is_hex(hex_str):
             raise self._error(f"bad escape \\x{hex_str}", esc_pos)
-        self.pos += 2
+        self.pos += len(hex_str)
         return int(hex_str, 16)
+
+    def _braced_number(self, base: int, esc_ch: str, esc_pos: int) -> int:
+        r"""Parse the ``{N}`` of ``\x{N}`` (hex) or ``\o{N}`` (octal)."""
+        self._advance()  # consume '{'
+        start = self.pos
+        while not self._at_end and self._peek() != "}":
+            self._advance()
+        if self._at_end:
+            raise self._error(f"incomplete escape \\{esc_ch}{{...", esc_pos)
+        digits = self.source[start : self.pos]
+        self._advance()
+        valid = _is_hex(digits) if base == 16 else bool(digits) and set(digits) <= set("01234567")
+        if not valid or int(digits, base) > 0x10FFFF:
+            raise self._error(f"bad escape \\{esc_ch}{{{digits}}}", esc_pos)
+        return int(digits, base)
 
     def _quoted_literal(self):
         r"""Parse ``\Q...\E`` into literal AST items."""
@@ -888,6 +957,9 @@ class _Parser:
                 )
             name = self.source[start : self.pos]
             self._advance()  # consume '}'
+        elif self._onig:
+            # Oniguruma reads "\pL" as the text "pL".
+            raise self._error(f"bad escape \\{esc_ch} (use \\{esc_ch}{{...}})", esc_pos)
         else:
             # Single-letter form: \pL, \pN, etc.
             name = self._advance()
@@ -900,6 +972,8 @@ class _Parser:
             if not name:
                 raise self._error("empty Unicode property name", esc_pos)
         try:
+            if self._onig:
+                name = onig_property_name(name)
             _resolve_property(name)
         except ValueError:
             raise self._error(
@@ -921,7 +995,9 @@ def parse(pattern: str, flags: int = 0) -> list:
     the ``^``/``$`` variant), VERBOSE and UNICODE_CLASSES (which rejects
     ``\\w``, ``\\b`` and POSIX classes); the compiler applies IGNORECASE
     and DOTALL, and gives ``\\d`` / ``\\s`` their Unicode meaning when
-    ``NFABuilder(unicode_classes=True)``.
+    ``NFABuilder(unicode_classes=True)``.  :data:`ONIGURUMA` reads the
+    pattern in Oniguruma (Ruby) syntax instead of re2 syntax; it is used
+    together with UNICODE_CLASSES, and its ``m`` flag is DOTALL.
 
     Nodes are ``(opcode, value)`` pairs; ``(?=R)`` / ``(?!R)`` become
     ``(LOOKAHEAD, (negate, items))``, where *items* contain no anchors and

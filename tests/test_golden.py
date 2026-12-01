@@ -59,6 +59,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("row_dedup.c",            r"hello",                  {"row_dedup": "yes"}),
     ("early_exit.c",           r"hello",                  {"early_exit": True}),
     ("scan.c",                 r"a|ab",                   {"scan": True, "emit_main": True}),
+    ("syntax_oniguruma.c",     r"0x\h{2}?",              {"syntax": "oniguruma"}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),
     ("char_class_bitnfa.c",           r"[a-z0-9_]+",            {"engine": "bitnfa"}),

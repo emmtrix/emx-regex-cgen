@@ -85,15 +85,17 @@ def main_function(func_name: str) -> str:
 
 
 def pattern_fields(
-    pattern: str, flags: str, encoding: str, unicode_classes: bool
+    pattern: str, flags: str, encoding: str, unicode_classes: bool, syntax: str = "re2"
 ) -> list[tuple[str, str]]:
     """Metadata fields that describe the compiled pattern and its options.
 
-    ``unicode-classes`` appears only when enabled, so output for the default
-    options is unchanged.
+    ``syntax`` and ``unicode-classes`` appear only when not the default, so
+    output for the default options is unchanged.
     """
-    fields = [
-        ("regex", f'"{comment_text(pattern)}"'),
+    fields = [("regex", f'"{comment_text(pattern)}"')]
+    if syntax != "re2":
+        fields.append(("syntax", syntax))
+    fields += [
         ("flags", f'"{comment_text(flags)}"'),
         ("encoding", encoding),
     ]

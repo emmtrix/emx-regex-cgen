@@ -548,3 +548,28 @@ def resolve_property(name: str) -> list[tuple[int, int]]:
         return _SCRIPT_RANGES[name]
 
     raise ValueError(f"unknown Unicode property name: {name!r}")
+
+
+def _loose(name: str) -> str:
+    """Oniguruma's loose matching of property names: case, spaces, ``_``
+    and ``-`` do not count."""
+    return "".join(ch for ch in name.lower() if ch not in " _-")
+
+
+@_lru_cache(maxsize=1)
+def _loose_names() -> dict[str, str]:
+    names = ["Any", "ASCII", *_GENERAL_CATEGORIES_1, *_GENERAL_CATEGORIES_2]
+    names += [*_CATEGORY_ALIASES, *_SCRIPT_RANGES]
+    return {_loose(n): n for n in names}
+
+
+def onig_property_name(name: str) -> str:
+    """The name :func:`resolve_property` knows for the Oniguruma property
+    *name* (``l``, ``Letter``, ``old_italic`` ...).
+
+    Raises :class:`ValueError` when *name* is not a supported property.
+    """
+    resolved = _loose_names().get(_loose(name))
+    if resolved is None:
+        raise ValueError(f"unknown Unicode property name: {name!r}")
+    return resolved

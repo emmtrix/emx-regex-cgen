@@ -18,6 +18,7 @@ from .parser import (
     AT,
     AT_BEGINNING,
     AT_BEGINNING_LINE,
+    AT_BEGINNING_LINE_ONIG,
     AT_BEGINNING_STRING,
     AT_BOUNDARY,
     AT_END,
@@ -42,6 +43,7 @@ from .parser import (
     MAXREPEAT,
     MULTILINE,
     NEGATE,
+    ONIGURUMA,
     RANGE,
     REPEAT,
     UNICODE_CLASSES,
@@ -65,6 +67,9 @@ _MAX_NFA_STATES = 50_000
 
 # Accepted input encodings.
 ENCODINGS = ("utf8", "bytes")
+
+# Accepted pattern syntaxes.
+SYNTAXES = ("re2", "oniguruma")
 
 
 def check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
@@ -298,11 +303,14 @@ _ASSERTION_KIND = {
     AT_END: "z",
     AT_END_STRING: "z",
     AT_BEGINNING_LINE: "^m",
+    AT_BEGINNING_LINE_ONIG: "^o",
     AT_END_LINE: "$m",
     AT_BOUNDARY: "b",
     AT_NON_BOUNDARY: "B",
 }
-_START_KINDS = frozenset({AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE})
+_START_KINDS = frozenset(
+    {AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE, AT_BEGINNING_LINE_ONIG}
+)
 _END_KINDS = frozenset({AT_END, AT_END_STRING, AT_END_LINE})
 
 
@@ -324,6 +332,9 @@ def _assertion_holds(kind: str, prev_ctx: int, next_ctx: int) -> bool:
         return next_ctx == _CTX_EDGE
     if kind == "^m":
         return prev_ctx in (_CTX_EDGE, _CTX_NL)
+    if kind == "^o":
+        # Oniguruma: no line starts after a "\n" that ends the input.
+        return prev_ctx == _CTX_EDGE or (prev_ctx == _CTX_NL and next_ctx != _CTX_EDGE)
     if kind == "$m":
         return next_ctx in (_CTX_EDGE, _CTX_NL)
     raise ValueError(f"unknown assertion kind: {kind!r}")
@@ -1369,11 +1380,12 @@ def _build_nfa(
     encoding: str = "utf8",
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
+    syntax: str = "re2",
 ) -> tuple[NFABuilder, int, int]:
     """Shared front-end: parse *pattern* and build a Thompson NFA whose
     look-aheads are resolved into ordinary states."""
     builder, start, accept = parse_to_nfa(
-        pattern, flags, encoding, unicode_classes, max_dfa_states
+        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax=syntax
     )
     return _resolve_lookaheads(builder, start, accept)
 
@@ -1386,6 +1398,7 @@ def parse_to_nfa(
     max_dfa_states: int = MAX_DFA_STATES,
     *,
     full_match: bool = True,
+    syntax: str = "re2",
 ) -> tuple[NFABuilder, int, int]:
     """Parse *pattern* and build its Thompson NFA (look-aheads unresolved).
 
@@ -1393,6 +1406,17 @@ def parse_to_nfa(
     when the whole input has to match.
     """
     check_choice("encoding", encoding, ENCODINGS)
+    check_choice("syntax", syntax, SYNTAXES)
+    onig = syntax == "oniguruma"
+    if onig:
+        if encoding == "bytes":
+            raise ValueError("syntax 'oniguruma' requires encoding='utf8'")
+        if "m" in flags:
+            raise ValueError(
+                "flag 'm' is not supported with syntax 'oniguruma' "
+                "(^ and $ always match at lines; 's' is dot-all)"
+            )
+        unicode_classes = True
     if unicode_classes and encoding == "bytes":
         raise ValueError("unicode_classes requires encoding='utf8'")
     re_flags = 0
@@ -1417,6 +1441,8 @@ def parse_to_nfa(
         # directive that we ignore.
     if unicode_classes:
         re_flags |= UNICODE_CLASSES
+    if onig:
+        re_flags |= ONIGURUMA
 
     parsed = _parse_regex(pattern, re_flags)
 
@@ -1446,6 +1472,7 @@ def compile_regex(
     *,
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
+    syntax: str = "re2",
 ) -> dict:
     """Compile *pattern* to a minimised, renumbered DFA.
 
@@ -1468,10 +1495,15 @@ def compile_regex(
         Abort with :class:`DFAStateLimitExceeded` when the subset
         construction needs more states than this.  Must be an int ≥ 1
         (``TypeError`` / ``ValueError`` otherwise).
+    syntax:
+        ``"re2"`` (default) or ``"oniguruma"``: the dialect of Hugging Face
+        tokenizers (Ruby syntax).  It implies *unicode_classes*, makes
+        ``^``/``$`` line anchors, and rejects flag ``m`` and
+        ``encoding="bytes"``.
     """
     check_max_dfa_states(max_dfa_states)
     builder, start, accept = _build_nfa(
-        pattern, flags, encoding, unicode_classes, max_dfa_states
+        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax
     )
 
     dfa = _nfa_to_dfa(builder, start, accept, max_dfa_states)
@@ -1740,6 +1772,7 @@ def compile_nfa(
     *,
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
+    syntax: str = "re2",
 ) -> dict:
     """Compile *pattern* to NFA data for bit-parallel simulation.
 
@@ -1756,12 +1789,12 @@ def compile_nfa(
     * ``trans_masks`` – list of length *num_positions*; each entry is a
       ``dict[int, int]`` mapping byte values to destination bitsets.
 
-    *encoding* and *unicode_classes* are as for :func:`compile_regex`;
+    *encoding*, *unicode_classes* and *syntax* are as for :func:`compile_regex`;
     *max_dfa_states* limits the DFA of each look-ahead body.
     """
     check_max_dfa_states(max_dfa_states)
     builder, start, accept = _build_nfa(
-        pattern, flags, encoding, unicode_classes, max_dfa_states
+        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax
     )
 
     if builder.has_assertions:

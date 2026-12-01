@@ -23,8 +23,8 @@ from emx_regex_cgen.scan import compile_scan
 
 DATA = Path(__file__).parent / "data"
 
-# (pattern, subject, pieces in characters) from tokenizers 0.23.3,
-# compiled with flag "m": Oniguruma's ^ and $ are line anchors.
+# (pattern, subject, pieces in characters) from tokenizers 0.23.3; the
+# patterns are compiled with syntax "oniguruma".
 HF_CASES = [
     # Leftmost-first: the first alternative that matches, not the longest.
     ("a|ab", "abab", [(0, 1), (1, 2), (2, 3), (3, 4)]),
@@ -94,7 +94,7 @@ def _char_offsets(text: str, pieces):
 
 @pytest.mark.parametrize(("pattern", "subject", "expected"), HF_CASES)
 def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
-    exe = _build(pattern, tmp_path, flags="m", unicode_classes=True)
+    exe = _build(pattern, tmp_path, syntax="oniguruma")
     data = subject.encode()
     assert _char_offsets(subject, _pieces(_matches(exe, data), len(data))) == expected
 
@@ -124,7 +124,7 @@ def _tokenizer_cases():
 
 @pytest.mark.parametrize("case", _tokenizer_cases())
 def test_tokenizer_patterns(case: dict, tmp_path: Path) -> None:
-    exe = _build(case["pattern"], tmp_path, flags=case["flags"], unicode_classes=True)
+    exe = _build(case["pattern"], tmp_path, syntax=case["syntax"])
     for subject in case["subjects"]:
         data = subject["input"].encode()
         if b"\0" in data:

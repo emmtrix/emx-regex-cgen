@@ -1,0 +1,157 @@
+"""Tests for ``syntax="oniguruma"``: patterns read as Hugging Face
+tokenizers' Oniguruma (Ruby syntax) reads them.
+
+The scan cases were recorded with ``tokenizers`` 0.23.3:
+``Split(Regex(pattern), "isolated")`` pieces in characters.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from emx_regex_cgen import PatternError, generate
+from emx_regex_cgen.cli import main as cli_main
+from tests._support import build_matcher, run_matcher
+from tests.test_scan import _build, _char_offsets, _matches, _pieces
+
+HF_CASES = [
+    # ^ and $ match at lines; no line starts after a final "\n".
+    ("^a", "a\na\n", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    ("\\n^", "a\n\nb\n", [(0, 1), (1, 2), (2, 3), (3, 5)]),
+    ("^\\s*$", "a\n \n\n", [(0, 2), (2, 5)]),
+    ("a$", "aa\na", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    # \Z: at the end or before a final "\n".
+    ("a\\Z", "a\na\n", [(0, 2), (2, 3), (3, 4)]),
+    ("\\Z", "ab\n", [(0, 2), (2, 3)]),
+    ("a\\Z", "a\n\n", [(0, 3)]),
+    # \h is a hex digit, \N any character but "\n", \O any character;
+    # (?m) is dot-all.
+    ("\\h+", "x0aF g", [(0, 1), (1, 4), (4, 6)]),
+    ("\\H+", "x0aF g", [(0, 1), (1, 4), (4, 6)]),
+    ("\\N+", "ab\ncd", [(0, 2), (2, 3), (3, 5)]),
+    ("\\O", "a\nb", [(0, 1), (1, 2), (2, 3)]),
+    ("(?m).", "a\nb", [(0, 1), (1, 2), (2, 3)]),
+    # Quantifiers: x{n}? is an optional x{n}, x{n}+ repeats x{n},
+    # {,n} is {0,n}, and a quantifier may follow another.
+    ("a{2}?", "baaab", [(0, 1), (1, 3), (3, 4), (4, 5)]),
+    ("a{2}??b", "aab", [(0, 3)]),
+    ("a{,2}", "baaab", [(0, 1), (1, 3), (3, 4), (4, 5)]),
+    ("a{2}+", "aaaaab", [(0, 4), (4, 6)]),
+    ("a{1,2}?", "aaa", [(0, 1), (1, 2), (2, 3)]),
+    ("a{,}", "a{,}", [(0, 4)]),
+    ("a**", "baab", [(0, 1), (1, 3), (3, 4)]),
+    ("a{1}{2}", "baaab", [(0, 1), (1, 3), (3, 5)]),
+    # Groups and comments.
+    ("(?'n'a)b|(?<m>c)", "abc", [(0, 2), (2, 3)]),
+    ("a(?#comment)+", "baab", [(0, 1), (1, 3), (3, 4)]),
+    ("(?x) a b # c", "abab", [(0, 2), (2, 4)]),
+    # Character escapes.
+    ("\\e|\\cA|\\C-b|\\c?", "a\x1b\x01\x02\x7f", [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]),
+    ("\\o{141}|\\x4|\\101", "aA\x04b", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    # Property names: case, spaces, "_" and "-" do not count.
+    ("\\p{lowercase letter}+", "aBcd", [(0, 1), (1, 2), (2, 4)]),
+    ("\\p{^L}+", "ab12 c", [(0, 2), (2, 5), (5, 6)]),
+    ("\\P{^N}+", "ab12 c", [(0, 2), (2, 4), (4, 6)]),
+    ("\\p{Greek}+", "aαβb", [(0, 1), (1, 3), (3, 4)]),
+    # Character classes.
+    ("[\\h-]+", "a-f-g", [(0, 4), (4, 5)]),
+    ("[^\\h]+", "a-f-g", [(0, 1), (1, 2), (2, 3), (3, 5)]),
+    ("[]a]+", "b]a]c", [(0, 1), (1, 4), (4, 5)]),
+]
+
+
+@pytest.mark.parametrize(("pattern", "subject", "expected"), HF_CASES)
+def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
+    exe = _build(pattern, tmp_path, syntax="oniguruma")
+    data = subject.encode()
+    assert _char_offsets(subject, _pieces(_matches(exe, data), len(data))) == expected
+
+
+@pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+@pytest.mark.parametrize(
+    ("pattern", "subject", "expected"),
+    [
+        ("a\\n^b", "a\nb", True),
+        ("a\\n^", "a\n", False),  # no line start after a final "\n"
+        ("a$\\n", "a\n", True),
+        ("a\\Z\\n", "a\n", True),
+        ("a\\Z\\n\\n", "a\n\n", False),
+        ("a{2}?", "", True),
+        ("a{2}?", "a", False),
+        ("a{2}?", "aa", True),
+        ("(?i:\\h)+", "aF0", True),
+        ("(?m:.)", "\n", True),
+        ("\\N", "\n", False),
+    ],
+)
+def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
+    exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
+    assert run_matcher(exe, subject, tmp_path) is expected
+
+
+@pytest.mark.parametrize(
+    ("pattern", "message"),
+    [
+        (r"\w", r"\\w is not supported with syntax 'oniguruma'"),
+        (r"\b", r"\\b is not supported with syntax 'oniguruma'"),
+        ("[[:alpha:]]", "not supported with syntax 'oniguruma'"),
+        (r"\pL", r"bad escape \\p \(use \\p\{...\}\)"),
+        (r"\Q", r"bad escape \\Q"),
+        (r"\C", r"bad escape \\C"),
+        (r"\1", r"bad escape \\1"),
+        (r"\y", r"bad escape \\y"),
+        (r"\K", r"bad escape \\K"),
+        (r"\R", r"bad escape \\R"),
+        (r"\p{IsLatin}", "unknown Unicode property name"),
+        ("a*+", "possessive quantifier is not supported"),
+        ("a?+", "possessive quantifier is not supported"),
+        ("(?s)a", "unknown extension"),
+        ("(?U)a", "unknown extension"),
+        ("(?P<n>a)", "unknown extension"),
+        ("(?#c)*", "nothing to repeat"),
+        ("[a[b]]", "nested character class or && is not supported"),
+        ("[a&&b]", "nested character class or && is not supported"),
+        (r"[\d-z]", "bad character class range"),
+        (r"(?=a\Z)", "inside look-ahead is not supported"),
+    ],
+)
+def test_pattern_errors(pattern: str, message: str) -> None:
+    with pytest.raises(PatternError, match=message):
+        generate(pattern, syntax="oniguruma")
+
+
+def test_option_errors() -> None:
+    with pytest.raises(ValueError, match="flag 'm' is not supported with syntax 'oniguruma'"):
+        generate("a", "m", syntax="oniguruma")
+    with pytest.raises(ValueError, match="syntax 'oniguruma' requires encoding='utf8'"):
+        generate("a", syntax="oniguruma", encoding="bytes")
+    with pytest.raises(ValueError, match="syntax must be one of 're2', 'oniguruma'"):
+        generate("a", syntax="pcre")
+
+
+def test_re2_unchanged() -> None:
+    """The Oniguruma readings do not leak into the default syntax."""
+    for pattern in [r"\h", "(?'n'a)", "a**", r"\e"]:
+        with pytest.raises(PatternError):
+            generate(pattern)
+    generate(r"(?s)\w\C(?P<n>a)")
+
+
+@pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+def test_metadata(engine: str) -> None:
+    code = generate(r"\s", engine=engine, syntax="oniguruma").render()
+    assert re.search(r'\* regex: +"\\s"\n \* syntax: +oniguruma\n', code)
+    assert re.search(r"\* unicode-classes: +yes\n", code)
+    assert "syntax" not in generate(r"\s", engine=engine).render()
+
+
+def test_cli(capsys: pytest.CaptureFixture[str]) -> None:
+    cli_main([r"a{2}?", "--syntax", "oniguruma", "--scan"])
+    assert re.search(r"syntax: +oniguruma", capsys.readouterr().out)
+    with pytest.raises(SystemExit) as info:
+        cli_main(["a", "--syntax", "oniguruma", "--flags", "m"])
+    assert info.value.code == 1
+    assert "flag 'm' is not supported" in capsys.readouterr().err
