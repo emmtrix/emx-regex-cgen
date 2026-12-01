@@ -34,6 +34,8 @@ VERBOSE = 8
 # Unicode \d / \s (HF tokenizers, Oniguruma); \w, \b and POSIX classes
 # are rejected under it because their Unicode meaning differs between engines.
 UNICODE_CLASSES = 16
+# (?U): quantifiers are lazy unless followed by "?" (parser only).
+UNGREEDY = 32
 
 
 # POSIX bracket classes ``[:name:]`` (ASCII only, as in re2).
@@ -109,7 +111,9 @@ BYTE = _Const("BYTE")
 IN = _Const("IN")
 BRANCH = _Const("BRANCH")
 FLAGS = _Const("FLAGS")  # (add_flags, del_flags, items)
-REPEAT = _Const("REPEAT")  # (min, max, items); max == MAXREPEAT: unbounded
+# (min, max, items, lazy); max == MAXREPEAT: unbounded.  *lazy* only
+# changes which match a search reports, not the language.
+REPEAT = _Const("REPEAT")
 AT = _Const("AT")
 NEGATE = _Const("NEGATE")
 RANGE = _Const("RANGE")
@@ -305,14 +309,14 @@ class _Parser:
             # re2 rejects a repeat of a repeat ("a**", "a*{2}"); taking
             # "{2}" as literal text would silently change the pattern.
             raise self._error("bad repetition operator", pos)
-        op, lo, hi = quant
+        op, lo, hi, lazy = quant
         if isinstance(atom_result, _Quoted):
             # "\Qab\E*" repeats the "b" only.
             *head, last = atom_result
-            return [*head, (op, (lo, hi, [last]))]
+            return [*head, (op, (lo, hi, [last], lazy))]
         if isinstance(atom_result, list):
-            return (op, (lo, hi, atom_result))
-        return (op, (lo, hi, [atom_result]))
+            return (op, (lo, hi, atom_result, lazy))
+        return (op, (lo, hi, [atom_result], lazy))
 
     def _atom(self):
         """Parse a single atom.
@@ -511,8 +515,7 @@ class _Parser:
         if ch == "x":
             return VERBOSE
         if ch == "U":
-            # Ungreedy mode: greediness does not change a full match.
-            return 0
+            return UNGREEDY
         raise ValueError(f"unsupported flag: {ch}")
 
     def _apply_parse_flags(self, add_flags: int, del_flags: int) -> None:
@@ -522,25 +525,30 @@ class _Parser:
     # -- quantifiers ---------------------------------------------------------
 
     def _quantifier(self):
+        """Parse a quantifier: ``(REPEAT, min, max, lazy)`` or ``None``."""
         ch = self._peek()
         if ch == "*":
             self._advance()
-            if self._peek() == "?":  # lazy: same language, same automaton
-                self._advance()
-            return (REPEAT, 0, MAXREPEAT)
+            return (REPEAT, 0, MAXREPEAT, self._lazy())
         if ch == "+":
             self._advance()
-            if self._peek() == "?":
-                self._advance()
-            return (REPEAT, 1, MAXREPEAT)
+            return (REPEAT, 1, MAXREPEAT, self._lazy())
         if ch == "?":
             self._advance()
-            if self._peek() == "?":
-                self._advance()
-            return (REPEAT, 0, 1)
+            return (REPEAT, 0, 1, self._lazy())
         if ch == "{":
             return self._bounded_quantifier()
         return None
+
+    def _lazy(self) -> bool:
+        """Consume an optional ``?`` after a quantifier; return laziness.
+
+        ``(?U)`` swaps the meaning: quantifiers are lazy unless marked.
+        """
+        marked = self._peek() == "?"
+        if marked:
+            self._advance()
+        return marked != bool(self.flags & UNGREEDY)
 
     def _bounded_quantifier(self):
         """Try to parse ``{m}``, ``{m,}``, ``{m,n}``.
@@ -565,9 +573,7 @@ class _Parser:
 
         if self._peek() == "}":
             self._advance()
-            if self._peek() == "?":
-                self._advance()
-            return (REPEAT, m, m)
+            return (REPEAT, m, m, self._lazy())
 
         if self._peek() == ",":
             self._advance()
@@ -584,9 +590,7 @@ class _Parser:
                         raise self._error("the repetition number is too large", saved)
                     if n < m:
                         raise self._error("bad repetition operator: min greater than max", saved)
-                if self._peek() == "?":
-                    self._advance()
-                return (REPEAT, m, n)
+                return (REPEAT, m, n, self._lazy())
 
         # Not a valid quantifier — backtrack.
         self.pos = saved

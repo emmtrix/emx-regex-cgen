@@ -7,10 +7,11 @@
 | FR-01 | Generate C code that performs a **fullmatch** of a given regular expression against an input string. | ✅ |
 | FR-02 | The generated match function has the signature `bool regex_match(const char *input, size_t len)`. | ✅ |
 | FR-03 | Optionally emit a `main()` function that reads `argv[1]` and returns exit-code 0 (match), 1 (no match), or 2 (usage error). | ✅ |
-| FR-04 | Support the **re2** feature set (no backreferences, no look-around). | ✅ |
+| FR-04 | Support the **re2** feature set (no backreferences, no look-behind), plus look-ahead. | ✅ |
 | FR-05 | Support regex flags: case-insensitive (`i`), dot-all (`s`), multiline (`m`), also as inline groups `(?i)` / `(?i:…)`. | ✅ |
 | FR-06 | Usable as a **Python library** (`from emx_regex_cgen import generate`). | ✅ |
 | FR-07 | Usable as a **CLI tool** (`emx-regex-cgen <pattern> [options]`). | ✅ |
+| FR-08 | **Scan mode**: generate `bool regex_find(input, len, from, *start, *end)`, which finds the leftmost match a backtracking engine (Oniguruma, as used by Hugging Face tokenizers) reports. | ✅ |
 
 ## Non-Functional Requirements
 

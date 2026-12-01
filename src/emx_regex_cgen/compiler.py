@@ -398,7 +398,9 @@ class NFABuilder:
     ):
         self._next: int = 0
         self.transitions: dict[tuple[int, int], set[int]] = {}
-        self.epsilon: dict[int, set[int]] = {}
+        # Epsilons in priority order (first = preferred by a backtracking
+        # search), which only the leftmost-first scan DFA looks at.
+        self.epsilon: dict[int, list[int]] = {}
         # Conditional epsilons for zero-width assertions: src -> [(dst, kind)].
         self.assertion_epsilon: dict[int, list[tuple[int, str]]] = {}
         self.assertion_kinds: set[str] = set()
@@ -407,6 +409,12 @@ class NFABuilder:
         self.lookahead_epsilon: dict[int, list[tuple[int, int]]] = {}
         self.lookaheads: list[_Lookahead] = []
         self._lookahead_index: dict[tuple, int] = {}
+        # Loops of ``*`` / ``+`` for the scan DFA: the epsilons that start
+        # an iteration, (src, body start) -> loop, and the end of each
+        # body -> (loop, exit state).  A backtracking engine leaves a loop
+        # after an iteration that matched the empty string.
+        self.loop_entries: dict[tuple[int, int], int] = {}
+        self.loop_ends: dict[int, tuple[int, int]] = {}
         self.case_insensitive = case_insensitive
         self.dot_all = dot_all
         self.bytes_mode = bytes_mode
@@ -428,7 +436,9 @@ class NFABuilder:
         self.transitions.setdefault((src, byte), set()).add(dst)
 
     def _eps(self, src: int, dst: int) -> None:
-        self.epsilon.setdefault(src, set()).add(dst)
+        targets = self.epsilon.setdefault(src, [])
+        if dst not in targets:
+            targets.append(dst)
 
     def _assertion_eps(self, src: int, dst: int, kind: str) -> None:
         self.assertion_epsilon.setdefault(src, []).append((dst, kind))
@@ -634,8 +644,16 @@ class NFABuilder:
 
     # -- fragment builders ---------------------------------------------------
 
-    def build(self, parsed) -> tuple[int, int]:
-        return self._seq(_strip_edge_anchors(list(parsed), True, True))
+    def build(self, parsed, *, full_match: bool = True) -> tuple[int, int]:
+        """Build the NFA of *parsed*; return its start and accept state.
+
+        For a full match, anchors at the pattern's edges always hold and
+        are dropped (:func:`_strip_edge_anchors`).
+        """
+        items = list(parsed)
+        if full_match:
+            items = _strip_edge_anchors(items, True, True)
+        return self._seq(items)
 
     def _epsilon_fragment(self) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
@@ -844,49 +862,59 @@ class NFABuilder:
             self._pop_runtime_flags(saved)
 
     def _repeat(self, val) -> tuple[int, int]:
-        lo, hi, pattern = val
+        lo, hi, pattern, lazy = val
         if lo == 0 and hi == MAXREPEAT:
-            return self._star(pattern)
+            return self._star(pattern, lazy)
         if lo == 1 and hi == MAXREPEAT:
-            return self._plus(pattern)
+            return self._plus(pattern, lazy)
         if lo == 0 and hi == 1:
-            return self._opt(pattern)
-        return self._bounded(pattern, lo, hi)
+            return self._opt(pattern, lazy)
+        return self._bounded(pattern, lo, hi, lazy)
 
-    def _star(self, pattern) -> tuple[int, int]:
+    def _choice(self, src: int, body: int, skip: int, lazy: bool) -> None:
+        """Epsilons from *src* into the repeated *body* and past it, the
+        preferred one first (greedy: another round of the body)."""
+        for dst in ((skip, body) if lazy else (body, skip)):
+            self._eps(src, dst)
+
+    def _star(self, pattern, lazy: bool = False) -> tuple[int, int]:
+        s0, s1 = self._new(), self._new()
+        f = self._seq(pattern)
+        self._choice(s0, f[0], s1, lazy)
+        self._choice(f[1], f[0], s1, lazy)
+        self._loop(s0, f, s1)
+        return s0, s1
+
+    def _plus(self, pattern, lazy: bool = False) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
         f = self._seq(pattern)
         self._eps(s0, f[0])
-        self._eps(s0, s1)
-        self._eps(f[1], f[0])
-        self._eps(f[1], s1)
+        self._choice(f[1], f[0], s1, lazy)
+        self._loop(s0, f, s1)
         return s0, s1
 
-    def _plus(self, pattern) -> tuple[int, int]:
+    def _loop(self, s0: int, body: tuple[int, int], exit_: int) -> None:
+        loop = len(self.loop_ends)
+        self.loop_entries[(s0, body[0])] = loop
+        self.loop_entries[(body[1], body[0])] = loop
+        self.loop_ends[body[1]] = (loop, exit_)
+
+    def _opt(self, pattern, lazy: bool = False) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
         f = self._seq(pattern)
-        self._eps(s0, f[0])
-        self._eps(f[1], f[0])
+        self._choice(s0, f[0], s1, lazy)
         self._eps(f[1], s1)
         return s0, s1
 
-    def _opt(self, pattern) -> tuple[int, int]:
-        s0, s1 = self._new(), self._new()
-        f = self._seq(pattern)
-        self._eps(s0, f[0])
-        self._eps(s0, s1)
-        self._eps(f[1], s1)
-        return s0, s1
-
-    def _bounded(self, pattern, lo: int, hi: int) -> tuple[int, int]:
+    def _bounded(self, pattern, lo: int, hi: int, lazy: bool = False) -> tuple[int, int]:
         frags = []
         for _ in range(lo):
             frags.append(self._seq(pattern))
         if hi == MAXREPEAT:
-            frags.append(self._star(pattern))
+            frags.append(self._star(pattern, lazy))
         else:
             for _ in range(hi - lo):
-                frags.append(self._opt(pattern))
+                frags.append(self._opt(pattern, lazy))
         if not frags:
             s0, s1 = self._new(), self._new()
             self._eps(s0, s1)
@@ -1015,7 +1043,7 @@ def _resolve_lookaheads(
     return out, new_start, new_accept
 
 
-def _epsilon_closure(states: set[int], eps: dict[int, set[int]]) -> frozenset[int]:
+def _epsilon_closure(states: set[int], eps: dict[int, list[int]]) -> frozenset[int]:
     closure = set(states)
     stack = list(states)
     while stack:
@@ -1037,7 +1065,7 @@ def _state_bytes(builder: NFABuilder) -> dict[int, set[int]]:
 
 def _cond_eps_closure(
     states: frozenset[int] | set[int],
-    eps: dict[int, set[int]],
+    eps: dict[int, list[int]],
     assertion_eps: dict[int, list[tuple[int, str]]],
     prev_ctx: int,
     next_ctx: int,
@@ -1184,17 +1212,42 @@ def _minimize_dfa(dfa: dict) -> dict:
     if n <= 1:
         return dfa
 
+    accept_s = set(accept)
+    non_accept_s = set(range(n)) - accept_s
+    state_map, num_blocks = _refine_partition(n, trans, [accept_s, non_accept_s])
+
+    new_trans: dict[tuple[int, int], int] = {}
+    new_accept: set[int] = set()
+    for (s, b), t in trans.items():
+        new_trans[(state_map[s], b)] = state_map[t]
+    for s in accept:
+        new_accept.add(state_map[s])
+
+    return {
+        "num_states": num_blocks,
+        "initial": state_map[initial],
+        "accept": new_accept,
+        "transitions": new_trans,
+    }
+
+
+def _refine_partition(
+    n: int, trans: dict[tuple[int, int], int], partition: list[set[int]]
+) -> tuple[list[int], int]:
+    """Hopcroft's partition refinement of a complete DFA.
+
+    Splits the blocks of *partition* until states in one block agree on
+    the block of every successor.  Returns the block of each state, blocks
+    numbered by their smallest state, and the number of blocks.
+    """
     # Reverse transitions: target -> [(byte, source), ...]
     reverse: list[list[tuple[int, int]]] = [[] for _ in range(n)]
     for (s, b), t in trans.items():
         reverse[t].append((b, s))
 
-    accept_s = set(accept)
-    non_accept_s = set(range(n)) - accept_s
-
     # Blocks are addressed by id; a split keeps the id for one half and
     # appends the other, so the worklist can hold ids (O(1) membership).
-    blocks: list[set[int]] = [b for b in (accept_s, non_accept_s) if b]
+    blocks: list[set[int]] = [set(b) for b in partition if b]
     block_of = [0] * n
     for i, block in enumerate(blocks):
         for st in block:
@@ -1235,24 +1288,11 @@ def _minimize_dfa(dfa: dict) -> dict:
     # Number the blocks by their smallest state (stable output).
     P = sorted(blocks, key=min)
 
-    state_map: dict[int, int] = {}
+    state_map = [0] * n
     for i, part in enumerate(P):
         for s in part:
             state_map[s] = i
-
-    new_trans: dict[tuple[int, int], int] = {}
-    new_accept: set[int] = set()
-    for (s, b), t in trans.items():
-        new_trans[(state_map[s], b)] = state_map[t]
-    for s in accept:
-        new_accept.add(state_map[s])
-
-    return {
-        "num_states": len(P),
-        "initial": state_map[initial],
-        "accept": new_accept,
-        "transitions": new_trans,
-    }
+    return state_map, len(P)
 
 
 def _renumber(dfa: dict) -> dict:
@@ -1330,7 +1370,28 @@ def _build_nfa(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
 ) -> tuple[NFABuilder, int, int]:
-    """Shared front-end: parse *pattern* and build a Thompson NFA."""
+    """Shared front-end: parse *pattern* and build a Thompson NFA whose
+    look-aheads are resolved into ordinary states."""
+    builder, start, accept = parse_to_nfa(
+        pattern, flags, encoding, unicode_classes, max_dfa_states
+    )
+    return _resolve_lookaheads(builder, start, accept)
+
+
+def parse_to_nfa(
+    pattern: str,
+    flags: str = "",
+    encoding: str = "utf8",
+    unicode_classes: bool = False,
+    max_dfa_states: int = MAX_DFA_STATES,
+    *,
+    full_match: bool = True,
+) -> tuple[NFABuilder, int, int]:
+    """Parse *pattern* and build its Thompson NFA (look-aheads unresolved).
+
+    *full_match* drops anchors at the pattern's edges, which always hold
+    when the whole input has to match.
+    """
     check_choice("encoding", encoding, ENCODINGS)
     if unicode_classes and encoding == "bytes":
         raise ValueError("unicode_classes requires encoding='utf8'")
@@ -1366,8 +1427,8 @@ def _build_nfa(
         unicode_classes=unicode_classes,
         max_dfa_states=max_dfa_states,
     )
-    start, accept = builder.build(parsed)
-    return _resolve_lookaheads(builder, start, accept)
+    start, accept = builder.build(parsed, full_match=full_match)
+    return builder, start, accept
 
 
 def check_max_dfa_states(value: int) -> None:

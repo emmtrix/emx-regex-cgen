@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from .c_util import (
     byte_designator,
     check_prefix,
@@ -56,29 +58,35 @@ def _compute_alphabet_classes(
     return class_map, len(class_reps), class_reps
 
 
-def generate_c_code(
-    dfa: dict,
+class _Tables(NamedTuple):
+    """The transition table of a DFA as C definitions."""
+
+    lines: list[str]
+    state_t: str
+    alphabet: bool
+    row_dedup: bool
+    row_map: bool
+
+    def next_state(self, prefix: str, byte: str) -> str:
+        """C expression for the successor of ``state`` on *byte*."""
+        col = f"{prefix}_alphabet[{byte}]" if self.alphabet else byte
+        row = f"{prefix}_row_map[state]" if self.row_map else "state"
+        return f"{prefix}_transitions[{row}][{col}]"
+
+
+def _transition_tables(
+    n: int,
+    trans: dict,
     *,
-    prefix: str = "regex",
-    emit_main: bool = False,
-    row_dedup: str = "auto",
-    alphabet_compression: str = "auto",
-    size_threshold: int = 8192,
-    pattern: str | None = None,
-    flags: str = "",
-    encoding: str = "utf8",
-    early_exit: bool = False,
-    unicode_classes: bool = False,
-) -> GeneratedCode:
-    """Emit C code for a table-driven DFA matcher."""
-    check_prefix(prefix)
+    prefix: str,
+    row_dedup: str,
+    alphabet_compression: str,
+    size_threshold: int,
+) -> _Tables:
+    """Emit the transition table (state 0 for missing entries), optionally
+    with alphabet compression and row deduplication."""
     check_choice("row_dedup", row_dedup, MODES)
     check_choice("alphabet_compression", alphabet_compression, MODES)
-    n = dfa["num_states"]
-    initial = dfa["initial"]
-    first_accept = dfa["first_accept"]
-    trans = dfa["transitions"]
-
     # States are 0 .. n-1.
     state_t, _ = uint_type(n - 1)
 
@@ -168,7 +176,39 @@ def generate_c_code(
         global_lines.append(f"    {', '.join(str(i) for i in state_to_row)}")
         global_lines.append("};")
 
-    globals_str = "\n".join(global_lines)
+    return _Tables(global_lines, state_t, do_alphabet, do_dedup, has_row_map)
+
+
+def generate_c_code(
+    dfa: dict,
+    *,
+    prefix: str = "regex",
+    emit_main: bool = False,
+    row_dedup: str = "auto",
+    alphabet_compression: str = "auto",
+    size_threshold: int = 8192,
+    pattern: str | None = None,
+    flags: str = "",
+    encoding: str = "utf8",
+    early_exit: bool = False,
+    unicode_classes: bool = False,
+) -> GeneratedCode:
+    """Emit C code for a table-driven DFA matcher."""
+    check_prefix(prefix)
+    initial = dfa["initial"]
+    first_accept = dfa["first_accept"]
+    tables = _transition_tables(
+        dfa["num_states"],
+        dfa["transitions"],
+        prefix=prefix,
+        row_dedup=row_dedup,
+        alphabet_compression=alphabet_compression,
+        size_threshold=size_threshold,
+    )
+    globals_str = "\n".join(tables.lines)
+    state_t = tables.state_t
+    do_alphabet = tables.alphabet
+    do_dedup = tables.row_dedup
 
     fields: list[tuple[str, str]] = []
     if pattern is not None:
@@ -180,18 +220,13 @@ def generate_c_code(
     ]
     match_lines = metadata_comment(fields)
 
-    col_expr = (
-        f"{prefix}_alphabet[(unsigned char)input[i]]"
-        if do_alphabet
-        else "(unsigned char)input[i]"
-    )
-    row_expr = f"{prefix}_row_map[state]" if has_row_map else "state"
     func_name = f"{prefix}_match"
 
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
     match_lines.append(f"    {state_t} state = {initial};")
     match_lines.append("    for (size_t i = 0; i < len; i++) {")
-    match_lines.append(f"        state = {prefix}_transitions[{row_expr}][{col_expr}];")
+    next_state = tables.next_state(prefix, "(unsigned char)input[i]")
+    match_lines.append(f"        state = {next_state};")
     if early_exit:
         match_lines.append("        if (state == 0) break;")
     match_lines.append("    }")
@@ -221,6 +256,7 @@ def generate(
     early_exit: bool = False,
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
+    scan: bool = False,
 ) -> GeneratedCode:
     """High-level API: compile *pattern* and return generated C code.
 
@@ -232,6 +268,14 @@ def generate(
     (general category Nd and the White_Space property), as Hugging Face
     tokenizers do; ``\\w``, ``\\b`` and POSIX classes are then rejected.
 
+    *scan* generates a search function instead of a full match:
+    ``bool <prefix>_find(input, len, from, *start, *end)`` reports the
+    leftmost match at or after *from*, and of the matches starting there
+    the one a backtracking engine (Oniguruma, PCRE, Python ``re``) finds
+    first.  It needs the DFA engine (``"auto"`` does not fall back to
+    bitnfa) and always stops once the match is decided, so *early_exit*
+    is rejected; ``emit_main`` prints every match of ``argv[1]``.
+
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
     a *max_dfa_states* that is not an int) and
     :class:`~emx_regex_cgen.PatternError` for an invalid pattern.
@@ -242,6 +286,32 @@ def generate(
     check_max_dfa_states(max_dfa_states)
     if unicode_classes and encoding == "bytes":
         raise ValueError("unicode_classes requires encoding='utf8'")
+    if scan:
+        if engine == "bitnfa":
+            raise ValueError("scan requires engine 'dfa' or 'auto'")
+        if early_exit:
+            raise ValueError("early_exit does not apply to scan (it always stops early)")
+        from .codegen_scan import generate_scan_c_code
+        from .scan import compile_scan
+
+        return generate_scan_c_code(
+            compile_scan(
+                pattern,
+                flags,
+                encoding,
+                unicode_classes=unicode_classes,
+                max_dfa_states=max_dfa_states,
+            ),
+            prefix=prefix,
+            emit_main=emit_main,
+            row_dedup=row_dedup,
+            alphabet_compression=alphabet_compression,
+            size_threshold=size_threshold,
+            pattern=pattern,
+            flags=flags,
+            encoding=encoding,
+            unicode_classes=unicode_classes,
+        )
 
     def bitnfa() -> GeneratedCode:
         from .codegen_bitnfa import generate_bitnfa_c_code

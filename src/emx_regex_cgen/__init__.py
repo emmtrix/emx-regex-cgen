@@ -3,6 +3,8 @@
 Generates portable, static C code that performs a fullmatch of a regular
 expression (re2 syntax).  Two engines are available: a table-driven,
 minimised DFA and a bit-parallel position NFA; see :func:`generate`.
+With ``scan=True`` the DFA instead searches text for the matches a
+backtracking engine reports (as Hugging Face tokenizers split text).
 """
 
 from .codegen import generate
