@@ -918,6 +918,10 @@ def parse(pattern: str, flags: int = 0) -> list:
     ``\\w``, ``\\b`` and POSIX classes); the compiler applies IGNORECASE
     and DOTALL, and gives ``\\d`` / ``\\s`` their Unicode meaning when
     ``NFABuilder(unicode_classes=True)``.
+
+    Nodes are ``(opcode, value)`` pairs; ``(?=R)`` / ``(?!R)`` become
+    ``(LOOKAHEAD, (negate, items))``, where *items* contain no anchors and
+    no further look-arounds.
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be a str, not {type(pattern).__name__}")

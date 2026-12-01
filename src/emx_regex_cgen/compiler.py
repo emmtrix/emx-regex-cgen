@@ -394,6 +394,7 @@ class NFABuilder:
         dot_all: bool = False,
         bytes_mode: bool = False,
         unicode_classes: bool = False,
+        max_dfa_states: int = MAX_DFA_STATES,
     ):
         self._next: int = 0
         self.transitions: dict[tuple[int, int], set[int]] = {}
@@ -410,6 +411,7 @@ class NFABuilder:
         self.dot_all = dot_all
         self.bytes_mode = bytes_mode
         self.unicode_classes = unicode_classes
+        self.max_dfa_states = max_dfa_states  # for look-ahead bodies
 
     # -- state helpers -------------------------------------------------------
 
@@ -711,7 +713,16 @@ class NFABuilder:
                 unicode_classes=self.unicode_classes,
             )
             start, accept = sub._seq(items)
-            dfa = _minimize_dfa(_add_dead_state(_nfa_to_dfa(sub, start, accept)))
+            try:
+                dfa = _nfa_to_dfa(sub, start, accept, self.max_dfa_states)
+            except DFAStateLimitExceeded:
+                # Not a DFAStateLimitExceeded: the bitnfa fallback needs
+                # this DFA too, so it would fail the same way.
+                raise ValueError(
+                    f"look-ahead needs more than {self.max_dfa_states} DFA states "
+                    "(raise max_dfa_states)"
+                ) from None
+            dfa = _minimize_dfa(_add_dead_state(dfa))
             idx = self._lookahead_index[key] = len(self.lookaheads)
             self.lookaheads.append(_Lookahead.from_dfa(negate, dfa))
         s0, s1 = self._new(), self._new()
@@ -964,7 +975,10 @@ def _resolve_lookaheads(
     def state(q: int, pending: frozenset[tuple[int, int]]) -> int:
         key = (q, pending)
         if key not in ids:
-            ids[key] = out._new()
+            try:
+                ids[key] = out._new()
+            except ValueError as exc:
+                raise ValueError(f"{exc} while resolving look-aheads") from None
             queue.append(key)
         return ids[key]
 
@@ -1314,6 +1328,7 @@ def _build_nfa(
     flags: str = "",
     encoding: str = "utf8",
     unicode_classes: bool = False,
+    max_dfa_states: int = MAX_DFA_STATES,
 ) -> tuple[NFABuilder, int, int]:
     """Shared front-end: parse *pattern* and build a Thompson NFA."""
     check_choice("encoding", encoding, ENCODINGS)
@@ -1349,6 +1364,7 @@ def _build_nfa(
         dot_all=da,
         bytes_mode=(encoding == "bytes"),
         unicode_classes=unicode_classes,
+        max_dfa_states=max_dfa_states,
     )
     start, accept = builder.build(parsed)
     return _resolve_lookaheads(builder, start, accept)
@@ -1393,7 +1409,9 @@ def compile_regex(
         (``TypeError`` / ``ValueError`` otherwise).
     """
     check_max_dfa_states(max_dfa_states)
-    builder, start, accept = _build_nfa(pattern, flags, encoding, unicode_classes)
+    builder, start, accept = _build_nfa(
+        pattern, flags, encoding, unicode_classes, max_dfa_states
+    )
 
     dfa = _nfa_to_dfa(builder, start, accept, max_dfa_states)
     dfa = _add_dead_state(dfa)
@@ -1660,6 +1678,7 @@ def compile_nfa(
     encoding: str = "utf8",
     *,
     unicode_classes: bool = False,
+    max_dfa_states: int = MAX_DFA_STATES,
 ) -> dict:
     """Compile *pattern* to NFA data for bit-parallel simulation.
 
@@ -1676,9 +1695,13 @@ def compile_nfa(
     * ``trans_masks`` – list of length *num_positions*; each entry is a
       ``dict[int, int]`` mapping byte values to destination bitsets.
 
-    *encoding* and *unicode_classes* are as for :func:`compile_regex`.
+    *encoding* and *unicode_classes* are as for :func:`compile_regex`;
+    *max_dfa_states* limits the DFA of each look-ahead body.
     """
-    builder, start, accept = _build_nfa(pattern, flags, encoding, unicode_classes)
+    check_max_dfa_states(max_dfa_states)
+    builder, start, accept = _build_nfa(
+        pattern, flags, encoding, unicode_classes, max_dfa_states
+    )
 
     if builder.has_assertions:
         nfa = _reduce_to_position_nfa_assertions(builder, start, accept)
