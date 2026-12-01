@@ -4,26 +4,52 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-static const uint8_t regex_transitions[6][256] = {
+/* byte classes:
+ *   0: 0-'c', 'e'-'n', 'p'-'q', 's'-'v', ...
+ *   1: 'd'
+ *   2: 'o'
+ *   3: 'r'
+ *   4: 'w'
+ */
+static const uint8_t regex_alphabet[256] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2,
+    0, 0, 3, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
+static const uint8_t regex_transitions[6][8] = {
     /* state 0 */ { 0 },
-    /* state 1 */ { ['w'] = 2 },
-    /* state 2 */ { ['o'] = 3 },
-    /* state 3 */ { ['r'] = 4 },
-    /* state 4 */ { ['d'] = 5 },
+    /* state 1 */ { [4] = 2 },
+    /* state 2 */ { [2] = 3 },
+    /* state 3 */ { [3] = 4 },
+    /* state 4 */ { [1] = 5 },
     /* state 5 */ { 0 },
 };
 
 /* regex:                "\bword\b"
  * flags:                ""
  * encoding:             utf8
- * alphabet-compression: no
+ * alphabet-compression: yes
  * row-deduplication:    no
  * early-exit:           no
  */
 bool regex_match(const char *input, size_t len) {
     uint8_t state = 1;
     for (size_t i = 0; i < len; i++) {
-        state = regex_transitions[state][(unsigned char)input[i]];
+        state = regex_transitions[state][regex_alphabet[(unsigned char)input[i]]];
     }
     return state >= 5;
 }
