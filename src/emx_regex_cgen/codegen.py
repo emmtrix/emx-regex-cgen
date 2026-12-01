@@ -68,6 +68,7 @@ def generate_c_code(
     early_exit: bool = False,
 ) -> GeneratedCode:
     """Emit C code for a table-driven DFA matcher."""
+    check_prefix(prefix)
     check_choice("row_dedup", row_dedup, MODES)
     check_choice("alphabet_compression", alphabet_compression, MODES)
     n = dfa["num_states"]

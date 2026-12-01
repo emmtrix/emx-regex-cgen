@@ -184,7 +184,8 @@ options:
   --emit-main           Also emit a main() function (exit 0=match, 1=no match,
                         2=error)
   --prefix PREFIX       Prefix for all generated C identifiers: arrays and
-                        match function (default: regex)
+                        match function; must be a C identifier (default:
+                        regex)
   --flags FLAGS         Regex flags: i (case-insensitive), s (dot-all), m
                         (multiline); x is accepted and ignored (use inline
                         (?x) for free-spacing)

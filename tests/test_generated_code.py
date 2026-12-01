@@ -417,3 +417,7 @@ def test_prefix_must_be_c_identifier(prefix: str) -> None:
     """A prefix that is not a C identifier would produce C that does not compile."""
     with pytest.raises(ValueError, match="prefix"):
         generate("a", prefix=prefix)
+    with pytest.raises(ValueError, match="prefix"):
+        generate_c_code(compile_regex("a"), prefix=prefix)
+    with pytest.raises(ValueError, match="prefix"):
+        generate_bitnfa_c_code(compile_nfa("a"), prefix=prefix)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from .c_util import (
     byte_designator,
     byte_literal,
+    check_prefix,
     comment_text,
     includes,
     main_function,
@@ -222,6 +223,7 @@ def generate_bitnfa_c_code(
     encoding: str = "utf8",
 ) -> GeneratedCode:
     """Emit C code for a bit-parallel NFA matcher."""
+    check_prefix(prefix)
     num_pos = nfa["num_positions"]
 
     if num_pos <= 8:

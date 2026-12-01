@@ -34,8 +34,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--prefix",
         default=_DEFAULTS["prefix"],
-        help="Prefix for all generated C identifiers: arrays and match function "
-        "(default: %(default)s)",
+        help="Prefix for all generated C identifiers: arrays and match function; "
+        "must be a C identifier (default: %(default)s)",
     )
     parser.add_argument(
         "--flags",
