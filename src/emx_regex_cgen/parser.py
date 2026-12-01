@@ -884,9 +884,12 @@ def parse(pattern: str, flags: int = 0) -> list:
     """Parse *pattern* into an AST list compatible with ``NFABuilder``.
 
     *flags* is a combination of :data:`IGNORECASE`, :data:`MULTILINE`,
-    :data:`DOTALL` and :data:`VERBOSE`: the flags the pattern starts with.
-    The parser itself uses MULTILINE (to choose the ``^``/``$`` variant)
-    and VERBOSE; the compiler applies IGNORECASE and DOTALL.
+    :data:`DOTALL`, :data:`VERBOSE` and :data:`UNICODE_CLASSES`: the flags
+    the pattern starts with.  The parser itself uses MULTILINE (to choose
+    the ``^``/``$`` variant), VERBOSE and UNICODE_CLASSES (which rejects
+    ``\\w``, ``\\b`` and POSIX classes); the compiler applies IGNORECASE
+    and DOTALL, and gives ``\\d`` / ``\\s`` their Unicode meaning when
+    ``NFABuilder(unicode_classes=True)``.
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be a str, not {type(pattern).__name__}")

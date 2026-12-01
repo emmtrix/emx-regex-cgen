@@ -14,6 +14,16 @@ _DEFAULTS = {
 }
 
 
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid integer {text!r}") from None
+    if value < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return value
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="emx-regex-cgen",
@@ -57,7 +67,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument(
         "--max-dfa-states",
-        type=int,
+        type=_positive_int,
         default=_DEFAULTS["max_dfa_states"],
         help="DFA state limit; beyond it engine auto falls back to bitnfa "
         "and engine dfa fails (default: %(default)s)",

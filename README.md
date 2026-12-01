@@ -274,7 +274,9 @@ The accepted syntax and the match semantics follow re2:
   expression only).  `\d`, `\s` and `\w` are ASCII as in re2; with
   `unicode_classes` `\d` and `\s` follow Unicode as in Hugging Face
   tokenizers (Oniguruma), while `\w`, `\b` and POSIX classes are
-  rejected because engines disagree on their Unicode meaning.
+  rejected because engines disagree on their Unicode meaning.  Like
+  `\p{…}`, Unicode `\d` follows the Unicode version of the Python
+  that runs the generator.
 - **Errors as in re2** — back-references, look-ahead and look-behind,
   unknown escapes (`\h`, `\R`, `\Z`, …: only ASCII punctuation may be
   escaped to stand for itself), reversed ranges (`[z-a]`), `{m,n}` with

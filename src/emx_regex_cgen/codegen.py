@@ -232,7 +232,8 @@ def generate(
     (general category Nd and the White_Space property), as Hugging Face
     tokenizers do; ``\\w``, ``\\b`` and POSIX classes are then rejected.
 
-    Raises :class:`ValueError` for an invalid option and
+    Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
+    a *max_dfa_states* that is not an int) and
     :class:`~emx_regex_cgen.PatternError` for an invalid pattern.
     """
     check_choice("engine", engine, ENGINES)

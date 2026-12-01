@@ -171,6 +171,11 @@ def test_cli(capsys: pytest.CaptureFixture[str]) -> None:
     assert "not supported with unicode_classes" in capsys.readouterr().err
 
     with pytest.raises(SystemExit) as info:
+        cli_main(["a", "--max-dfa-states", "0"])
+    assert info.value.code == 2
+    assert "--max-dfa-states: must be at least 1" in capsys.readouterr().err
+
+    with pytest.raises(SystemExit) as info:
         cli_main([_BLOWUP, "--engine", "dfa", "--max-dfa-states", "100"])
     assert info.value.code == 1
     assert "DFA state limit exceeded (100)" in capsys.readouterr().err

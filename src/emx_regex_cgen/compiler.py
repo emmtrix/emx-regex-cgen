@@ -1247,7 +1247,8 @@ def compile_regex(
         Requires ``encoding="utf8"``.
     max_dfa_states:
         Abort with :class:`DFAStateLimitExceeded` when the subset
-        construction needs more states than this.
+        construction needs more states than this.  Must be an int ≥ 1
+        (``TypeError`` / ``ValueError`` otherwise).
     """
     check_max_dfa_states(max_dfa_states)
     builder, start, accept = _build_nfa(pattern, flags, encoding, unicode_classes)
