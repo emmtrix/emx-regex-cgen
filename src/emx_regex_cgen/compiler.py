@@ -146,7 +146,8 @@ def _unicode_property_bytes(
     name: str, negate: bool, byte_limit: int,
 ) -> frozenset[int]:
     """Return byte values matching Unicode property *name* within [0, *byte_limit*)."""
-    ranges = _resolve_property(name)
+    # Bytes mode is re2 only.
+    ranges = _resolve_property(name, UNICODE_VERSIONS["re2"])
     chars: set[int] = set()
     for lo, hi in ranges:
         if lo >= byte_limit:

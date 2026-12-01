@@ -73,7 +73,7 @@ downloads the UCD files from unicode.org).
 ## Coding Conventions
 
 - Python ≥ 3.10, type hints where practical.
-- Use `ruff` for linting (`ruff check src/ tests/`).
+- Use `ruff` for linting (`ruff check src/ tests/ tools/`).
 - Follow existing code style – no trailing whitespace, 100-char line limit.
 
 ## Testing

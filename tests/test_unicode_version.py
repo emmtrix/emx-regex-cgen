@@ -48,6 +48,11 @@ def test_new_script_names() -> None:
         generate(r"\p{Garay}")
 
 
+def test_unknown_version() -> None:
+    with pytest.raises(ValueError, match="no Unicode data for version '15.0.0'"):
+        ud.resolve_property("L", "15.0.0")
+
+
 @pytest.mark.parametrize("version", sorted(set(ud.UNICODE_VERSIONS.values())))
 def test_tables_match_unicodedata(version: str) -> None:
     """The embedded general categories and simple folds agree with the
@@ -58,7 +63,8 @@ def test_tables_match_unicodedata(version: str) -> None:
         ours = {cp for lo, hi in ud.resolve_property(cat, version) for cp in range(lo, hi + 1)}
         theirs = {cp for cp in range(0x110000) if unicodedata.category(chr(cp)) == cat}
         assert ours == theirs, cat
-    for cp, fold in ud.simple_folds(version).items():
+    folds = ud.simple_folds(version)
+    for cp in range(0x110000):
         full = chr(cp).casefold()
         if len(full) == 1:
-            assert ord(full) == fold, hex(cp)
+            assert folds.get(cp, cp) == ord(full), hex(cp)

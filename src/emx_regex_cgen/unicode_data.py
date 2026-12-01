@@ -95,10 +95,20 @@ _GENERAL_CATEGORIES_2 = frozenset({
 # Table access (parsed on first use, cached per Unicode version)
 # ---------------------------------------------------------------------------
 
+def _table(version: str) -> dict:
+    """The tables of Unicode *version*; :class:`ValueError` if there are none."""
+    try:
+        return _TABLES[version]
+    except KeyError:
+        raise ValueError(
+            f"no Unicode data for version {version!r}; known: {', '.join(sorted(_TABLES))}"
+        ) from None
+
+
 @_lru_cache(maxsize=None)
 def _category_runs(version: str) -> tuple[tuple[int, int, str], ...]:
     """``(lo, hi, category)`` runs covering U+0000..U+10FFFF."""
-    fields = _TABLES[version]["categories"].split()
+    fields = _table(version)["categories"].split()
     starts = [int(cp, 16) for cp in fields[::2]]
     ends = [s - 1 for s in starts[1:]] + [0x10FFFF]
     return tuple(zip(starts, ends, fields[1::2]))
@@ -136,7 +146,7 @@ def _parse_ranges(text: str) -> tuple[tuple[int, int], ...]:
 @_lru_cache(maxsize=None)
 def _script_ranges(version: str) -> MappingProxyType[str, tuple[tuple[int, int], ...]]:
     return MappingProxyType(
-        {name: _parse_ranges(text) for name, text in _TABLES[version]["scripts"].items()}
+        {name: _parse_ranges(text) for name, text in _table(version)["scripts"].items()}
     )
 
 
@@ -144,7 +154,7 @@ def _script_ranges(version: str) -> MappingProxyType[str, tuple[tuple[int, int],
 def simple_folds(version: str = DEFAULT_VERSION) -> MappingProxyType[int, int]:
     """Code point → its simple case fold (``CaseFolding.txt`` C and S);
     code points that fold to themselves are absent."""
-    pairs = (item.split(":") for item in _TABLES[version]["simple_folds"].split())
+    pairs = (item.split(":") for item in _table(version)["simple_folds"].split())
     return MappingProxyType({int(cp, 16): int(t, 16) for cp, t in pairs})
 
 
@@ -152,7 +162,7 @@ def simple_folds(version: str = DEFAULT_VERSION) -> MappingProxyType[int, int]:
 def full_folds(version: str = DEFAULT_VERSION) -> MappingProxyType[int, str]:
     """Code point → its full case fold, for the code points whose full fold
     has more than one character (``CaseFolding.txt`` F: "ß" → "ss")."""
-    pairs = (item.split(":") for item in _TABLES[version]["full_folds"].split())
+    pairs = (item.split(":") for item in _table(version)["full_folds"].split())
     return MappingProxyType(
         {int(cp, 16): "".join(chr(int(t, 16)) for t in ts.split(",")) for cp, ts in pairs}
     )
