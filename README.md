@@ -357,9 +357,12 @@ It differs from re2 in:
   is cut into folds from the left and not regrouped, so `(?i)sss`
   matches `ßs` but not `sß`; a run ends at a capture group, a quantifier,
   an alternation or a flag change (`(?i)(s)s` does not match `ß`).  A
-  bracket class matches the folds of its members (`(?i)[ß]` matches `ss`),
-  and complements a negated item before it folds it; a bare `\p{…}` is
-  not folded (`(?i)\p{Lu}` does not match `a`).
+  bracket class matches the folds of its members (`(?i)[ß]` matches `ss`)
+  and the code points that share one (`(?i)[ﬅ]` matches `ﬆ`), and
+  complements a negated item before it folds it; a bare `\p{…}` is not
+  folded (`(?i)\p{Lu}` does not match `a`).  A class with many such
+  members (`(?i)[\p{L}]`) exceeds the `bitnfa` position limit; the DFA
+  engine is not affected.
 
 ### Scan mode
 

@@ -133,6 +133,9 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("a{2}?", "aa", True),
         ("(?i:\\h)+", "aF0", True),
         ("(?m:.)", "\n", True),
+        # A capture of an anchor may be repeated, unlike "(?:\Z)+".
+        ("a(\\Z)+", "a", True),
+        ("(^)*a", "a", True),
         ("\\N", "\n", False),
     ],
 )
