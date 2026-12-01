@@ -4,30 +4,49 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-static const uint8_t regex_transitions[10][256] = {
+static const uint8_t regex_alphabet[256] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 0, 2, 3, 0, 4, 5, 6, 7, 0, 0, 0, 0, 0, 8,
+    0, 0, 0, 9, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
+static const uint8_t regex_transitions[10][16] = {
     /* state 0 */ { 0 },
-    /* state 1 */ { ['c'] = 2, ['d'] = 3, ['f'] = 4 },
-    /* state 2 */ { ['a'] = 5 },
-    /* state 3 */ { ['o'] = 6 },
-    /* state 4 */ { ['i'] = 7 },
-    /* state 5 */ { ['t'] = 9 },
-    /* state 6 */ { ['g'] = 9 },
-    /* state 7 */ { ['s'] = 8 },
-    /* state 8 */ { ['h'] = 9 },
+    /* state 1 */ { [2] = 2, [3] = 3, [4] = 4 },
+    /* state 2 */ { [1] = 5 },
+    /* state 3 */ { [8] = 6 },
+    /* state 4 */ { [7] = 7 },
+    /* state 5 */ { [10] = 9 },
+    /* state 6 */ { [5] = 9 },
+    /* state 7 */ { [9] = 8 },
+    /* state 8 */ { [6] = 9 },
     /* state 9 */ { 0 },
 };
 
 /* regex:                "cat|dog|fish"
  * flags:                ""
  * encoding:             utf8
- * alphabet-compression: no
+ * alphabet-compression: yes
  * row-deduplication:    no
  * early-exit:           no
  */
 bool regex_match(const char *input, size_t len) {
     uint8_t state = 1;
     for (size_t i = 0; i < len; i++) {
-        state = regex_transitions[state][(unsigned char)input[i]];
+        state = regex_transitions[state][regex_alphabet[(unsigned char)input[i]]];
     }
     return state >= 9;
 }

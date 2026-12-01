@@ -23,7 +23,7 @@ static const uint8_t regex_alphabet[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-static const uint8_t regex_transitions[7][5] = {
+static const uint8_t regex_transitions[7][8] = {
     /* state 0 */ { 0 },
     /* state 1 */ { [2] = 2 },
     /* state 2 */ { [1] = 3 },

@@ -3,8 +3,8 @@
 Alphabet compression maps byte values (0-255) to equivalence classes.
 Two bytes belong to the same class when they produce identical transitions
 in every DFA state.  This replaces the second dimension of the transition
-table (256) with the number of equivalence classes, and adds a
-``{prefix}_alphabet`` look-up array.
+table (256) with the number of equivalence classes, rounded up to a power
+of two, and adds a ``{prefix}_alphabet`` look-up array.
 """
 
 from __future__ import annotations
@@ -54,7 +54,8 @@ def test_alphabet_reduces_table_columns() -> None:
     m = re.search(r"regex_transitions\[\d+\]\[(\d+)\]", code)
     assert m is not None, "Could not find transitions declaration"
     num_cols = int(m.group(1))
-    assert num_cols < 256, f"Expected fewer than 256 columns, got {num_cols}"
+    # "hello": h, e, l, o and every other byte; 5 classes padded to 8.
+    assert num_cols == 8, f"Expected 8 columns, got {num_cols}"
 
 
 def test_alphabet_no_map_when_disabled() -> None:
@@ -64,20 +65,32 @@ def test_alphabet_no_map_when_disabled() -> None:
     assert "regex_alphabet" not in code
 
 
-def test_alphabet_auto_below_threshold() -> None:
-    """Auto mode must not compress when the table is below the threshold."""
+def _classes_dfa(num_classes: int, num_states: int = 200) -> dict:
+    """A synthetic DFA whose bytes fall into *num_classes* classes."""
+    trans = {
+        (s, b): (s + b % num_classes) % num_states
+        for s in range(num_states)
+        for b in range(256)
+    }
+    return {"num_states": num_states, "initial": 1, "first_accept": 1, "transitions": trans}
+
+
+def test_alphabet_auto_small_dfa() -> None:
+    """Auto mode compresses whenever the tables get smaller, also for a
+    DFA of a few states (the size threshold does not apply)."""
     dfa = compile_regex("hello")
     code = generate_c_code(dfa, alphabet_compression="auto", size_threshold=8192).render()
-    assert "regex_alphabet" not in code
+    assert "regex_transitions[7][8]" in code
 
 
-def test_alphabet_auto_above_threshold() -> None:
-    """Auto mode must compress when the table exceeds the threshold."""
-    dfa = compile_regex("hello")
-    n = dfa["num_states"]
-    # Set threshold below the actual table size
-    code = generate_c_code(dfa, alphabet_compression="auto", size_threshold=n * 256 - 1).render()
-    assert "regex_alphabet" in code
+@pytest.mark.parametrize(("num_classes", "cols"), [(128, 128), (129, 256), (256, 256)])
+def test_alphabet_padded_columns(num_classes: int, cols: int) -> None:
+    """More than 128 classes would pad to 256 columns: no compression, also
+    with "yes"."""
+    for mode in ("auto", "yes"):
+        code = generate_c_code(_classes_dfa(num_classes), alphabet_compression=mode).render()
+        assert f"regex_transitions[200][{cols}]" in code
+        assert ("regex_alphabet" in code) is (cols < 256)
 
 
 def test_alphabet_hot_loop_uses_map() -> None:

@@ -130,8 +130,8 @@ Library arguments map directly to the generator settings:
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
 | `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for transition-row deduplication. |
-| `alphabet_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for byte equivalence-class compression. |
-| `size_threshold` | `int` | `8192` | DFA only: threshold used by `"auto"` for `row_dedup` and `alphabet_compression`. |
+| `alphabet_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression. |
+| `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × 256) used by `"auto"` for `row_dedup`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
@@ -243,11 +243,11 @@ options:
                         default)
   --alphabet-compression {auto,yes,no}
                         Alphabet compression into equivalence classes: yes
-                        (always), no (never), auto (when table exceeds --size-
-                        threshold; default)
+                        (always), no (never), auto (when it makes the tables
+                        smaller; default)
   --size-threshold SIZE_THRESHOLD
-                        Table-size threshold (cells = states × 256) for auto
-                        mode (default: 8192)
+                        Table-size threshold (cells = states × 256) for --row-
+                        dedup auto (default: 8192)
   --early-exit {yes,no}
                         Emit early-exit check inside the DFA loop: yes (break
                         when dead state is reached), no (always process full
@@ -453,8 +453,10 @@ The generator produces:
 2. A **transition table** (`static const uint8_t regex_transitions[M][C]`)
    mapping `(row, column) → next_state`.  Dimensions depend on active
    optimisations: *M* is the number of unique rows (with row dedup) or
-   states; *C* is the number of equivalence classes (with alphabet
-   compression) or 256.
+   states; *C* is the number of equivalence classes rounded up to a power
+   of two (with alphabet compression) or 256.  The power of two keeps the
+   row address a shift: a multiply would make every byte ~15 % slower.
+   With more than 128 classes the table stays at 256 columns.
 3. An optional **row map** (`static const uint8_t regex_row_map[N]`)
    mapping `state → row index` (emitted when row deduplication is active).
 4. A **match function** with the signature:
@@ -468,7 +470,7 @@ The generator produces:
 ```c
 static const uint8_t regex_alphabet[256] = { /* byte → class */ };
 
-static const uint8_t regex_transitions[6][5] = {
+static const uint8_t regex_transitions[6][8] = {
     /* states 0, 6 */ { 0 },
     /* state 1 */ { [2] = 2 },
     ...

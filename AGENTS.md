@@ -70,6 +70,14 @@ To change a version, edit `VERSIONS` in `tools/gen_unicode_tables.py` and
 `UNICODE_VERSIONS`, then run `python tools/gen_unicode_tables.py` (it
 downloads the UCD files from unicode.org).
 
+## Table Size and Speed
+
+`python tools/bench_tables.py [--speed N]` reports the bytes of the DFA
+tables over all suite patterns for each `alphabet_compression` /
+`row_dedup` setting, and with `--speed` the ns per input byte of N of them
+(gcc).  Run it before and after a change to the table layout or the
+`"auto"` rules.
+
 ## Coding Conventions
 
 - Python ≥ 3.10, type hints where practical.

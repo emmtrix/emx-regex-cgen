@@ -59,7 +59,7 @@ def test_dedup_reduces_table_rows() -> None:
     """The emitted regex_transitions must have fewer rows than num_states."""
     dfa = compile_regex("a[bc]+d")
     n = dfa["num_states"]
-    code = generate_c_code(dfa, row_dedup="yes").render()
+    code = generate_c_code(dfa, row_dedup="yes", alphabet_compression="no").render()
     # Extract the dimension from the table declaration, e.g. "regex_transitions[4][256]"
     m = re.search(r"regex_transitions\[(\d+)\]\[256\]", code)
     assert m is not None

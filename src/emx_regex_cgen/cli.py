@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> None:
         default=_DEFAULTS["alphabet_compression"],
         help=(
             "Alphabet compression into equivalence classes: yes (always), "
-            "no (never), auto (when table exceeds --size-threshold; default)"
+            "no (never), auto (when it makes the tables smaller; default)"
         ),
     )
     parser.add_argument(
@@ -113,8 +113,8 @@ def main(argv: list[str] | None = None) -> None:
         type=int,
         default=_DEFAULTS["size_threshold"],
         help=(
-            "Table-size threshold (cells = states × 256) for auto mode "
-            "(default: %(default)s)"
+            "Table-size threshold (cells = states × 256) for --row-dedup "
+            "auto (default: %(default)s)"
         ),
     )
     parser.add_argument(

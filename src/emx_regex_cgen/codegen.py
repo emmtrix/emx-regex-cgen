@@ -67,6 +67,7 @@ class _Tables(NamedTuple):
     alphabet: bool
     row_dedup: bool
     row_map: bool
+    nbytes: int  # size of the tables (alphabet map, transitions, row map)
 
     def next_state(self, prefix: str, byte: str) -> str:
         """C expression for the successor of ``state`` on *byte*."""
@@ -89,27 +90,31 @@ def _transition_tables(
     check_choice("row_dedup", row_dedup, MODES)
     check_choice("alphabet_compression", alphabet_compression, MODES)
     # States are 0 .. n-1.
-    state_t, _ = uint_type(n - 1)
+    state_t, state_bits = uint_type(n - 1)
 
     table_size = n * 256
     do_dedup = _should_apply(row_dedup, table_size, size_threshold)
-    do_alphabet = _should_apply(alphabet_compression, table_size, size_threshold)
 
-    if do_alphabet:
+    # Alphabet compression: the rows get one column per byte class, padded
+    # to a power of two so that a row starts at state << k (a multiply
+    # would lengthen the dependent load chain by ~15 %).  "auto" applies
+    # it when the map and the narrower table are smaller than 256 columns.
+    do_alphabet = False
+    if alphabet_compression != "no":
         class_map, num_classes, class_reps = _compute_alphabet_classes(n, trans)
-        if num_classes >= 256:
-            do_alphabet = False
-
-    if do_alphabet:
-        num_cols = num_classes
-    else:
-        num_cols = 256
+        num_cols = 1 << (num_classes - 1).bit_length()
+        if alphabet_compression == "yes":
+            do_alphabet = num_cols < 256
+        else:
+            do_alphabet = 256 + n * num_cols * state_bits // 8 < n * 256 * state_bits // 8
+    if not do_alphabet:
+        num_cols = num_classes = 256
         class_reps = list(range(256))
 
     all_rows: list[tuple[int, ...]] = []
     for s in range(n):
-        row = tuple(trans.get((s, class_reps[c]), 0) for c in range(num_cols))
-        all_rows.append(row)
+        row = tuple(trans.get((s, class_reps[c]), 0) for c in range(num_classes))
+        all_rows.append(row + (0,) * (num_cols - num_classes))
 
     if do_dedup:
         unique_rows: list[tuple[int, ...]] = []
@@ -170,14 +175,16 @@ def _transition_tables(
         global_lines.append(f"    {comment} {row_str},")
     global_lines.append("};")
 
+    nbytes = (256 if do_alphabet else 0) + num_unique * num_cols * state_bits // 8
     if has_row_map:
-        row_t, _ = uint_type(num_unique - 1)
+        row_t, row_bits = uint_type(num_unique - 1)
+        nbytes += n * row_bits // 8
         global_lines.append("")
         global_lines.append(f"static const {row_t} {prefix}_row_map[{n}] = {{")
         global_lines.append(f"    {', '.join(str(i) for i in state_to_row)}")
         global_lines.append("};")
 
-    return _Tables(global_lines, state_t, do_alphabet, do_dedup, has_row_map)
+    return _Tables(global_lines, state_t, do_alphabet, do_dedup, has_row_map, nbytes)
 
 
 def generate_c_code(
