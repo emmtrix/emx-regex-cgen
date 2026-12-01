@@ -10,20 +10,19 @@ from .c_util import (
     metadata_comment,
     uint_type,
 )
-from .compiler import DFAStateLimitExceeded, compile_nfa, compile_regex
+from .compiler import (
+    ENCODINGS,
+    DFAStateLimitExceeded,
+    check_choice,
+    compile_nfa,
+    compile_regex,
+)
 from .result import GeneratedCode
 
 # Accepted values of the string options of :func:`generate` (also the CLI
-# choices).
+# choices; ENCODINGS comes from the compiler).
 ENGINES = ("auto", "dfa", "bitnfa")
-ENCODINGS = ("utf8", "bytes")
 MODES = ("auto", "yes", "no")
-
-
-def _check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
-    if value not in choices:
-        allowed = ", ".join(repr(c) for c in choices)
-        raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
 
 
 def _should_apply(mode: str, table_size: int, threshold: int) -> bool:
@@ -68,6 +67,8 @@ def generate_c_code(
     early_exit: bool = False,
 ) -> GeneratedCode:
     """Emit C code for a table-driven DFA matcher."""
+    check_choice("row_dedup", row_dedup, MODES)
+    check_choice("alphabet_compression", alphabet_compression, MODES)
     n = dfa["num_states"]
     initial = dfa["initial"]
     first_accept = dfa["first_accept"]
@@ -227,10 +228,8 @@ def generate(
     Raises :class:`ValueError` for an invalid option and
     :class:`~emx_regex_cgen.PatternError` for an invalid pattern.
     """
-    _check_choice("engine", engine, ENGINES)
-    _check_choice("encoding", encoding, ENCODINGS)
-    _check_choice("row_dedup", row_dedup, MODES)
-    _check_choice("alphabet_compression", alphabet_compression, MODES)
+    check_choice("engine", engine, ENGINES)
+    check_choice("encoding", encoding, ENCODINGS)
 
     def bitnfa() -> GeneratedCode:
         from .codegen_bitnfa import generate_bitnfa_c_code

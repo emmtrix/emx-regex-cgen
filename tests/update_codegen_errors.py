@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 import warnings
 from pathlib import Path
@@ -17,15 +16,7 @@ for path in (SRC, ROOT):
         sys.path.insert(0, str(path))
 
 from emx_regex_cgen import generate  # noqa: E402
-from tests.suites import CODEGEN_SUITES  # noqa: E402
-
-
-def _format_exception(exc: Exception) -> str:
-    # Use "error" for re.error regardless of Python version (3.13 renamed it
-    # to re.PatternError, which changes type(exc).__name__).
-    if isinstance(exc, re.error):
-        return f"error: {exc}"
-    return f"{type(exc).__name__}: {exc}"
+from tests.suites import CODEGEN_SUITES, format_exception  # noqa: E402
 
 
 def update_suite(results_json: Path, errors_json: Path) -> None:
@@ -51,7 +42,7 @@ def update_suite(results_json: Path, errors_json: Path) -> None:
             try:
                 generate(pattern, flags=flags, engine=engine)
             except Exception as exc:
-                entry[f"{engine}_error"] = _format_exception(exc)
+                entry[f"{engine}_error"] = format_exception(exc)
                 total_expected_errors += 1
 
         if "dfa_error" in entry or "bitnfa_error" in entry:

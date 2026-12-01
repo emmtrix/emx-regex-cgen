@@ -7,6 +7,7 @@ is on the path.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -22,3 +23,12 @@ CODEGEN_SUITES: dict[str, tuple[Path, Path, str]] = {
         "tok",
     ),
 }
+
+
+def format_exception(exc: Exception) -> str:
+    """Render a compile error the way the expected-error files store it."""
+    # Use "error" for re.error regardless of Python version (3.13 renamed it
+    # to re.PatternError, which changes type(exc).__name__).
+    if isinstance(exc, re.error):
+        return f"error: {exc}"
+    return f"{type(exc).__name__}: {exc}"

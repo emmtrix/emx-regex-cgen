@@ -380,6 +380,17 @@ def test_generate_rejects_invalid_options(option: str, value: str) -> None:
         generate("hello", **{option: value})
 
 
+@pytest.mark.parametrize("option", ["row_dedup", "alphabet_compression"])
+def test_generate_c_code_rejects_invalid_modes(option: str) -> None:
+    with pytest.raises(ValueError, match=f"{option} must be one of"):
+        generate_c_code(compile_regex("a"), **{option: "on"})
+
+
+def test_compile_regex_rejects_invalid_encoding() -> None:
+    with pytest.raises(ValueError, match="encoding must be one of"):
+        compile_regex("a", encoding="latin1")
+
+
 def test_engine_auto_does_not_swallow_dfa_limit_when_bitnfa_also_fails() -> None:
     """When DFA state limit is exceeded and bitnfa also fails, the bitnfa error is raised."""
     with (

@@ -57,6 +57,17 @@ _MAX_BITNFA_POSITIONS = 256
 _MAX_NFA_STATES = 50_000
 
 
+# Accepted input encodings.
+ENCODINGS = ("utf8", "bytes")
+
+
+def check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
+    """Raise :class:`ValueError` unless *value* is one of *choices*."""
+    if value not in choices:
+        allowed = ", ".join(repr(c) for c in choices)
+        raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
+
+
 class DFAStateLimitExceeded(ValueError):
     """The subset construction would need more than ``_MAX_DFA_STATES`` states.
 
@@ -1117,8 +1128,7 @@ def _build_nfa(
     pattern: str, flags: str = "", encoding: str = "utf8"
 ) -> tuple[NFABuilder, int, int]:
     """Shared front-end: parse *pattern* and build a Thompson NFA."""
-    if encoding not in ("utf8", "bytes"):
-        raise ValueError(f"encoding must be 'utf8' or 'bytes', got {encoding!r}")
+    check_choice("encoding", encoding, ENCODINGS)
     re_flags = 0
     ci = False
     da = False
