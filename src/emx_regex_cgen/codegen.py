@@ -114,8 +114,8 @@ def generate_c_code(
     global_lines: list[str] = []
 
     if do_alphabet:
-        alpha_t = "uint8_t" if num_classes <= 256 else "uint16_t"
-        global_lines.append(f"static const {alpha_t} {prefix}_alphabet[256] = {{")
+        # num_classes < 256 here (otherwise compression was switched off).
+        global_lines.append(f"static const uint8_t {prefix}_alphabet[256] = {{")
         for row_start in range(0, 256, 16):
             row_end = min(row_start + 16, 256)
             vals = ", ".join(str(class_map[b]) for b in range(row_start, row_end))

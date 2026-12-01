@@ -1,7 +1,9 @@
-"""Custom regex parser for emx-regex-cgen.
+"""Regex parser for emx-regex-cgen.
 
-Replaces Python's ``sre_parse`` with a self-contained recursive-descent
-parser that produces an equivalent AST consumed by ``NFABuilder``.
+A self-contained recursive-descent parser that turns a pattern into the
+AST consumed by ``NFABuilder``.  Groups are inlined (there are no capture
+semantics in a fullmatch automaton); the only scoping node is ``FLAGS``,
+which applies a flag change to the items it wraps.
 
 The grammar handled is a subset of PCRE / Python ``re`` syntax — enough
 for all features the code-generator already supports (literals, character
@@ -20,10 +22,41 @@ from .unicode_data import resolve_property as _resolve_property
 # Constants
 # ---------------------------------------------------------------------------
 
-MAXREPEAT: int = 4294967295  # 2**32 - 1, same as _sre.MAXREPEAT
+# Upper bound of a repetition; also the "unbounded" marker of ``*``/``+``.
+MAXREPEAT: int = 4294967295  # 2**32 - 1
 
-# Upper bound accepted for a repetition count in ``{m,n}`` syntax.
-_MAXREPEAT_PARSE = MAXREPEAT
+# Flag bits tracked by the parser (also passed in by the compiler).
+IGNORECASE = 1
+MULTILINE = 2
+DOTALL = 4
+VERBOSE = 8
+
+
+# POSIX bracket classes ``[:name:]`` (ASCII only, as in re2).
+_POSIX_CLASSES: dict[str, list[tuple[int, int]]] = {
+    "alnum": [(0x30, 0x39), (0x41, 0x5A), (0x61, 0x7A)],
+    "alpha": [(0x41, 0x5A), (0x61, 0x7A)],
+    "ascii": [(0x00, 0x7F)],
+    "blank": [(0x09, 0x09), (0x20, 0x20)],
+    "cntrl": [(0x00, 0x1F), (0x7F, 0x7F)],
+    "digit": [(0x30, 0x39)],
+    "graph": [(0x21, 0x7E)],
+    "lower": [(0x61, 0x7A)],
+    "print": [(0x20, 0x7E)],
+    "punct": [(0x21, 0x2F), (0x3A, 0x40), (0x5B, 0x60), (0x7B, 0x7E)],
+    "space": [(0x09, 0x0D), (0x20, 0x20)],
+    "upper": [(0x41, 0x5A)],
+    "word": [(0x30, 0x39), (0x41, 0x5A), (0x5F, 0x5F), (0x61, 0x7A)],
+    "xdigit": [(0x30, 0x39), (0x41, 0x46), (0x61, 0x66)],
+}
+_POSIX_RE = _re.compile(r"\[:(\^?)([A-Za-z]+):\]")
+
+
+class PatternError(_re.error):
+    """Raised for an invalid or unsupported pattern.
+
+    Subclasses :class:`re.error`, so ``except re.error`` keeps working.
+    """
 
 
 class _Const:
@@ -49,14 +82,12 @@ class _Const:
 # -- Node opcodes -----------------------------------------------------------
 
 LITERAL = _Const("LITERAL")
-NOT_LITERAL = _Const("NOT_LITERAL")
 ANY = _Const("ANY")
 BYTE = _Const("BYTE")
 IN = _Const("IN")
 BRANCH = _Const("BRANCH")
-SUBPATTERN = _Const("SUBPATTERN")
-MAX_REPEAT = _Const("MAX_REPEAT")
-MIN_REPEAT = _Const("MIN_REPEAT")
+FLAGS = _Const("FLAGS")  # (add_flags, del_flags, items)
+REPEAT = _Const("REPEAT")  # (min, max, items); max == MAXREPEAT: unbounded
 AT = _Const("AT")
 NEGATE = _Const("NEGATE")
 RANGE = _Const("RANGE")
@@ -105,7 +136,6 @@ class _Parser:
         self.source = source
         self.pos = 0
         self.flags = flags
-        self._group_count = 0
 
     # -- helpers -------------------------------------------------------------
 
@@ -123,10 +153,10 @@ class _Parser:
         self.pos += 1
         return ch
 
-    def _error(self, msg: str, pos: int | None = None) -> _re.error:
+    def _error(self, msg: str, pos: int | None = None) -> PatternError:
         if pos is None:
             pos = self.pos
-        return _re.error(msg, self.source, pos)
+        return PatternError(msg, self.source, pos)
 
     # -- top-level -----------------------------------------------------------
 
@@ -140,7 +170,7 @@ class _Parser:
 
     def _skip_verbose(self) -> None:
         """When VERBOSE is active, skip whitespace and ``#`` comments."""
-        if not (self.flags & _re.VERBOSE):
+        if not (self.flags & VERBOSE):
             return
         while not self._at_end:
             ch = self._peek()
@@ -162,7 +192,7 @@ class _Parser:
         An inline ``(?flags)`` directive applies up to the end of the
         enclosing group, including the alternatives that follow it (as in
         re2 and PCRE).  The parser resolves this scoping itself: every
-        flag change is emitted as a ``SUBPATTERN`` that wraps exactly the
+        flag change is emitted as a ``FLAGS`` node that wraps exactly the
         items it applies to, so the AST carries no free-standing flag nodes.
         """
         entry_flags = self.flags
@@ -174,7 +204,7 @@ class _Parser:
             if branch_flags != entry_flags:
                 add = branch_flags & ~entry_flags
                 delete = entry_flags & ~branch_flags
-                branch = [(SUBPATTERN, (None, add, delete, branch))]
+                branch = [(FLAGS, (add, delete, branch))]
             branches.append(branch)
         self.flags = entry_flags
         if len(branches) == 1:
@@ -190,7 +220,7 @@ class _Parser:
             if isinstance(result, _FlagDirective):
                 # The directive covers the rest of this branch.
                 rest = self._branch()
-                items.append((SUBPATTERN, (None, result.add, result.delete, rest)))
+                items.append((FLAGS, (result.add, result.delete, rest)))
                 break
             if isinstance(result, list):
                 items.extend(result)
@@ -237,12 +267,12 @@ class _Parser:
             return (ANY, None)
         if ch == "^":
             self._advance()
-            if self.flags & _re.MULTILINE:
+            if self.flags & MULTILINE:
                 return (AT, AT_BEGINNING_LINE)
             return (AT, AT_BEGINNING)
         if ch == "$":
             self._advance()
-            if self.flags & _re.MULTILINE:
+            if self.flags & MULTILINE:
                 return (AT, AT_END_LINE)
             return (AT, AT_END)
         if ch == "\\":
@@ -294,14 +324,13 @@ class _Parser:
                 f"unknown extension ?{ch if ch is not None else ''}", start_pos + 1
             )
 
-        # Capturing group.
-        self._group_count += 1
-        gid = self._group_count
+        # Capturing group: captures do not exist in the automaton, so the
+        # content is inlined like a non-capturing group.
         items = self._regex()
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        return (SUBPATTERN, (gid, 0, 0, items))
+        return items
 
     def _named_group_P(self, start_pos: int):
         """Parse ``(?P<name>...)``."""
@@ -325,13 +354,11 @@ class _Parser:
             raise self._error("missing >, unterminated name", name_start)
         self._advance()  # consume '>'
 
-        self._group_count += 1
-        gid = self._group_count
         items = self._regex()
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        return (SUBPATTERN, (gid, 0, 0, items))
+        return items
 
     def _flag_group(self, start_pos: int):
         """Parse ``(?flags)``, ``(?flags:...)`` and ``(?-flags:...)``."""
@@ -348,7 +375,7 @@ class _Parser:
                     "missing ), unterminated subpattern", start_pos
                 )
             self._advance()
-            return (SUBPATTERN, (None, add_flags, del_flags, items))
+            return (FLAGS, (add_flags, del_flags, items))
 
         if self._peek() == ")":
             self._advance()
@@ -386,14 +413,15 @@ class _Parser:
     def _flag_bit(ch: str) -> int:
         """Map one inline flag character to its parser/compiler bit."""
         if ch == "i":
-            return _re.IGNORECASE
+            return IGNORECASE
         if ch == "m":
-            return _re.MULTILINE
+            return MULTILINE
         if ch == "s":
-            return _re.DOTALL
+            return DOTALL
         if ch == "x":
-            return _re.VERBOSE
+            return VERBOSE
         if ch == "U":
+            # Ungreedy mode: greediness does not change a full match.
             return 0
         raise ValueError(f"unsupported flag: {ch}")
 
@@ -407,22 +435,19 @@ class _Parser:
         ch = self._peek()
         if ch == "*":
             self._advance()
-            lazy = self._peek() == "?"
-            if lazy:
+            if self._peek() == "?":  # lazy: same language, same automaton
                 self._advance()
-            return (MIN_REPEAT if lazy else MAX_REPEAT, 0, MAXREPEAT)
+            return (REPEAT, 0, MAXREPEAT)
         if ch == "+":
             self._advance()
-            lazy = self._peek() == "?"
-            if lazy:
+            if self._peek() == "?":
                 self._advance()
-            return (MIN_REPEAT if lazy else MAX_REPEAT, 1, MAXREPEAT)
+            return (REPEAT, 1, MAXREPEAT)
         if ch == "?":
             self._advance()
-            lazy = self._peek() == "?"
-            if lazy:
+            if self._peek() == "?":
                 self._advance()
-            return (MIN_REPEAT if lazy else MAX_REPEAT, 0, 1)
+            return (REPEAT, 0, 1)
         if ch == "{":
             return self._bounded_quantifier()
         return None
@@ -445,15 +470,14 @@ class _Parser:
             return None
 
         m = int(m_str)
-        if m >= _MAXREPEAT_PARSE:
+        if m >= MAXREPEAT:
             raise OverflowError("the repetition number is too large")
 
         if self._peek() == "}":
             self._advance()
-            lazy = self._peek() == "?"
-            if lazy:
+            if self._peek() == "?":
                 self._advance()
-            return (MIN_REPEAT if lazy else MAX_REPEAT, m, m)
+            return (REPEAT, m, m)
 
         if self._peek() == ",":
             self._advance()
@@ -466,12 +490,11 @@ class _Parser:
                 n = MAXREPEAT
                 if n_str:
                     n = int(n_str)
-                    if n >= _MAXREPEAT_PARSE:
+                    if n >= MAXREPEAT:
                         raise OverflowError("the repetition number is too large")
-                lazy = self._peek() == "?"
-                if lazy:
+                if self._peek() == "?":
                     self._advance()
-                return (MIN_REPEAT if lazy else MAX_REPEAT, m, n)
+                return (REPEAT, m, n)
 
         # Not a valid quantifier — backtrack.
         self.pos = saved
@@ -483,11 +506,9 @@ class _Parser:
         """Parse ``[...]`` character class."""
         self._advance()  # consume '['
         items: list = []
-        negate = False
 
         if self._peek() == "^":
             self._advance()
-            negate = True
             items.append((NEGATE, None))
 
         # ``]`` immediately after ``[`` or ``[^`` is a literal.
@@ -496,6 +517,10 @@ class _Parser:
             self._advance()
 
         while not self._at_end and self._peek() != "]":
+            posix = _POSIX_RE.match(self.source, self.pos)
+            if posix:
+                items.append(self._posix_class(posix))
+                continue
             atom = self._cc_atom()
 
             # Look-ahead for a range ``a-z``.
@@ -519,13 +544,21 @@ class _Parser:
             raise self._error("unterminated character set")
         self._advance()  # consume ']'
 
-        # --- optimisations matching sre_parse behaviour --------------------
-        non_negate_items = items[1:] if negate else items
-        if len(non_negate_items) == 1 and non_negate_items[0][0] is LITERAL:
-            if negate:
-                return (NOT_LITERAL, non_negate_items[0][1])
-            return non_negate_items[0]
+        # A class holding one plain literal is that literal.
+        if len(items) == 1 and items[0][0] is LITERAL:
+            return items[0]
 
+        return (IN, items)
+
+    def _posix_class(self, match: _re.Match) -> tuple:
+        """Turn a matched ``[:name:]`` / ``[:^name:]`` into a nested ``IN``."""
+        negate, name = match.group(1), match.group(2)
+        ranges = _POSIX_CLASSES.get(name)
+        if ranges is None:
+            raise self._error(f"unknown POSIX class [:{name}:]", match.start())
+        self.pos = match.end()
+        items: list = [(NEGATE, None)] if negate else []
+        items.extend((RANGE, r) for r in ranges)
         return (IN, items)
 
     def _cc_atom(self):
@@ -764,7 +797,7 @@ class _Parser:
                 raise self._error("empty Unicode property name", esc_pos)
         try:
             _resolve_property(name)
-        except _re.error:
+        except ValueError:
             raise self._error(
                 f"unknown Unicode property name: {name!r}", esc_pos,
             ) from None
@@ -778,9 +811,10 @@ class _Parser:
 def parse(pattern: str, flags: int = 0) -> list:
     """Parse *pattern* into an AST list compatible with ``NFABuilder``.
 
-    The *flags* parameter accepts ``re`` module flag values but is currently
-    only used for basic validation; actual flag handling is done by
-    *NFABuilder*.
+    *flags* is a combination of :data:`IGNORECASE`, :data:`MULTILINE`,
+    :data:`DOTALL` and :data:`VERBOSE`: the flags the pattern starts with.
+    The parser itself uses MULTILINE (to choose the ``^``/``$`` variant)
+    and VERBOSE; the compiler applies IGNORECASE and DOTALL.
     """
     # Temporarily raise the recursion limit so that deeply nested groups
     # (e.g. 200+ levels) don't hit Python's default ceiling.

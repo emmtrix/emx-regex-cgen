@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from emx_regex_cgen import generate
+from emx_regex_cgen import PatternError, generate
 from tests._support import build_matcher, run_matcher
 
 
@@ -59,6 +59,12 @@ from tests._support import build_matcher, run_matcher
         ("a?^b", "", "b", True),
         ("a?^b", "", "ab", False),
         (r"\ba$", "", "a", True),
+        # POSIX classes exist only inside a bracket expression.
+        ("[:alpha:]", "", "a", True),
+        ("x[:digit:]", "", "x:", True),
+        ("x[:digit:]", "", "x5", False),
+        ("[^[:alpha:]]", "", "5", True),
+        ("[[:^alpha:]x]", "", "x", True),
         # "*/" and "/*" in the pattern must not break the comment in the C file.
 
         ("a*/b", "", "aa/b", True),
@@ -92,11 +98,13 @@ def test_pcaret_unicode_property_compiles() -> None:
         (r"a(?!b)", "look-ahead is not supported"),
         (r"(?i)*", "nothing to repeat"),
         (r"a(?i){2}", "nothing to repeat"),
+        (r"[[:foo:]]", "unknown POSIX class"),
     ],
 )
 def test_rejected_patterns(pattern: str, message: str) -> None:
-    with pytest.raises(re.error, match=message):
+    with pytest.raises(PatternError, match=message) as info:
         generate(pattern)
+    assert isinstance(info.value, re.error)
 
 
 # The parser-only verbose flag follows the same scoping as (?i); re2 has no
