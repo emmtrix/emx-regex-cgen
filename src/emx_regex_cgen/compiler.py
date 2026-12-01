@@ -29,7 +29,6 @@ from .parser import (
     CATEGORY_NOT_WORD,
     CATEGORY_SPACE,
     CATEGORY_WORD,
-    FLAGS,
     IN,
     LITERAL,
     MAX_REPEAT,
@@ -507,11 +506,6 @@ class NFABuilder:
     def _seq(self, items: list) -> tuple[int, int]:
         frag: tuple[int, int] | None = None
         for item in items:
-            op, val = item
-            if op == FLAGS:
-                add_flags, del_flags = val
-                self._push_runtime_flags(add_flags, del_flags)
-                continue
             nxt = self._elem(item)
             if frag is None:
                 frag = nxt
@@ -682,13 +676,10 @@ class NFABuilder:
     def _branch(self, val) -> tuple[int, int]:
         _, branches = val
         s0, s1 = self._new(), self._new()
-        saved = (self.case_insensitive, self.dot_all)
         for branch in branches:
-            self.case_insensitive, self.dot_all = saved
             frag = self._seq(branch)
             self._eps(s0, frag[0])
             self._eps(frag[1], s1)
-        self.case_insensitive, self.dot_all = saved
         return s0, s1
 
     def _subpat(self, val) -> tuple[int, int]:

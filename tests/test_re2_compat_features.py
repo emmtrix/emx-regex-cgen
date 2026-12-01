@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,20 @@ from tests._support import build_matcher, run_matcher
         (r"a\x{d800}b", "", b"a\xed\xa0\x80b", False),
         (r"\777", "", "\u01ff", True),
         (r"(?i:A{1,}\6666666666)", "", "A\u01b66666666", True),
+        # An inline flag lasts until the end of its group, including the
+        # alternatives after it, and never leaks out of a group or repeat.
+        ("a(?i)b|c", "", "C", True),
+        ("x|(?i)y|z", "", "Z", True),
+        ("(?i)a(?-i)b|c", "", "C", False),
+        ("(?:a(?i))b", "", "aB", False),
+        ("(?:a(?i)b){2}", "", "aBAB", False),
+        ("(?:a(?i)b){2}", "", "aBaB", True),
+        ("(?:a(?i)b)*c", "", "abC", False),
+        ("(?:(?i)a|b)c", "", "BC", False),
+        ("(?:(?i)a|b)c", "", "Bc", True),
+        # "*/" and "/*" in the pattern must not break the comment in the C file.
+        ("a*/b", "", "aa/b", True),
+        ("/[*]x[*]/", "", "/*x*/", True),
     ],
 )
 def test_re2_compat_features(
@@ -44,6 +59,23 @@ def test_re2_compat_features(
 
 def test_pcaret_unicode_property_compiles() -> None:
     generate(r"\p{^Lu}", flags="i")
+
+
+@pytest.mark.parametrize(
+    "pattern,message",
+    [
+        (r"[\z]", "bad escape"),
+        (r"(?<=a)b", "look-behind is not supported"),
+        (r"(?<!a)b", "look-behind is not supported"),
+        (r"a(?=b)", "look-ahead is not supported"),
+        (r"a(?!b)", "look-ahead is not supported"),
+        (r"(?i)*", "nothing to repeat"),
+        (r"a(?i){2}", "nothing to repeat"),
+    ],
+)
+def test_rejected_patterns(pattern: str, message: str) -> None:
+    with pytest.raises(re.error, match=message):
+        generate(pattern)
 
 
 # Character classes whose UTF-8 automaton must exclude or fold non-ASCII

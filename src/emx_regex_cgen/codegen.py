@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .c_util import comment_text
 from .compiler import compile_nfa, compile_regex
 from .result import GeneratedCode
 
@@ -174,8 +175,8 @@ def generate_c_code(
 
     match_lines: list[str] = []
     if pattern is not None:
-        match_lines.append(f'/* regex:                "{pattern}"')
-        match_lines.append(f' * flags:                "{flags}"')
+        match_lines.append(f'/* regex:                "{comment_text(pattern)}"')
+        match_lines.append(f' * flags:                "{comment_text(flags)}"')
         match_lines.append(f' * encoding:             {encoding}')
         match_lines.append(f' * alphabet-compression: {"yes" if do_alphabet else "no"}')
         match_lines.append(f' * row-deduplication:    {"yes" if do_dedup else "no"}')

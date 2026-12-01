@@ -57,7 +57,6 @@ BRANCH = _Const("BRANCH")
 SUBPATTERN = _Const("SUBPATTERN")
 MAX_REPEAT = _Const("MAX_REPEAT")
 MIN_REPEAT = _Const("MIN_REPEAT")
-FLAGS = _Const("FLAGS")
 AT = _Const("AT")
 NEGATE = _Const("NEGATE")
 RANGE = _Const("RANGE")
@@ -81,6 +80,16 @@ CATEGORY_WORD = _Const("CATEGORY_WORD")
 CATEGORY_NOT_WORD = _Const("CATEGORY_NOT_WORD")
 CATEGORY_SPACE = _Const("CATEGORY_SPACE")
 CATEGORY_NOT_SPACE = _Const("CATEGORY_NOT_SPACE")
+
+
+class _FlagDirective:
+    """A parsed ``(?flags)`` directive; only lives inside the parser."""
+
+    __slots__ = ("add", "delete")
+
+    def __init__(self, add: int, delete: int) -> None:
+        self.add = add
+        self.delete = delete
 
 
 # ---------------------------------------------------------------------------
@@ -120,33 +129,10 @@ class _Parser:
     # -- top-level -----------------------------------------------------------
 
     def parse(self) -> list:
-        prefix = self._skip_leading_flags()
-        result = prefix + self._regex()
+        result = self._regex()
         if not self._at_end:
             raise self._error("unbalanced parenthesis")
         return result
-
-    def _skip_leading_flags(self) -> list:
-        """Consume zero or more leading ``(?flags)`` directives."""
-        items: list = []
-        while self.pos + 2 <= len(self.source):
-            if self.source[self.pos] != "(" or self.source[self.pos + 1] != "?":
-                break
-            saved = self.pos
-            self.pos += 2
-            if self._at_end or self._peek() not in "imsxU-":
-                self.pos = saved
-                break
-            add_flags, del_flags = self._parse_flag_spec()
-            if self._peek() == ")":
-                self._advance()
-                self._apply_parse_flags(add_flags, del_flags)
-                items.append((FLAGS, (add_flags, del_flags)))
-                continue
-            # Not a bare flag directive (could be ``(?i:...)``) — backtrack.
-            self.pos = saved
-            break
-        return items
 
     # -- verbose-mode helpers ------------------------------------------------
 
@@ -169,11 +155,26 @@ class _Parser:
     # -- grammar -------------------------------------------------------------
 
     def _regex(self) -> list:
-        """``regex → branch ('|' branch)*``"""
+        """``regex → branch ('|' branch)*``
+
+        An inline ``(?flags)`` directive applies up to the end of the
+        enclosing group, including the alternatives that follow it (as in
+        re2 and PCRE).  The parser resolves this scoping itself: every
+        flag change is emitted as a ``SUBPATTERN`` that wraps exactly the
+        items it applies to, so the AST carries no free-standing flag nodes.
+        """
+        entry_flags = self.flags
         branches = [self._branch()]
         while self._peek() == "|":
             self._advance()
-            branches.append(self._branch())
+            branch_flags = self.flags
+            branch = self._branch()
+            if branch_flags != entry_flags:
+                add = branch_flags & ~entry_flags
+                delete = entry_flags & ~branch_flags
+                branch = [(SUBPATTERN, (None, add, delete, branch))]
+            branches.append(branch)
+        self.flags = entry_flags
         if len(branches) == 1:
             return branches[0]
         return [(BRANCH, (None, branches))]
@@ -184,6 +185,11 @@ class _Parser:
         self._skip_verbose()
         while not self._at_end and self._peek() not in ("|", ")"):
             result = self._piece()
+            if isinstance(result, _FlagDirective):
+                # The directive covers the rest of this branch.
+                rest = self._branch()
+                items.append((SUBPATTERN, (None, result.add, result.delete, rest)))
+                break
             if isinstance(result, list):
                 items.extend(result)
             else:
@@ -198,6 +204,11 @@ class _Parser:
         non-capturing group is inlined.
         """
         atom_result = self._atom()
+        if isinstance(atom_result, _FlagDirective):
+            pos = self.pos
+            if self._quantifier() is not None:
+                raise self._error("nothing to repeat", pos)
+            return atom_result
         quant = self._quantifier()
         if quant is not None:
             op, lo, hi = quant
@@ -260,8 +271,13 @@ class _Parser:
                 self._advance()
                 return self._named_group_P(start_pos)
 
+            if ch in ("=", "!"):
+                raise self._error("look-ahead is not supported", start_pos)
+
             if ch == "<":
                 self._advance()
+                if self._peek() in ("=", "!"):
+                    raise self._error("look-behind is not supported", start_pos)
                 return self._named_group_angle(start_pos)
 
             if ch is not None and ch in "imsxU-":
@@ -331,7 +347,7 @@ class _Parser:
         if self._peek() == ")":
             self._advance()
             self._apply_parse_flags(add_flags, del_flags)
-            return (FLAGS, (add_flags, del_flags))
+            return _FlagDirective(add_flags, del_flags)
 
         raise self._error("missing :", self.pos)
 
@@ -558,9 +574,7 @@ class _Parser:
             negate = negate ^ (ch == "P")
             return (UNICODE_PROPERTY, (name, negate))
 
-        if ch == "z":
-            return (AT, AT_END_STRING)
-        if ch in "CQE":
+        if ch in "zCQE":
             raise self._error(f"bad escape \\{ch}", esc_pos)
         return (LITERAL, ord(ch))
 
@@ -650,7 +664,7 @@ class _Parser:
             return (IN, items)
 
         # Unsupported PCRE2 / Perl escapes.
-        if ch in "Ez":
+        if ch == "E":
             raise self._error(f"bad escape \\{ch}", esc_pos)
 
         # Literal escape — ``\.``, ``\\``, ``\*``, etc.
