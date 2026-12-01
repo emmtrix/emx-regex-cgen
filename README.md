@@ -129,7 +129,7 @@ Library arguments map directly to the generator settings:
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
-| `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for transition-row deduplication. |
+| `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (above `size_threshold`, when it saves at least 25 % of the table bytes: it costs ~70 % speed) for transition-row deduplication. |
 | `alphabet_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression. |
 | `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × 256) used by `"auto"` for `row_dedup`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
@@ -239,7 +239,8 @@ options:
                         bitnfa and engine dfa fails (default: 10000)
   --row-dedup {auto,yes,no}
                         Transition-row deduplication: yes (always), no
-                        (never), auto (when table exceeds --size-threshold;
+                        (never), auto (when the table exceeds --size-threshold
+                        and it saves at least 25 % of the table bytes;
                         default)
   --alphabet-compression {auto,yes,no}
                         Alphabet compression into equivalence classes: yes

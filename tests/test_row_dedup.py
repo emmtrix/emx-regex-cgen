@@ -119,3 +119,23 @@ def test_dedup_correctness(
         f"Pattern {pattern!r} with input {inp!r}: "
         f"expected {'match' if expected else 'no match'}"
     )
+
+
+def test_dedup_auto_needs_a_quarter_saved() -> None:
+    """auto deduplicates above the threshold only when it saves >= 25 %."""
+    # 40 states; rows of states 2.. are all equal ("a" -> 1), except state 1.
+    n = 40
+    trans = {(s, ord("a")): 1 for s in range(2, n)}
+    trans[(1, ord("b"))] = 2
+    dfa = {"num_states": n, "initial": 1, "first_accept": n - 1, "transitions": trans}
+    code = generate_c_code(dfa, alphabet_compression="no", size_threshold=0).render()
+    assert "regex_row_map" in code
+    # Every row distinct but one duplicate pair: dedup saves 1/40, not used.
+    trans = {(s, s): (s + 1) % n for s in range(n)}
+    trans[(0, 0)] = 0
+    dfa = {"num_states": n, "initial": 1, "first_accept": n - 1, "transitions": trans}
+    code = generate_c_code(dfa, alphabet_compression="no", size_threshold=0).render()
+    assert "regex_row_map" not in code
+    assert "row-deduplication:    no" in code
+    code = generate_c_code(dfa, alphabet_compression="no", row_dedup="yes").render()
+    assert "row-deduplication:    yes" in code

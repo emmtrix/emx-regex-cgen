@@ -112,7 +112,6 @@ def _transition_tables(
     state_t, state_bits = uint_type(n - 1)
 
     table_size = n * 256
-    do_dedup = _should_apply(row_dedup, table_size, size_threshold)
 
     # Alphabet compression: the rows get one column per byte class, padded
     # to a power of two so that a row starts at state << k (a multiply
@@ -135,6 +134,10 @@ def _transition_tables(
         row = tuple(trans.get((s, class_reps[c]), 0) for c in range(num_classes))
         all_rows.append(row + (0,) * (num_cols - num_classes))
 
+    # Row deduplication adds a dependent load per byte (~70 % slower), so
+    # "auto" applies it only above the size threshold and when it saves at
+    # least a quarter of the table bytes.
+    do_dedup = _should_apply(row_dedup, table_size, size_threshold)
     if do_dedup:
         unique_rows: list[tuple[int, ...]] = []
         row_index: dict[tuple[int, ...], int] = {}
@@ -147,7 +150,11 @@ def _transition_tables(
             state_to_row.append(row_index[row])
         num_unique = len(unique_rows)
         has_row_map = num_unique < n
-    else:
+        if row_dedup == "auto":
+            row_bits = uint_type(num_unique - 1)[1] if has_row_map else 0
+            saved = (n - num_unique) * num_cols * state_bits - n * row_bits
+            do_dedup = 4 * saved >= n * num_cols * state_bits
+    if not do_dedup:
         unique_rows = all_rows
         state_to_row = list(range(n))
         num_unique = n

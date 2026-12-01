@@ -96,7 +96,8 @@ def main(argv: list[str] | None = None) -> None:
         default=_DEFAULTS["row_dedup"],
         help=(
             "Transition-row deduplication: yes (always), no (never), "
-            "auto (when table exceeds --size-threshold; default)"
+            "auto (when the table exceeds --size-threshold and it saves "
+            "at least 25 %% of the table bytes; default)"
         ),
     )
     parser.add_argument(
