@@ -11,6 +11,7 @@ from bisect import bisect_left
 from collections import deque
 from functools import cache
 from types import MappingProxyType
+from typing import NamedTuple
 
 from .parser import (
     ANY,
@@ -37,6 +38,7 @@ from .parser import (
     IGNORECASE,
     IN,
     LITERAL,
+    LOOKAHEAD,
     MAXREPEAT,
     MULTILINE,
     NEGATE,
@@ -392,6 +394,7 @@ class NFABuilder:
         dot_all: bool = False,
         bytes_mode: bool = False,
         unicode_classes: bool = False,
+        max_dfa_states: int = MAX_DFA_STATES,
     ):
         self._next: int = 0
         self.transitions: dict[tuple[int, int], set[int]] = {}
@@ -399,10 +402,16 @@ class NFABuilder:
         # Conditional epsilons for zero-width assertions: src -> [(dst, kind)].
         self.assertion_epsilon: dict[int, list[tuple[int, str]]] = {}
         self.assertion_kinds: set[str] = set()
+        # Look-ahead epsilons: src -> [(dst, index into self.lookaheads)].
+        # :func:`_resolve_lookaheads` turns them into ordinary states.
+        self.lookahead_epsilon: dict[int, list[tuple[int, int]]] = {}
+        self.lookaheads: list[_Lookahead] = []
+        self._lookahead_index: dict[tuple, int] = {}
         self.case_insensitive = case_insensitive
         self.dot_all = dot_all
         self.bytes_mode = bytes_mode
         self.unicode_classes = unicode_classes
+        self.max_dfa_states = max_dfa_states  # for look-ahead bodies
 
     # -- state helpers -------------------------------------------------------
 
@@ -684,7 +693,41 @@ class NFABuilder:
             s0, s1 = self._new(), self._new()
             self._assertion_eps(s0, s1, kind)
             return s0, s1
+        if op == LOOKAHEAD:
+            return self._lookahead(*val)
         raise ValueError(f"Unsupported regex op: {op}")
+
+    def _lookahead(self, negate: bool, items: list) -> tuple[int, int]:
+        """``(?=items)`` / ``(?!items)``: an epsilon tagged with the DFA of
+        *items*, compiled under the flags in effect here.
+
+        Copies made by a counted repeat share one compiled look-ahead.
+        """
+        key = (negate, repr(items), self.case_insensitive, self.dot_all)
+        idx = self._lookahead_index.get(key)
+        if idx is None:
+            sub = NFABuilder(
+                case_insensitive=self.case_insensitive,
+                dot_all=self.dot_all,
+                bytes_mode=self.bytes_mode,
+                unicode_classes=self.unicode_classes,
+            )
+            start, accept = sub._seq(items)
+            try:
+                dfa = _nfa_to_dfa(sub, start, accept, self.max_dfa_states)
+            except DFAStateLimitExceeded:
+                # Not a DFAStateLimitExceeded: the bitnfa fallback needs
+                # this DFA too, so it would fail the same way.
+                raise ValueError(
+                    f"look-ahead needs more than {self.max_dfa_states} DFA states "
+                    "(raise max_dfa_states)"
+                ) from None
+            dfa = _minimize_dfa(_add_dead_state(dfa))
+            idx = self._lookahead_index[key] = len(self.lookaheads)
+            self.lookaheads.append(_Lookahead.from_dfa(negate, dfa))
+        s0, s1 = self._new(), self._new()
+        self.lookahead_epsilon.setdefault(s0, []).append((s1, idx))
+        return s0, s1
 
     def _literal(self, code: int) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
@@ -858,6 +901,119 @@ class NFABuilder:
 # ---------------------------------------------------------------------------
 # NFA → DFA (subset construction)
 # ---------------------------------------------------------------------------
+
+class _Lookahead(NamedTuple):
+    """A look-ahead ``(?=R)`` / ``(?!R)`` as the minimised DFA of *R*."""
+
+    negate: bool
+    initial: int
+    accept: frozenset[int]
+    dead: int | None  # the state from which R can no longer match
+    transitions: dict[tuple[int, int], int]
+
+    @classmethod
+    def from_dfa(cls, negate: bool, dfa: dict) -> _Lookahead:
+        trans = dfa["transitions"]
+        accept = frozenset(dfa["accept"])
+        dead = next(
+            (
+                s
+                for s in range(dfa["num_states"])
+                if s not in accept and all(trans[(s, b)] == s for b in range(256))
+            ),
+            None,
+        )
+        return cls(negate, dfa["initial"], accept, dead, trans)
+
+    def step(self, state: int, byte: int) -> bool | int:
+        """Advance a pending check by *byte*.
+
+        Returns ``True`` when the look-ahead now holds, ``False`` when it
+        fails, otherwise the new DFA state of the still pending check.
+        """
+        nxt = self.transitions[(state, byte)]
+        if nxt in self.accept:
+            return self.negate is False
+        if nxt == self.dead:
+            return self.negate
+        return nxt
+
+
+def _advance_pending(
+    lookaheads: list[_Lookahead], pending: frozenset[tuple[int, int]], byte: int
+) -> frozenset[tuple[int, int]] | None:
+    """Advance every pending look-ahead by *byte*; ``None`` when one fails."""
+    out = set()
+    for idx, state in pending:
+        res = lookaheads[idx].step(state, byte)
+        if res is False:
+            return None
+        if res is not True:
+            out.add((idx, res))
+    return frozenset(out)
+
+
+def _resolve_lookaheads(
+    builder: NFABuilder, start: int, accept: int
+) -> tuple[NFABuilder, int, int]:
+    """Replace look-ahead epsilons by a product with the pending checks.
+
+    A state of the result is an NFA state paired with the look-aheads
+    entered on the way to it that have not been decided yet, each with
+    the state of its DFA.  Every byte advances them; a check that fails
+    drops the path.  At the end of the input a pending ``(?!R)`` holds
+    (R did not match) and a pending ``(?=R)`` fails, as in the ``regex``
+    module and PCRE when the match ends at the end of the subject.
+    """
+    if not builder.lookaheads:
+        return builder, start, accept
+    las = builder.lookaheads
+    out = NFABuilder()
+    ids: dict[tuple[int, frozenset[tuple[int, int]]], int] = {}
+    queue: deque[tuple[int, frozenset[tuple[int, int]]]] = deque()
+
+    def state(q: int, pending: frozenset[tuple[int, int]]) -> int:
+        key = (q, pending)
+        if key not in ids:
+            try:
+                ids[key] = out._new()
+            except ValueError as exc:
+                raise ValueError(f"{exc} while resolving look-aheads") from None
+            queue.append(key)
+        return ids[key]
+
+    new_start = state(start, frozenset())
+    new_accept = out._new()
+    state_bytes = _state_bytes(builder)
+    while queue:
+        q, pending = queue.popleft()
+        src = ids[(q, pending)]
+        if q == accept and all(las[idx].negate for idx, _ in pending):
+            out._eps(src, new_accept)
+        for t in builder.epsilon.get(q, ()):
+            out._eps(src, state(t, pending))
+        for t, kind in builder.assertion_epsilon.get(q, ()):
+            out._assertion_eps(src, state(t, pending), kind)
+        for t, idx in builder.lookahead_epsilon.get(q, ()):
+            la = las[idx]
+            if la.initial in la.accept:  # R matches the empty string
+                holds: bool | None = not la.negate
+            elif la.initial == la.dead:  # R matches nothing
+                holds = la.negate
+            else:
+                holds = None
+            if holds is None:
+                out._eps(src, state(t, pending | {(idx, la.initial)}))
+            elif holds:
+                out._eps(src, state(t, pending))
+        for b in sorted(state_bytes.get(q, ())):
+            nxt = _advance_pending(las, pending, b) if pending else pending
+            if nxt is None:
+                continue
+            for t in builder.transitions[(q, b)]:
+                out._tr(src, b, state(t, nxt))
+    return out, new_start, new_accept
+
 
 def _epsilon_closure(states: set[int], eps: dict[int, set[int]]) -> frozenset[int]:
     closure = set(states)
@@ -1172,6 +1328,7 @@ def _build_nfa(
     flags: str = "",
     encoding: str = "utf8",
     unicode_classes: bool = False,
+    max_dfa_states: int = MAX_DFA_STATES,
 ) -> tuple[NFABuilder, int, int]:
     """Shared front-end: parse *pattern* and build a Thompson NFA."""
     check_choice("encoding", encoding, ENCODINGS)
@@ -1207,9 +1364,10 @@ def _build_nfa(
         dot_all=da,
         bytes_mode=(encoding == "bytes"),
         unicode_classes=unicode_classes,
+        max_dfa_states=max_dfa_states,
     )
     start, accept = builder.build(parsed)
-    return builder, start, accept
+    return _resolve_lookaheads(builder, start, accept)
 
 
 def check_max_dfa_states(value: int) -> None:
@@ -1251,7 +1409,9 @@ def compile_regex(
         (``TypeError`` / ``ValueError`` otherwise).
     """
     check_max_dfa_states(max_dfa_states)
-    builder, start, accept = _build_nfa(pattern, flags, encoding, unicode_classes)
+    builder, start, accept = _build_nfa(
+        pattern, flags, encoding, unicode_classes, max_dfa_states
+    )
 
     dfa = _nfa_to_dfa(builder, start, accept, max_dfa_states)
     dfa = _add_dead_state(dfa)
@@ -1518,6 +1678,7 @@ def compile_nfa(
     encoding: str = "utf8",
     *,
     unicode_classes: bool = False,
+    max_dfa_states: int = MAX_DFA_STATES,
 ) -> dict:
     """Compile *pattern* to NFA data for bit-parallel simulation.
 
@@ -1534,9 +1695,13 @@ def compile_nfa(
     * ``trans_masks`` – list of length *num_positions*; each entry is a
       ``dict[int, int]`` mapping byte values to destination bitsets.
 
-    *encoding* and *unicode_classes* are as for :func:`compile_regex`.
+    *encoding* and *unicode_classes* are as for :func:`compile_regex`;
+    *max_dfa_states* limits the DFA of each look-ahead body.
     """
-    builder, start, accept = _build_nfa(pattern, flags, encoding, unicode_classes)
+    check_max_dfa_states(max_dfa_states)
+    builder, start, accept = _build_nfa(
+        pattern, flags, encoding, unicode_classes, max_dfa_states
+    )
 
     if builder.has_assertions:
         nfa = _reduce_to_position_nfa_assertions(builder, start, accept)

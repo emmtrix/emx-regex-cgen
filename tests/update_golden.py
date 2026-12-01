@@ -42,6 +42,9 @@ CASES: list[tuple[str, str, dict]] = [
     # --- unicode property ---
     ("unicode_property.c",     r"\p{Nd}+",                {}),
     ("unicode_property_bitnfa.c", r"\p{Nd}+",             {"engine": "bitnfa"}),
+    # --- look-ahead ---
+    ("lookahead.c",            r"[a-z]+(?!ing)\w*",       {}),
+    ("lookahead_bitnfa.c",     r"[a-z]+(?!ing)\w*",       {"engine": "bitnfa"}),
     # --- word boundary (bitnfa) ---
     ("word_boundary_bitnfa.c",     r"\bword\b",           {"engine": "bitnfa"}),
     ("non_word_boundary_bitnfa.c", r"a\Bb",               {"engine": "bitnfa"}),

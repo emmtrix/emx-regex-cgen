@@ -247,7 +247,11 @@ def generate(
         from .codegen_bitnfa import generate_bitnfa_c_code
 
         nfa = compile_nfa(
-            pattern, flags, encoding=encoding, unicode_classes=unicode_classes
+            pattern,
+            flags,
+            encoding=encoding,
+            unicode_classes=unicode_classes,
+            max_dfa_states=max_dfa_states,
         )
         return generate_bitnfa_c_code(
             nfa,

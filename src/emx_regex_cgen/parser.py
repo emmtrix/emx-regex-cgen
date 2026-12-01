@@ -115,6 +115,7 @@ NEGATE = _Const("NEGATE")
 RANGE = _Const("RANGE")
 CATEGORY = _Const("CATEGORY")
 UNICODE_PROPERTY = _Const("UNICODE_PROPERTY")
+LOOKAHEAD = _Const("LOOKAHEAD")  # (negate, items): (?=items) / (?!items)
 
 # -- AT sub-types -----------------------------------------------------------
 
@@ -156,6 +157,20 @@ class _FlagDirective:
 # ---------------------------------------------------------------------------
 # Recursive-descent parser
 # ---------------------------------------------------------------------------
+
+def _has_zero_width(items: list) -> bool:
+    """True when *items* contain an anchor or a look-around."""
+    for op, val in items:
+        if op in (AT, LOOKAHEAD):
+            return True
+        if op == BRANCH and any(_has_zero_width(b) for b in val[1]):
+            return True
+        if op == FLAGS and _has_zero_width(val[2]):
+            return True
+        if op == REPEAT and _has_zero_width(val[2]):
+            return True
+    return False
+
 
 class _Parser:
     """Parse a regex string into an AST list compatible with *NFABuilder*."""
@@ -358,7 +373,8 @@ class _Parser:
                 return self._named_group_P(start_pos)
 
             if ch in ("=", "!"):
-                raise self._error("look-ahead is not supported", start_pos)
+                self._advance()
+                return self._lookahead(ch == "!", start_pos)
 
             if ch == "<":
                 self._advance()
@@ -385,6 +401,18 @@ class _Parser:
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
         return items
+
+    def _lookahead(self, negate: bool, start_pos: int):
+        """Parse the body of ``(?=...)`` / ``(?!...)``."""
+        items = self._regex()
+        if self._peek() != ")":
+            raise self._error("missing ), unterminated subpattern", start_pos)
+        self._advance()
+        if _has_zero_width(items):
+            raise self._error(
+                "anchor or look-around inside look-ahead is not supported", start_pos
+            )
+        return (LOOKAHEAD, (negate, items))
 
     def _named_group_P(self, start_pos: int):
         """Parse ``(?P<name>...)``."""
@@ -890,6 +918,10 @@ def parse(pattern: str, flags: int = 0) -> list:
     ``\\w``, ``\\b`` and POSIX classes); the compiler applies IGNORECASE
     and DOTALL, and gives ``\\d`` / ``\\s`` their Unicode meaning when
     ``NFABuilder(unicode_classes=True)``.
+
+    Nodes are ``(opcode, value)`` pairs; ``(?=R)`` / ``(?!R)`` become
+    ``(LOOKAHEAD, (negate, items))``, where *items* contain no anchors and
+    no further look-arounds.
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be a str, not {type(pattern).__name__}")

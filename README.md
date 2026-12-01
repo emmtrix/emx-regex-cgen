@@ -249,6 +249,7 @@ options:
 | Anchors `^` / `$` | `^start.*end$` | [anchors.c](tests/golden/anchors.c) | [anchors\_bitnfa.c](tests/golden/anchors_bitnfa.c) |
 | Word boundary `\b` / `\B` | `\bword\b` | [word\_boundary.c](tests/golden/word_boundary.c) | [word\_boundary\_bitnfa.c](tests/golden/word_boundary_bitnfa.c) |
 | Unicode property `\p{…}` / `\P{…}` | `\p{Nd}+` | [unicode\_property.c](tests/golden/unicode_property.c) | [unicode\_property\_bitnfa.c](tests/golden/unicode_property_bitnfa.c) |
+| Look-ahead `(?=…)` / `(?!…)` | `[a-z]+(?!ing)\w*` | [lookahead.c](tests/golden/lookahead.c) | [lookahead\_bitnfa.c](tests/golden/lookahead_bitnfa.c) |
 
 ### Syntax and Semantics
 
@@ -277,7 +278,12 @@ The accepted syntax and the match semantics follow re2:
   rejected because engines disagree on their Unicode meaning.  Like
   `\p{…}`, Unicode `\d` follows the Unicode version of the Python
   that runs the generator.
-- **Errors as in re2** — back-references, look-ahead and look-behind,
+- **Look-ahead** — `(?=R)` and `(?!R)` are supported (re2 rejects them),
+  as used by Hugging Face tokenizers (`\s+(?!\S)`).  The look-ahead only
+  sees the input: at its end a pending `(?!R)` holds and a pending `(?=R)`
+  fails, as in Python and PCRE.  *R* may not contain anchors or further
+  look-arounds.
+- **Errors as in re2** — back-references, look-behind,
   unknown escapes (`\h`, `\R`, `\Z`, …: only ASCII punctuation may be
   escaped to stand for itself), reversed ranges (`[z-a]`), `{m,n}` with
   m > n and a counted repeat of a repeat (`a*{2}`) raise `PatternError`.
