@@ -7,10 +7,10 @@
 static const uint8_t regex_transitions[6][256] = {
     /* state 0 */ { 0 },
     /* state 1 */ { ['a'] = 2 },
-    /* state 2 */ { ['a'] = 4 },
-    /* state 3 */ { 0 },
+    /* state 2 */ { ['a'] = 3 },
+    /* state 3 */ { ['a'] = 4 },
     /* state 4 */ { ['a'] = 5 },
-    /* state 5 */ { ['a'] = 3 },
+    /* state 5 */ { 0 },
 };
 
 /* regex:                "a{2,4}"
