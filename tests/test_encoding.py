@@ -108,6 +108,26 @@ class TestBytesMode:
         assert not _run(exe, b"a")
         assert not _run(exe, bytes([0x80]))
 
+    @pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+    @pytest.mark.parametrize(
+        "pattern,data,expected",
+        [
+            # (?i) folds ASCII letters only, as re2 does for Latin-1.
+            ("(?i)\xe9", b"\xc9", False),
+            ("(?i)[\xe0-\xef]", b"\xc9", False),
+            ("(?i)k", b"K", True),
+            # Properties fold too, before negation.
+            (r"(?i)\p{Lu}", b"a", True),
+            (r"(?i)\P{Lu}", b"a", False),
+            (r"(?i)\P{Lu}", b"\xe9", True),
+        ],
+    )
+    def test_case_fold_is_ascii_only(
+        self, tmp_path: Path, engine: str, pattern: str, data: bytes, expected: bool
+    ) -> None:
+        exe = build_matcher(pattern, tmp_path, engine=engine, encoding="bytes")
+        assert _run(exe, data) is expected
+
     def test_invalid_encoding_raises(self) -> None:
         """generate() with an unknown encoding must raise ValueError."""
         with pytest.raises(ValueError, match="encoding"):

@@ -426,7 +426,7 @@ class NFABuilder:
     def _add_char(self, src: int, code: int, dst: int) -> None:
         """Add transition(s) for a single character code point."""
         if self.case_insensitive:
-            for alt in self._case_variants(code):
+            for alt in self._fold_variants(code):
                 self._add_char_raw(src, alt, dst)
         else:
             self._add_char_raw(src, code, dst)
@@ -448,6 +448,18 @@ class NFABuilder:
                 nxt = dst if i == len(utf8) - 1 else self._new()
                 self._tr(prev, b, nxt)
                 prev = nxt
+
+    def _fold_variants(self, code: int) -> frozenset[int]:
+        """The characters ``(?i)`` lets *code* match.
+
+        Bytes mode folds ASCII letters only, as re2 does for Latin-1
+        (``(?i)\\xe9`` does not match ``\\xc9``).
+        """
+        if self.bytes_mode:
+            if code < 128 and chr(code).isalpha():
+                return frozenset({ord(chr(code).lower()), ord(chr(code).upper())})
+            return frozenset({code})
+        return self._case_variants(code)
 
     @staticmethod
     def _case_variants(code: int) -> frozenset[int]:
@@ -582,7 +594,11 @@ class NFABuilder:
                 continue
             elif op == UNICODE_PROPERTY:
                 prop_name, prop_negate = value
-                chars |= _unicode_property_bytes(prop_name, prop_negate, 256)
+                prop = _unicode_property_bytes(prop_name, False, 256)
+                if self.case_insensitive:
+                    # Fold first, then negate (re2): (?i)\P{Lu} excludes "a".
+                    prop = frozenset(a for c in prop for a in self._fold_variants(c))
+                chars |= frozenset(range(256)) - prop if prop_negate else prop
                 continue
             elif op == IN:
                 chars |= self._char_set(value)
@@ -591,7 +607,7 @@ class NFABuilder:
                 continue
             for c in codes:
                 if self.case_insensitive:
-                    chars.update(alt for alt in self._case_variants(c) if alt < 256)
+                    chars.update(self._fold_variants(c))
                 elif c < 256:
                     chars.add(c)
         chars &= set(range(256))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .c_util import (
     byte_designator,
+    check_prefix,
     comment_text,
     includes,
     main_function,
@@ -67,6 +68,7 @@ def generate_c_code(
     early_exit: bool = False,
 ) -> GeneratedCode:
     """Emit C code for a table-driven DFA matcher."""
+    check_prefix(prefix)
     check_choice("row_dedup", row_dedup, MODES)
     check_choice("alphabet_compression", alphabet_compression, MODES)
     n = dfa["num_states"]
@@ -230,6 +232,7 @@ def generate(
     """
     check_choice("engine", engine, ENGINES)
     check_choice("encoding", encoding, ENCODINGS)
+    check_prefix(prefix)
 
     def bitnfa() -> GeneratedCode:
         from .codegen_bitnfa import generate_bitnfa_c_code
