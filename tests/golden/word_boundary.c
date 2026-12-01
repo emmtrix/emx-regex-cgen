@@ -6,9 +6,9 @@
 
 static const uint8_t regex_transitions[6][256] = {
     /* state 0 */ { 0 },
-    /* state 1 */ { ['w'] = 3 },
-    /* state 2 */ { ['r'] = 4 },
-    /* state 3 */ { ['o'] = 2 },
+    /* state 1 */ { ['w'] = 2 },
+    /* state 2 */ { ['o'] = 3 },
+    /* state 3 */ { ['r'] = 4 },
     /* state 4 */ { ['d'] = 5 },
     /* state 5 */ { 0 },
 };

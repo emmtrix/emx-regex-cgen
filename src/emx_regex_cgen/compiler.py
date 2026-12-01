@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import deque
+from functools import cache
 
 from .parser import (
     ANY,
@@ -94,12 +95,14 @@ def _is_surrogate(code: int) -> bool:
     return 0xD800 <= code <= 0xDFFF
 
 
-def _build_casefold_table() -> dict[str, frozenset[int]]:
+@cache
+def _casefold_table() -> dict[str, frozenset[int]]:
     """Build a lookup: fold-key → set of code-points in the same class.
 
     Uses ``str.casefold()`` for single-character folds and falls back to
     ``str.lower()`` for characters with multi-character casefolds (e.g. ß).
-    This matches re2's *simple* case-folding behaviour.
+    This matches re2's *simple* case-folding behaviour.  Built on first use
+    (it scans all of Unicode, ~1 s), so patterns without ``i`` never pay.
     """
     table: dict[str, set[int]] = {}
     for cp in range(0x110000):
@@ -114,8 +117,6 @@ def _build_casefold_table() -> dict[str, frozenset[int]]:
                 table.setdefault(lc, set()).add(cp)
     return {k: frozenset(v) for k, v in table.items()}
 
-
-_CF_TABLE: dict[str, frozenset[int]] = _build_casefold_table()
 
 
 def _category_bytes(cat: int) -> frozenset[int]:
@@ -161,10 +162,11 @@ _NOT_CATEGORY = {
     CATEGORY_NOT_SPACE: CATEGORY_SPACE,
 }
 
-# Every code point that has at least one other simple case-fold equivalent.
-_CASED_CPS: list[int] = sorted(
-    cp for cls in _CF_TABLE.values() if len(cls) > 1 for cp in cls
-)
+@cache
+def _cased_cps() -> list[int]:
+    """Every code point that has at least one other simple case-fold
+    equivalent, sorted."""
+    return sorted(cp for cls in _casefold_table().values() if len(cls) > 1 for cp in cls)
 
 
 def _normalize(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -210,9 +212,10 @@ def _fold_intervals(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """Close normalized *ivs* under simple case folding."""
     extra: list[tuple[int, int]] = []
     for lo, hi in ivs:
-        i = bisect_left(_CASED_CPS, lo)
-        while i < len(_CASED_CPS) and _CASED_CPS[i] <= hi:
-            for alt in NFABuilder._case_variants(_CASED_CPS[i]):
+        cased = _cased_cps()
+        i = bisect_left(cased, lo)
+        while i < len(cased) and cased[i] <= hi:
+            for alt in NFABuilder._case_variants(cased[i]):
                 extra.append((alt, alt))
             i += 1
     return _normalize(ivs + extra) if extra else ivs
@@ -455,11 +458,11 @@ class NFABuilder:
         ch = chr(code)
         cf = ch.casefold()
         if len(cf) == 1:
-            return _CF_TABLE.get(cf, frozenset({code}))
+            return _casefold_table().get(cf, frozenset({code}))
         # Multi-character casefold (e.g. ß → ss): use lower() as key
         lc = ch.lower()
         if len(lc) == 1:
-            return _CF_TABLE.get(lc, frozenset({code}))
+            return _casefold_table().get(lc, frozenset({code}))
         return frozenset({code})
 
     def _add_utf8_paths(self, src: int, dst: int) -> None:
@@ -993,48 +996,56 @@ def _minimize_dfa(dfa: dict) -> dict:
     if n <= 1:
         return dfa
 
-    # Pre-compute reverse transitions: (byte, target) -> set of sources
-    reverse: dict[tuple[int, int], set[int]] = {}
+    # Reverse transitions: target -> [(byte, source), ...]
+    reverse: list[list[tuple[int, int]]] = [[] for _ in range(n)]
     for (s, b), t in trans.items():
-        reverse.setdefault((b, t), set()).add(s)
+        reverse[t].append((b, s))
 
     accept_s = set(accept)
     non_accept_s = set(range(n)) - accept_s
 
-    P: list[set[int]] = []
-    if accept_s:
-        P.append(accept_s)
-    if non_accept_s:
-        P.append(non_accept_s)
+    # Blocks are addressed by id; a split keeps the id for one half and
+    # appends the other, so the worklist can hold ids (O(1) membership).
+    blocks: list[set[int]] = [b for b in (accept_s, non_accept_s) if b]
+    block_of = [0] * n
+    for i, block in enumerate(blocks):
+        for st in block:
+            block_of[st] = i
+    work = list(range(len(blocks)))
+    in_work = [True] * len(blocks)
 
-    W: list[set[int]] = [set(s) for s in P]
-
-    while W:
-        A = W.pop()
-        for c in range(256):
-            # X = states that transition to some state in A on byte c
-            X: set[int] = set()
-            for a in A:
-                X |= reverse.get((c, a), set())
-            if not X:
-                continue
-
-            new_P: list[set[int]] = []
-            for Y in P:
-                inter = Y & X
-                diff = Y - X
-                if inter and diff:
-                    new_P.append(inter)
-                    new_P.append(diff)
-                    if Y in W:
-                        W.remove(Y)
-                        W.append(inter)
-                        W.append(diff)
-                    else:
-                        W.append(inter if len(inter) <= len(diff) else diff)
+    while work:
+        a_id = work.pop()
+        in_work[a_id] = False
+        # X[c] = states that move into the splitter on byte c.
+        X: dict[int, set[int]] = {}
+        for a in blocks[a_id]:
+            for c, src in reverse[a]:
+                X.setdefault(c, set()).add(src)
+        for c in sorted(X):
+            touched: dict[int, set[int]] = {}
+            for st in X[c]:
+                touched.setdefault(block_of[st], set()).add(st)
+            for y_id, inter in touched.items():
+                y = blocks[y_id]
+                if len(inter) == len(y):
+                    continue
+                y -= inter
+                new_id = len(blocks)
+                blocks.append(inter)
+                for st in inter:
+                    block_of[st] = new_id
+                if in_work[y_id]:
+                    work.append(new_id)
+                    in_work.append(True)
                 else:
-                    new_P.append(Y)
-            P = new_P
+                    small = new_id if len(inter) <= len(y) else y_id
+                    work.append(small)
+                    in_work.append(small == new_id)
+                    in_work[y_id] = in_work[y_id] or small == y_id
+
+    # Number the blocks by their smallest state (stable output).
+    P = sorted(blocks, key=min)
 
     state_map: dict[int, int] = {}
     for i, part in enumerate(P):

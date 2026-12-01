@@ -25,10 +25,10 @@ static const uint8_t regex_alphabet[256] = {
 
 static const uint8_t regex_transitions[7][5] = {
     /* state 0 */ { 0 },
-    /* state 1 */ { [2] = 4 },
-    /* state 2 */ { [3] = 5 },
-    /* state 3 */ { [3] = 2 },
-    /* state 4 */ { [1] = 3 },
+    /* state 1 */ { [2] = 2 },
+    /* state 2 */ { [1] = 3 },
+    /* state 3 */ { [3] = 4 },
+    /* state 4 */ { [3] = 5 },
     /* state 5 */ { [4] = 6 },
     /* state 6 */ { 0 },
 };
