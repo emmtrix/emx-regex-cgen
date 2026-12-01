@@ -69,6 +69,8 @@ AT_BEGINNING = _Const("AT_BEGINNING")
 AT_BEGINNING_STRING = _Const("AT_BEGINNING_STRING")
 AT_END = _Const("AT_END")
 AT_END_STRING = _Const("AT_END_STRING")
+AT_BEGINNING_LINE = _Const("AT_BEGINNING_LINE")
+AT_END_LINE = _Const("AT_END_LINE")
 AT_BOUNDARY = _Const("AT_BOUNDARY")
 AT_NON_BOUNDARY = _Const("AT_NON_BOUNDARY")
 
@@ -235,9 +237,13 @@ class _Parser:
             return (ANY, None)
         if ch == "^":
             self._advance()
+            if self.flags & _re.MULTILINE:
+                return (AT, AT_BEGINNING_LINE)
             return (AT, AT_BEGINNING)
         if ch == "$":
             self._advance()
+            if self.flags & _re.MULTILINE:
+                return (AT, AT_END_LINE)
             return (AT, AT_END)
         if ch == "\\":
             return self._escape()

@@ -40,7 +40,27 @@ from tests._support import build_matcher, run_matcher
         ("(?:a(?i)b)*c", "", "abC", False),
         ("(?:(?i)a|b)c", "", "BC", False),
         ("(?:(?i)a|b)c", "", "Bc", True),
+        # Anchors inside the pattern are real assertions, not no-ops; (?m)
+        # makes ^ and $ also match around a newline.
+        ("a$b", "", "ab", False),
+        ("a^b", "", "ab", False),
+        (r"a\Ab", "", "ab", False),
+        (r"a\zb", "", "ab", False),
+        ("(a|$)b", "", "b", False),
+        ("x*$y*", "", "xy", False),
+        ("x*$y*", "", "xx", True),
+        ("a$\n", "", "a\n", False),
+        ("(?m)a$\n", "", "a\n", True),
+        ("(?m)a$\n^b", "", "a\nb", True),
+        ("a$\n^b", "m", "a\nb", True),
+        ("(?m)a$\n^b", "", "a\nxb", False),
+        ("(?m)(?:^a\n)*", "", "a\na\n", True),
+        ("(?:^a)*", "", "aa", False),
+        ("a?^b", "", "b", True),
+        ("a?^b", "", "ab", False),
+        (r"\ba$", "", "a", True),
         # "*/" and "/*" in the pattern must not break the comment in the C file.
+
         ("a*/b", "", "aa/b", True),
         ("a/*b*/", "", "a//bb/", True),
     ],
