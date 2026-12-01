@@ -17,7 +17,7 @@
 | ID | Description | Status |
 |----|-------------|--------|
 | NF-01 | Generated C code is **static** – no dynamic memory allocation, no external dependencies beyond standard C headers. | ✅ |
-| NF-02 | The inner matching loop is **branch-free** and suitable for auto-vectorisation when embedded in a `for` loop. | ✅ |
+| NF-02 | The DFA inner matching loop is **branch-free** (without early exit) and suitable for auto-vectorisation when embedded in a `for` loop. | ✅ |
 | NF-03 | The DFA transition table uses `static const` arrays for read-only, position-independent data. | ✅ |
 | NF-04 | Python ≥ 3.10 support. | ✅ |
 | NF-05 | Generated C code compiles with GCC and Clang without warnings under `-Wall -Wextra`. | ✅ |

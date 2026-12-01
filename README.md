@@ -13,15 +13,16 @@ static C code for embedded and performance-critical applications.
 - **Table-driven DFA** — every regex is compiled to a minimised
   deterministic finite automaton; the generated C code performs a single
   linear scan over the input.
-- **Bit-parallel NFA** — the regex is compiled to a Thompson NFA and
-  simulated with precomputed bitmasks; the hot loop is fully unrolled
+- **Bit-parallel NFA** — the regex is compiled to a position NFA (a
+  Thompson NFA without ε-states) and simulated with precomputed bitmasks; the hot loop is fully unrolled
   with no loops over words. The variant (`uint8`, `uint16`, `uint32`,
   or `uint32_t[N]`) is selected automatically based on the number of
   NFA positions.
 - **No dynamic memory allocation** — all data is `static const`; no
   `malloc`, no `free`.
-- **Branch-free inner loop** — the matching loop contains a single table
-  lookup per byte (DFA) or unrolled bitwise operations (bitnfa).
+- **Simple inner loop** — the matching loop performs a single table
+  lookup per byte (DFA, branch-free unless `early_exit` is set) or one
+  bit test per NFA position (bitnfa); no data-dependent inner loops.
 - **re2 feature set** — supports the same subset of regular expressions
   as Google's [re2](https://github.com/google/re2) library (no
   back-references, no look-around).
@@ -313,7 +314,7 @@ static const uint8_t regex_alphabet[256] = { /* byte → class */ };
 
 static const uint8_t regex_transitions[6][5] = {
     /* states 0, 6 */ { 0 },
-    /* state 1 */     { [2] = 4 },
+    /* state 1 */ { [2] = 4 },
     ...
 };
 
