@@ -10,9 +10,8 @@ Needs the ``tokenizers`` package (not a test dependency).  For every pattern
 and subject the output holds the pieces of ``Split(Regex(pattern),
 "isolated")`` as UTF-8 byte offsets: the matches of the pattern and the text
 between them, empty pieces dropped.  ``tests/test_scan.py`` compares the
-generated ``<prefix>_find`` against them.  Oniguruma (Ruby syntax) treats
-``^`` and ``$`` as line anchors, so the patterns are compiled with flag
-``m``.
+generated ``<prefix>_find`` against them, compiled with
+``syntax="oniguruma"``.
 """
 
 import json
@@ -58,7 +57,7 @@ def main() -> None:
         pattern = case["pattern"]
         out.append({
             "pattern": pattern,
-            "flags": "m",
+            "syntax": "oniguruma",
             "models": case["models"],
             "subjects": [
                 {"input": s, "pieces": byte_pieces(pattern, s)} for s in subjects

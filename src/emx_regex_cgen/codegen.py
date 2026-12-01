@@ -16,6 +16,7 @@ from .c_util import (
 from .compiler import (
     ENCODINGS,
     MAX_DFA_STATES,
+    SYNTAXES,
     DFAStateLimitExceeded,
     check_choice,
     check_max_dfa_states,
@@ -192,6 +193,7 @@ def generate_c_code(
     encoding: str = "utf8",
     early_exit: bool = False,
     unicode_classes: bool = False,
+    syntax: str = "re2",
 ) -> GeneratedCode:
     """Emit C code for a table-driven DFA matcher."""
     check_prefix(prefix)
@@ -212,7 +214,7 @@ def generate_c_code(
 
     fields: list[tuple[str, str]] = []
     if pattern is not None:
-        fields += pattern_fields(pattern, flags, encoding, unicode_classes)
+        fields += pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
     fields += [
         ("alphabet-compression", "yes" if do_alphabet else "no"),
         ("row-deduplication", "yes" if do_dedup else "no"),
@@ -257,6 +259,7 @@ def generate(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     scan: bool = False,
+    syntax: str = "re2",
 ) -> GeneratedCode:
     """High-level API: compile *pattern* and return generated C code.
 
@@ -267,6 +270,12 @@ def generate(
     *unicode_classes* gives ``\\d`` and ``\\s`` their Unicode meaning
     (general category Nd and the White_Space property), as Hugging Face
     tokenizers do; ``\\w``, ``\\b`` and POSIX classes are then rejected.
+
+    *syntax* ``"oniguruma"`` reads *pattern* the way Hugging Face
+    tokenizers' Oniguruma (Ruby syntax) does: ``^``/``$`` are line anchors,
+    ``(?m)`` is dot-all, ``x{n}?`` is an optional ``x{n}``, ``\\h`` is a
+    hex digit, ...; it implies *unicode_classes* and rejects flag ``m`` and
+    ``encoding="bytes"``.
 
     *scan* generates a search function instead of a full match:
     ``bool <prefix>_find(input, len, from, *start, *end)`` reports the
@@ -284,8 +293,13 @@ def generate(
     check_choice("encoding", encoding, ENCODINGS)
     check_prefix(prefix)
     check_max_dfa_states(max_dfa_states)
+    check_choice("syntax", syntax, SYNTAXES)
     if unicode_classes and encoding == "bytes":
         raise ValueError("unicode_classes requires encoding='utf8'")
+    if syntax == "oniguruma":
+        if encoding == "bytes":
+            raise ValueError("syntax 'oniguruma' requires encoding='utf8'")
+        unicode_classes = True
     if scan:
         if engine == "bitnfa":
             raise ValueError("scan requires engine 'dfa' or 'auto'")
@@ -301,6 +315,7 @@ def generate(
                 encoding,
                 unicode_classes=unicode_classes,
                 max_dfa_states=max_dfa_states,
+                syntax=syntax,
             ),
             prefix=prefix,
             emit_main=emit_main,
@@ -311,6 +326,7 @@ def generate(
             flags=flags,
             encoding=encoding,
             unicode_classes=unicode_classes,
+            syntax=syntax,
         )
 
     def bitnfa() -> GeneratedCode:
@@ -322,6 +338,7 @@ def generate(
             encoding=encoding,
             unicode_classes=unicode_classes,
             max_dfa_states=max_dfa_states,
+            syntax=syntax,
         )
         return generate_bitnfa_c_code(
             nfa,
@@ -331,6 +348,7 @@ def generate(
             flags=flags,
             encoding=encoding,
             unicode_classes=unicode_classes,
+            syntax=syntax,
         )
 
     if engine == "bitnfa":
@@ -342,6 +360,7 @@ def generate(
             encoding=encoding,
             unicode_classes=unicode_classes,
             max_dfa_states=max_dfa_states,
+            syntax=syntax,
         )
     except DFAStateLimitExceeded:
         if engine != "auto":
@@ -359,4 +378,5 @@ def generate(
         encoding=encoding,
         early_exit=early_exit,
         unicode_classes=unicode_classes,
+        syntax=syntax,
     )

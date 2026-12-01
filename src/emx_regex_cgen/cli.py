@@ -6,7 +6,7 @@ import argparse
 import inspect
 import sys
 
-from .codegen import ENCODINGS, ENGINES, MODES, generate
+from .codegen import ENCODINGS, ENGINES, MODES, SYNTAXES, generate
 
 # Option defaults come from generate() so the two cannot drift apart.
 _DEFAULTS = {
@@ -56,6 +56,14 @@ def main(argv: list[str] | None = None) -> None:
         default=_DEFAULTS["prefix"],
         help="Prefix for all generated C identifiers: arrays and match function; "
         "must be a C identifier (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--syntax",
+        choices=SYNTAXES,
+        default=_DEFAULTS["syntax"],
+        help="Pattern syntax: re2 (default) or oniguruma (Hugging Face tokenizers: "
+        "^/$ match at lines, (?m) is dot-all, \\h is a hex digit, ...; implies "
+        "--unicode-classes)",
     )
     parser.add_argument(
         "--flags",
@@ -146,6 +154,7 @@ def main(argv: list[str] | None = None) -> None:
             unicode_classes=args.unicode_classes,
             max_dfa_states=args.max_dfa_states,
             scan=args.scan,
+            syntax=args.syntax,
         )
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)

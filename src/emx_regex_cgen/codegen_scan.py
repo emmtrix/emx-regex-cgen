@@ -35,6 +35,7 @@ def generate_scan_c_code(
     flags: str = "",
     encoding: str = "utf8",
     unicode_classes: bool = False,
+    syntax: str = "re2",
 ) -> GeneratedCode:
     """Emit ``bool <prefix>_find(input, len, from, *start, *end)``.
 
@@ -79,7 +80,7 @@ def generate_scan_c_code(
 
     fields: list[tuple[str, str]] = []
     if pattern is not None:
-        fields += pattern_fields(pattern, flags, encoding, unicode_classes)
+        fields += pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
     fields += [
         ("scan", "leftmost-first"),
         ("alphabet-compression", "yes" if tables.alphabet else "no"),

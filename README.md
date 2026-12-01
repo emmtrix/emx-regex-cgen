@@ -25,7 +25,9 @@ static C code for embedded and performance-critical applications.
   bit test per NFA position (bitnfa); no data-dependent inner loops.
 - **re2 feature set** — supports the same subset of regular expressions
   as Google's [re2](https://github.com/google/re2) library (no
-  back-references, no look-behind), plus look-ahead.
+  back-references, no look-behind), plus look-ahead.  With
+  `syntax="oniguruma"` patterns are read as Hugging Face tokenizers'
+  Oniguruma reads them (see [Oniguruma syntax](#oniguruma-syntax)).
 - **Fullmatch semantics** — the generated function checks whether the
   *entire* input matches the pattern.
 - **Scan mode** — with `scan=True` / `--scan` the DFA instead finds
@@ -80,7 +82,7 @@ result = generate(r"[\x80-\xff]+", encoding="bytes")
 result = generate(r"hello", engine="bitnfa")
 
 # Scan mode: bool regex_find(input, len, from, &start, &end)
-result = generate(r"\s+(?!\S)|\s+", scan=True, unicode_classes=True)
+result = generate(r"\s+(?!\S)|\s+", scan=True, syntax="oniguruma")
 ```
 
 Invalid or unsupported patterns raise `emx_regex_cgen.PatternError`, a
@@ -113,6 +115,7 @@ generate(
     unicode_classes=False,
     max_dfa_states=10000,
     scan=False,
+    syntax="re2",
 )
 ```
 
@@ -133,6 +136,7 @@ Library arguments map directly to the generator settings:
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
 | `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; it always stops early, so `early_exit=True` raises `ValueError`. |
+| `syntax` | `str` | `"re2"` | Pattern syntax: `"re2"` or `"oniguruma"` (Hugging Face tokenizers, see [Oniguruma syntax](#oniguruma-syntax)). `"oniguruma"` implies `unicode_classes=True`; flag `m` and `encoding="bytes"` raise `ValueError`. |
 
 Example with multiple options:
 
@@ -178,6 +182,9 @@ emx-regex-cgen --engine bitnfa 'hello' --emit-main -o bitnfa_matcher.c
 # Hugging Face tokenizer regex: \s is Unicode White_Space (e.g. U+00A0, U+3000)
 emx-regex-cgen --unicode-classes ' ?[^\s\p{L}\p{N}]+' -o punct.c
 
+# ... read exactly as tokenizers' Oniguruma reads it (^/$ match at lines)
+emx-regex-cgen --syntax oniguruma --scan '^\s+|\p{L}+' -o pretok.c
+
 # Scan mode: print every match as "start end" (byte offsets)
 emx-regex-cgen --scan 'a|ab' --emit-main -o scanner.c
 gcc -O2 -o scanner scanner.c
@@ -188,9 +195,9 @@ gcc -O2 -o scanner scanner.c
 
 ```
 usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--scan]
-                      [--prefix PREFIX] [--flags FLAGS]
-                      [--encoding {utf8,bytes}] [--unicode-classes]
-                      [--max-dfa-states MAX_DFA_STATES]
+                      [--prefix PREFIX] [--syntax {re2,oniguruma}]
+                      [--flags FLAGS] [--encoding {utf8,bytes}]
+                      [--unicode-classes] [--max-dfa-states MAX_DFA_STATES]
                       [--row-dedup {auto,yes,no}]
                       [--alphabet-compression {auto,yes,no}]
                       [--size-threshold SIZE_THRESHOLD]
@@ -214,6 +221,10 @@ options:
   --prefix PREFIX       Prefix for all generated C identifiers: arrays and
                         match function; must be a C identifier (default:
                         regex)
+  --syntax {re2,oniguruma}
+                        Pattern syntax: re2 (default) or oniguruma (Hugging
+                        Face tokenizers: ^/$ match at lines, (?m) is dot-all,
+                        \h is a hex digit, ...; implies --unicode-classes)
   --flags FLAGS         Regex flags: i (case-insensitive), s (dot-all), m
                         (multiline); x is accepted and ignored (use inline
                         (?x) for free-spacing)
@@ -311,6 +322,39 @@ The accepted syntax and the match semantics follow re2:
 - **Repeat counts** — unlike re2, counts above 1000 are accepted; the
   automaton size limits apply instead.
 
+### Oniguruma syntax
+
+`syntax="oniguruma"` (`--syntax oniguruma`) reads a pattern the way
+Hugging Face tokenizers do: their `Regex` is Oniguruma with Ruby syntax.
+It differs from re2 in:
+
+- **Anchors** — `^` and `$` always match at lines: `^` at the start and
+  after a `\n` that does not end the input, `$` before every `\n` and at
+  the end.  `\Z` matches at the end or before a final `\n`.
+- **Flags** — inline flags are `i`, `m` and `x`, where `(?m)` is dot-all;
+  `(?s)` and `(?U)` are errors.  Of the `flags` argument, `i`, `s`
+  (dot-all) and `x` keep their meaning and `m` raises `ValueError`.
+- **Quantifiers** — `x{n}?` is an optional `x{n}` (not a lazy `{n}`),
+  `x{n}+` repeats `x{n}`, `{,n}` is `{0,n}` and a quantifier may follow
+  another (`a**`, `a{2}{3}`).  Possessive `*+`, `++` and `?+` are
+  rejected.
+- **Escapes** — `\h` / `\H` are (non-)hex digits, `\N` is any character
+  but `\n` and `\O` any character.  Further character escapes are `\e`,
+  `\cX`, `\C-X`, `\o{…}` and `\xN` with one digit; `\xHH` and octal
+  escapes above 0x7F are raw bytes in Oniguruma and rejected (use
+  `\x{…}`).  Anchors and look-aheads cannot be repeated (`^*`).  `\p{…}` property
+  names ignore case, spaces, `_` and `-` (`\p{lowercase letter}`); the
+  short form `\pL` is rejected.
+- **Groups** — `(?<name>…)`, `(?'name'…)` and comments `(?#…)` (`\)`
+  does not end one);
+  `(?P<name>…)` is an error.
+- **Classes** — `\d`, `\s` follow Unicode (as with `unicode_classes`).
+  `\w`, `\b`, POSIX classes, nested classes `[a[b]]` and `&&` are
+  rejected, as are escapes Oniguruma reads as a plain letter (`\y`,
+  `\Q`, `\R`, `\K`, …: these mean something else in other engines).
+
+Multi-character case folding (`(?i)ß` matching `ss`) is not supported.
+
 ### Scan mode
 
 `generate(..., scan=True)` (`--scan`) emits
@@ -334,7 +378,8 @@ worst case, typically far less because the DFA stops as soon as the
 match is decided.
 
 - **Anchors and look-ahead see the whole input**, not just the text
-  after `from`: `^` matches at position 0 (and, with `m`, after a `\n`),
+  after `from`: `^` matches at position 0 (and after a `\n` with `m` or
+  in Oniguruma syntax),
   `\b` looks at the byte before `from`.
 - **Successive matches** — call `<prefix>_find` again with `from` = the
   previous end.  When it returns an empty match right at the previous
@@ -342,8 +387,7 @@ match is decided.
   PCRE and Python do; the `main()` of `emit_main` does this and prints
   every match as `start end` (byte offsets).
 - **Hugging Face tokenizers** — compile `tokenizer.json` regexes with
-  `unicode_classes=True` and flag `m`: Oniguruma's (Ruby syntax) `^` and
-  `$` are line anchors.  The pieces of `Split(…, behavior="isolated")`
+  `syntax="oniguruma"` (and no flags).  The pieces of `Split(…, behavior="isolated")`
   are the matches and the text between them; they are checked against
   the `tokenizers` library for the pre-tokenizer regexes of
   `tests/data/tokenizer_compat_results.json`.
@@ -371,6 +415,7 @@ match is decided.
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
 | `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) |
+| `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) |
 
 ### Bit-NFA Variants
 
@@ -494,10 +539,10 @@ Tests are parameterised from two suites in `tests/data/`:
 suite and validated against Google re2) and
 `tokenizer_compat_results.json` (pre-tokenizer regexes of popular Hugging
 Face `tokenizer.json` files, validated with the `regex` module and run
-with `unicode_classes=True`).  Scan mode is checked against the pieces
-the `tokenizers` library splits text into
+with `unicode_classes=True`).  Scan mode and `syntax="oniguruma"` are
+checked against the pieces the `tokenizers` library splits text into
 (`tests/data/tokenizer_scan_results.json`, recorded by
-`tests/data/hf_scan_cases.py`).
+`tests/data/hf_scan_cases.py`, and `tests/test_oniguruma.py`).
 
 ```bash
 # Run all tests (parallel)

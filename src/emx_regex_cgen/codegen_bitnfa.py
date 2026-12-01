@@ -46,12 +46,13 @@ def _metadata(
     flags: str,
     encoding: str,
     unicode_classes: bool,
+    syntax: str,
     engine: str,
 ) -> list[str]:
     if pattern is None:
         return metadata_comment([("engine", engine)])
     return metadata_comment(
-        pattern_fields(pattern, flags, encoding, unicode_classes)
+        pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
         + [("engine", engine)]
     )
 
@@ -67,6 +68,7 @@ def _emit_single_word(
     flags: str,
     encoding: str,
     unicode_classes: bool,
+    syntax: str,
 ) -> GeneratedCode:
     initial = nfa["initial"]
     accept = nfa["accept"]
@@ -93,7 +95,9 @@ def _emit_single_word(
         global_lines.append(f"static const {pos_type} {prefix}_trans_{p}[256] = {row_str};")
     globals_str = "\n".join(global_lines)
 
-    match_lines = _metadata(pattern, flags, encoding, unicode_classes, f"bitnfa ({state_t})")
+    match_lines = _metadata(
+        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa ({state_t})"
+    )
 
     func_name = f"{prefix}_match"
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
@@ -133,6 +137,7 @@ def _emit_array_variant(
     flags: str,
     encoding: str,
     unicode_classes: bool,
+    syntax: str,
 ) -> GeneratedCode:
     initial = nfa["initial"]
     accept = nfa["accept"]
@@ -169,7 +174,7 @@ def _emit_array_variant(
     globals_str = "\n".join(global_lines)
 
     match_lines = _metadata(
-        pattern, flags, encoding, unicode_classes, f"bitnfa (uint32_t[{num_words}])"
+        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa (uint32_t[{num_words}])"
     )
 
     func_name = f"{prefix}_match"
@@ -228,6 +233,7 @@ def generate_bitnfa_c_code(
     flags: str = "",
     encoding: str = "utf8",
     unicode_classes: bool = False,
+    syntax: str = "re2",
 ) -> GeneratedCode:
     """Emit C code for a bit-parallel NFA matcher."""
     check_prefix(prefix)
@@ -249,6 +255,7 @@ def generate_bitnfa_c_code(
             flags=flags,
             encoding=encoding,
             unicode_classes=unicode_classes,
+            syntax=syntax,
         )
 
     return _emit_single_word(
@@ -261,4 +268,5 @@ def generate_bitnfa_c_code(
         flags=flags,
         encoding=encoding,
         unicode_classes=unicode_classes,
+        syntax=syntax,
     )
