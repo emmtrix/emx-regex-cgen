@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
-from .c_util import comment_text
-from .compiler import compile_nfa, compile_regex
+from .c_util import (
+    byte_designator,
+    comment_text,
+    includes,
+    main_function,
+    metadata_comment,
+    uint_type,
+)
+from .compiler import DFAStateLimitExceeded, compile_nfa, compile_regex
 from .result import GeneratedCode
 
-# Sentinel prefix that compile_regex() uses when the DFA state limit is hit.
-# Must stay in sync with the error message in compiler.py.
-_DFA_LIMIT_MSG = "DFA state limit exceeded"
+# Accepted values of the string options of :func:`generate` (also the CLI
+# choices).
+ENGINES = ("auto", "dfa", "bitnfa")
+ENCODINGS = ("utf8", "bytes")
+MODES = ("auto", "yes", "no")
+
+
+def _check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
+    if value not in choices:
+        allowed = ", ".join(repr(c) for c in choices)
+        raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
 
 
 def _should_apply(mode: str, table_size: int, threshold: int) -> bool:
@@ -58,12 +73,8 @@ def generate_c_code(
     first_accept = dfa["first_accept"]
     trans = dfa["transitions"]
 
-    if n <= 256:
-        state_t = "uint8_t"
-    elif n <= 65536:
-        state_t = "uint16_t"
-    else:
-        state_t = "uint32_t"
+    # States are 0 .. n-1.
+    state_t, _ = uint_type(n - 1)
 
     table_size = n * 256
     do_dedup = _should_apply(row_dedup, table_size, size_threshold)
@@ -107,10 +118,6 @@ def generate_c_code(
     for s, r in enumerate(state_to_row):
         row_to_states[r].append(s)
 
-    includes = ["stddef.h", "stdbool.h", "stdint.h"]
-    if emit_main:
-        includes.extend(["string.h", "stdio.h"])
-
     global_lines: list[str] = []
 
     if do_alphabet:
@@ -142,30 +149,14 @@ def generate_c_code(
         else:
             entries = []
             for i, v in non_zero:
-                if do_alphabet:
-                    idx = f"[{i}]"
-                elif 32 <= i <= 126:
-                    c = chr(i)
-                    if c == "'":
-                        idx = "['\\'']"
-                    elif c == "\\":
-                        idx = "['\\\\']"
-                    else:
-                        idx = f"['{c}']"
-                else:
-                    idx = f"[{i}]"
+                idx = f"[{i}]" if do_alphabet else byte_designator(i)
                 entries.append(f"{idx} = {v}")
             row_str = "{ " + ", ".join(entries) + " }"
         global_lines.append(f"    {comment} {row_str},")
     global_lines.append("};")
 
     if has_row_map:
-        if num_unique <= 256:
-            row_t = "uint8_t"
-        elif num_unique <= 65536:
-            row_t = "uint16_t"
-        else:
-            row_t = "uint32_t"
+        row_t, _ = uint_type(num_unique - 1)
         global_lines.append("")
         global_lines.append(f"static const {row_t} {prefix}_row_map[{n}] = {{")
         global_lines.append(f"    {', '.join(str(i) for i in state_to_row)}")
@@ -173,20 +164,19 @@ def generate_c_code(
 
     globals_str = "\n".join(global_lines)
 
-    match_lines: list[str] = []
+    fields: list[tuple[str, str]] = []
     if pattern is not None:
-        match_lines.append(f'/* regex:                "{comment_text(pattern)}"')
-        match_lines.append(f' * flags:                "{comment_text(flags)}"')
-        match_lines.append(f' * encoding:             {encoding}')
-        match_lines.append(f' * alphabet-compression: {"yes" if do_alphabet else "no"}')
-        match_lines.append(f' * row-deduplication:    {"yes" if do_dedup else "no"}')
-        match_lines.append(f' * early-exit:           {"yes" if early_exit else "no"}')
-        match_lines.append(" */")
-    else:
-        match_lines.append(f'/* alphabet-compression: {"yes" if do_alphabet else "no"}')
-        match_lines.append(f' * row-deduplication:    {"yes" if do_dedup else "no"}')
-        match_lines.append(f' * early-exit:           {"yes" if early_exit else "no"}')
-        match_lines.append(" */")
+        fields += [
+            ("regex", f'"{comment_text(pattern)}"'),
+            ("flags", f'"{comment_text(flags)}"'),
+            ("encoding", encoding),
+        ]
+    fields += [
+        ("alphabet-compression", "yes" if do_alphabet else "no"),
+        ("row-deduplication", "yes" if do_dedup else "no"),
+        ("early-exit", "yes" if early_exit else "no"),
+    ]
+    match_lines = metadata_comment(fields)
 
     col_expr = (
         f"{prefix}_alphabet[(unsigned char)input[i]]"
@@ -207,25 +197,11 @@ def generate_c_code(
     match_lines.append("}")
     match_str = "\n".join(match_lines)
 
-    if emit_main:
-        main_lines = [
-            "int main(int argc, char *argv[]) {",
-            "    if (argc != 2) {",
-            '        fprintf(stderr, "Usage: %s <input>\\n", argv[0]);',
-            "        return 2;",
-            "    }",
-            f"    return {func_name}(argv[1], strlen(argv[1])) ? 0 : 1;",
-            "}",
-        ]
-        main_str: str | None = "\n".join(main_lines)
-    else:
-        main_str = None
-
     return GeneratedCode(
-        includes=includes,
+        includes=includes(emit_main),
         globals=globals_str,
         match_function=match_str,
-        main_function=main_str,
+        main_function=main_function(func_name) if emit_main else None,
     )
 
 
@@ -247,8 +223,16 @@ def generate(
     When *engine* is ``"auto"`` (the default) the DFA backend is tried first.
     If DFA compilation fails because the state limit is exceeded, the
     bit-parallel NFA backend is used as a fallback.
+
+    Raises :class:`ValueError` for an invalid option and
+    :class:`~emx_regex_cgen.PatternError` for an invalid pattern.
     """
-    if engine == "bitnfa":
+    _check_choice("engine", engine, ENGINES)
+    _check_choice("encoding", encoding, ENCODINGS)
+    _check_choice("row_dedup", row_dedup, MODES)
+    _check_choice("alphabet_compression", alphabet_compression, MODES)
+
+    def bitnfa() -> GeneratedCode:
         from .codegen_bitnfa import generate_bitnfa_c_code
 
         nfa = compile_nfa(pattern, flags, encoding=encoding)
@@ -261,24 +245,14 @@ def generate(
             encoding=encoding,
         )
 
-    # engine == "dfa" or engine == "auto"
+    if engine == "bitnfa":
+        return bitnfa()
     try:
         dfa = compile_regex(pattern, flags, encoding=encoding)
-    except ValueError as exc:
-        if engine != "auto" or _DFA_LIMIT_MSG not in str(exc):
+    except DFAStateLimitExceeded:
+        if engine != "auto":
             raise
-        # auto fallback: DFA state limit exceeded → try bitnfa
-        from .codegen_bitnfa import generate_bitnfa_c_code
-
-        nfa = compile_nfa(pattern, flags, encoding=encoding)
-        return generate_bitnfa_c_code(
-            nfa,
-            prefix=prefix,
-            emit_main=emit_main,
-            pattern=pattern,
-            flags=flags,
-            encoding=encoding,
-        )
+        return bitnfa()
     return generate_c_code(
         dfa,
         prefix=prefix,

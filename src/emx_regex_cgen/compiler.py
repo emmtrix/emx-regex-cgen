@@ -56,6 +56,14 @@ _MAX_BITNFA_POSITIONS = 256
 # Limit for Thompson NFA states to prevent runaway construction
 _MAX_NFA_STATES = 50_000
 
+
+class DFAStateLimitExceeded(ValueError):
+    """The subset construction would need more than ``_MAX_DFA_STATES`` states.
+
+    :func:`~emx_regex_cgen.generate` with ``engine="auto"`` catches it and
+    falls back to the bit-parallel NFA engine.
+    """
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -819,61 +827,12 @@ def _epsilon_closure(states: set[int], eps: dict[int, set[int]]) -> frozenset[in
     return frozenset(closure)
 
 
-def _nfa_to_dfa(
-    builder: NFABuilder, start: int, accept: int
-) -> dict:
-    # Pre-compute per-state outgoing bytes for fast lookup
-    state_bytes: dict[int, set[int]] = {}
-    for (src, b) in builder.transitions:
-        state_bytes.setdefault(src, set()).add(b)
-
-    initial = _epsilon_closure({start}, builder.epsilon)
-
-    dfa_map: dict[frozenset[int], int] = {initial: 0}
-    dfa_trans: dict[tuple[int, int], int] = {}
-    dfa_accept: set[int] = set()
-
-    if accept in initial:
-        dfa_accept.add(0)
-
-    counter = 1
-    queue: deque[frozenset[int]] = deque([initial])
-
-    while queue:
-        cur = queue.popleft()
-        cur_id = dfa_map[cur]
-
-        # Collect all bytes that have at least one transition from *cur*
-        active_bytes: set[int] = set()
-        for s in cur:
-            if s in state_bytes:
-                active_bytes |= state_bytes[s]
-
-        for b in active_bytes:
-            nxt_nfa: set[int] = set()
-            for s in cur:
-                nxt_nfa |= builder.transitions.get((s, b), set())
-            if not nxt_nfa:
-                continue
-            nxt_closure = _epsilon_closure(nxt_nfa, builder.epsilon)
-            if nxt_closure not in dfa_map:
-                if counter >= _MAX_DFA_STATES:
-                    raise ValueError(
-                        f"DFA state limit exceeded ({_MAX_DFA_STATES})"
-                    )
-                dfa_map[nxt_closure] = counter
-                counter += 1
-                queue.append(nxt_closure)
-                if accept in nxt_closure:
-                    dfa_accept.add(dfa_map[nxt_closure])
-            dfa_trans[(cur_id, b)] = dfa_map[nxt_closure]
-
-    return {
-        "num_states": counter,
-        "initial": 0,
-        "accept": dfa_accept,
-        "transitions": dfa_trans,
-    }
+def _state_bytes(builder: NFABuilder) -> dict[int, set[int]]:
+    """Map each NFA state to the bytes it has transitions on."""
+    out: dict[int, set[int]] = {}
+    for src, b in builder.transitions:
+        out.setdefault(src, set()).add(b)
+    return out
 
 
 def _cond_eps_closure(
@@ -904,51 +863,48 @@ def _cond_eps_closure(
     return frozenset(closure)
 
 
-def _nfa_to_dfa_assertions(
-    builder: NFABuilder, start: int, accept: int
-) -> dict:
-    r"""NFA→DFA subset construction with zero-width assertions.
+def _nfa_to_dfa(builder: NFABuilder, start: int, accept: int) -> dict:
+    r"""NFA→DFA subset construction.
 
     Each DFA state encodes *(frozenset of NFA states, previous context)*,
     where the previous context is reduced to the classes the pattern's
     assertions can tell apart (:func:`_prev_ctx_classes`).  Assertions
     are evaluated when the next byte (or the end of input) is known.
+    Without assertions there is a single context class and the closure
+    does not depend on the next byte.
     """
     eps = builder.epsilon
     aeps = builder.assertion_epsilon
+    has_assertions = builder.has_assertions
     prev_class = _prev_ctx_classes(builder.assertion_kinds)
+    state_bytes = _state_bytes(builder)
 
-    state_bytes: dict[int, set[int]] = {}
-    for (src, b) in builder.transitions:
-        state_bytes.setdefault(src, set()).add(b)
+    def expand(nfa: frozenset[int], prev: int) -> dict[int, frozenset[int]]:
+        """Closure of *nfa* before a byte, per context of that byte."""
+        if not has_assertions:
+            return dict.fromkeys(_BYTE_CTXS, nfa)
+        return {ctx: _cond_eps_closure(nfa, eps, aeps, prev, ctx) for ctx in _BYTE_CTXS}
 
-    initial = _epsilon_closure({start}, eps)
-    initial_key = (initial, prev_class[_CTX_EDGE])
+    def accepts(nfa: frozenset[int], prev: int) -> bool:
+        if not has_assertions:
+            return accept in nfa
+        return accept in _cond_eps_closure(nfa, eps, aeps, prev, _CTX_EDGE)
 
+    initial_key = (_epsilon_closure({start}, eps), prev_class[_CTX_EDGE])
     dfa_map: dict[tuple[frozenset[int], int], int] = {initial_key: 0}
     dfa_trans: dict[tuple[int, int], int] = {}
     dfa_accept: set[int] = set()
-
-    def accepts(nfa: frozenset[int], prev: int) -> bool:
-        return accept in _cond_eps_closure(nfa, eps, aeps, prev, _CTX_EDGE)
-
     if accepts(*initial_key):
         dfa_accept.add(0)
 
     counter = 1
     queue: deque[tuple[frozenset[int], int]] = deque([initial_key])
-
     while queue:
         cur_key = queue.popleft()
-        cur_nfa, prev = cur_key
         cur_id = dfa_map[cur_key]
-
-        expanded = {
-            ctx: _cond_eps_closure(cur_nfa, eps, aeps, prev, ctx)
-            for ctx in _BYTE_CTXS
-        }
+        expanded = expand(*cur_key)
         active: set[int] = set()
-        for closure in expanded.values():
+        for closure in set(expanded.values()):
             for s in closure:
                 if s in state_bytes:
                     active |= state_bytes[s]
@@ -963,7 +919,7 @@ def _nfa_to_dfa_assertions(
             nxt_key = (_epsilon_closure(nxt_nfa, eps), prev_class[ctx])
             if nxt_key not in dfa_map:
                 if counter >= _MAX_DFA_STATES:
-                    raise ValueError(
+                    raise DFAStateLimitExceeded(
                         f"DFA state limit exceeded ({_MAX_DFA_STATES})"
                     )
                 dfa_map[nxt_key] = counter
@@ -1202,81 +1158,22 @@ def compile_regex(pattern: str, flags: str = "", encoding: str = "utf8") -> dict
     """
     builder, start, accept = _build_nfa(pattern, flags, encoding)
 
-    if builder.has_assertions:
-        dfa = _nfa_to_dfa_assertions(builder, start, accept)
-    else:
-        dfa = _nfa_to_dfa(builder, start, accept)
+    dfa = _nfa_to_dfa(builder, start, accept)
     dfa = _add_dead_state(dfa)
     dfa = _minimize_dfa(dfa)
     dfa = _renumber(dfa)
     return dfa
 
 
-def _reduce_to_position_nfa(
-    builder: NFABuilder, start: int, accept: int
+def _prune_positions(
+    initial_bits: int, accept_bits: int, trans_masks: list[dict[int, int]]
 ) -> dict:
-    """Reduce a Thompson NFA to a position NFA (Glushkov-equivalent).
+    """Drop positions that are unreachable or cannot reach an accept position.
 
-    Eliminates epsilon-only intermediate states so that bit-positions are
-    assigned only to states with outgoing byte transitions and the accept
-    state.  After construction the NFA is pruned: positions that are not
-    forward-reachable from the initial set or that cannot reach any accept
-    position are removed, and the remaining positions are renumbered
-    contiguously starting at 0.
-
-    Returns the same dict format as :func:`compile_nfa`.
+    The remaining positions are renumbered contiguously from 0.  Returns the
+    position-NFA dict of :func:`compile_nfa`.
     """
-
-    # -- Step 1: identify byte-states (states with outgoing byte transitions)
-    byte_states: set[int] = set()
-    for src, _b in builder.transitions:
-        byte_states.add(src)
-
-    # All relevant positions: byte-states plus the accept state.
-    # The accept state must keep a bit so the accept check works even when
-    # it has no outgoing byte transitions itself.
-    all_positions = sorted(byte_states | {accept})
-    old_to_new = {s: i for i, s in enumerate(all_positions)}
-    num_positions = len(all_positions)
-
-    # Pre-compute per-state outgoing bytes for fast lookup (same as _nfa_to_dfa)
-    state_bytes: dict[int, set[int]] = {}
-    for src, b in builder.transitions:
-        state_bytes.setdefault(src, set()).add(b)
-
-    # -- Step 2: initial bitset (ε-closure of start ∩ relevant positions)
-    start_closure = _epsilon_closure({start}, builder.epsilon)
-    initial_bits = 0
-    for s in start_closure:
-        if s in old_to_new:
-            initial_bits |= 1 << old_to_new[s]
-
-    # -- Step 3: accept bitset
-    # A position is accepting if the Thompson accept state is ε-reachable
-    # from it *or* if it is the accept state itself.
-    accept_bits = 0
-    for s in all_positions:
-        if accept in _epsilon_closure({s}, builder.epsilon):
-            accept_bits |= 1 << old_to_new[s]
-
-    # -- Step 4: transition masks using only the reduced position set
-    trans_masks: list[dict[int, int]] = [{} for _ in range(num_positions)]
-    for old_s in all_positions:
-        new_pos = old_to_new[old_s]
-        masks: dict[int, int] = {}
-        for b in state_bytes.get(old_s, ()):
-            dests = builder.transitions.get((old_s, b), set())
-            if dests:
-                closure = _epsilon_closure(dests, builder.epsilon)
-                bits = 0
-                for s in closure:
-                    if s in old_to_new:
-                        bits |= 1 << old_to_new[s]
-                if bits:
-                    masks[b] = bits
-        trans_masks[new_pos] = masks
-
-    # -- Step 5: reachability pruning using bitset arithmetic
+    num_positions = len(trans_masks)
     #  (a) Forward reachability from the initial set.
     reachable = initial_bits
     prev = 0
@@ -1319,7 +1216,7 @@ def _reduce_to_position_nfa(
         m &= m - 1
         keep.append(pos)
 
-    # -- Step 6: renumber if any positions were pruned
+    # Renumber if any positions were pruned.
     if len(keep) < num_positions:
         remap = {old: new for new, old in enumerate(keep)}
         num_positions = len(keep)
@@ -1359,6 +1256,70 @@ def _reduce_to_position_nfa(
         "accept": accept_bits,
         "trans_masks": trans_masks,
     }
+
+
+def _reduce_to_position_nfa(
+    builder: NFABuilder, start: int, accept: int
+) -> dict:
+    """Reduce a Thompson NFA to a position NFA (Glushkov-equivalent).
+
+    Eliminates epsilon-only intermediate states so that bit-positions are
+    assigned only to states with outgoing byte transitions and the accept
+    state.  After construction the NFA is pruned: positions that are not
+    forward-reachable from the initial set or that cannot reach any accept
+    position are removed, and the remaining positions are renumbered
+    contiguously starting at 0.
+
+    Returns the same dict format as :func:`compile_nfa`.
+    """
+
+    # -- Step 1: identify byte-states (states with outgoing byte transitions)
+    byte_states: set[int] = set()
+    for src, _b in builder.transitions:
+        byte_states.add(src)
+
+    # All relevant positions: byte-states plus the accept state.
+    # The accept state must keep a bit so the accept check works even when
+    # it has no outgoing byte transitions itself.
+    all_positions = sorted(byte_states | {accept})
+    old_to_new = {s: i for i, s in enumerate(all_positions)}
+    num_positions = len(all_positions)
+
+    state_bytes = _state_bytes(builder)
+
+    # -- Step 2: initial bitset (ε-closure of start ∩ relevant positions)
+    start_closure = _epsilon_closure({start}, builder.epsilon)
+    initial_bits = 0
+    for s in start_closure:
+        if s in old_to_new:
+            initial_bits |= 1 << old_to_new[s]
+
+    # -- Step 3: accept bitset
+    # A position is accepting if the Thompson accept state is ε-reachable
+    # from it *or* if it is the accept state itself.
+    accept_bits = 0
+    for s in all_positions:
+        if accept in _epsilon_closure({s}, builder.epsilon):
+            accept_bits |= 1 << old_to_new[s]
+
+    # -- Step 4: transition masks using only the reduced position set
+    trans_masks: list[dict[int, int]] = [{} for _ in range(num_positions)]
+    for old_s in all_positions:
+        new_pos = old_to_new[old_s]
+        masks: dict[int, int] = {}
+        for b in state_bytes.get(old_s, ()):
+            dests = builder.transitions.get((old_s, b), set())
+            if dests:
+                closure = _epsilon_closure(dests, builder.epsilon)
+                bits = 0
+                for s in closure:
+                    if s in old_to_new:
+                        bits |= 1 << old_to_new[s]
+                if bits:
+                    masks[b] = bits
+        trans_masks[new_pos] = masks
+
+    return _prune_positions(initial_bits, accept_bits, trans_masks)
 
 
 def _reduce_to_position_nfa_assertions(
@@ -1401,9 +1362,7 @@ def _reduce_to_position_nfa_assertions(
     old_to_new = {s: i for i, s in enumerate(all_positions)}
     num_positions = k * len(all_positions)
 
-    state_bytes: dict[int, set[int]] = {}
-    for src, b in builder.transitions:
-        state_bytes.setdefault(src, set()).add(b)
+    state_bytes = _state_bytes(builder)
 
     def bit(orig: int, ctx_class: int) -> int:
         return 1 << (k * orig + class_idx[ctx_class])
@@ -1455,87 +1414,7 @@ def _reduce_to_position_nfa_assertions(
                     masks[b] = bits
             trans_masks[k * orig_p + class_idx[c]] = masks
 
-    # -- Step 5: reachability pruning using bitset arithmetic ---------------
-    #  (a) Forward reachability from initial set.
-    reachable = initial_bits
-    prev = 0
-    while reachable != prev:
-        prev = reachable
-        p = reachable
-        while p:
-            pos = (p & -p).bit_length() - 1
-            p &= p - 1
-            for bits in trans_masks[pos].values():
-                reachable |= bits
-
-    #  (b) Backward reachability from accept positions.
-    reverse_adj: list[int] = [0] * num_positions
-    for p in range(num_positions):
-        for bits in trans_masks[p].values():
-            b = bits
-            while b:
-                q = (b & -b).bit_length() - 1
-                b &= b - 1
-                reverse_adj[q] |= 1 << p
-
-    productive = accept_bits
-    prev = 0
-    while productive != prev:
-        prev = productive
-        p = productive
-        while p:
-            pos = (p & -p).bit_length() - 1
-            p &= p - 1
-            productive |= reverse_adj[pos]
-
-    keep_mask = reachable & productive
-    keep = []
-    m = keep_mask
-    while m:
-        pos = (m & -m).bit_length() - 1
-        m &= m - 1
-        keep.append(pos)
-
-    # -- Step 6: renumber if any positions were pruned ----------------------
-    if len(keep) < num_positions:
-        remap = {old: new for new, old in enumerate(keep)}
-        num_positions = len(keep)
-
-        new_initial = 0
-        for old in keep:
-            if initial_bits & (1 << old):
-                new_initial |= 1 << remap[old]
-
-        new_accept = 0
-        for old in keep:
-            if accept_bits & (1 << old):
-                new_accept |= 1 << remap[old]
-
-        new_trans: list[dict[int, int]] = []
-        for old in keep:
-            masks = trans_masks[old]
-            remapped: dict[int, int] = {}
-            for b, bits in masks.items():
-                new_bits = 0
-                remaining = bits & keep_mask
-                while remaining:
-                    q = (remaining & -remaining).bit_length() - 1
-                    remaining &= remaining - 1
-                    new_bits |= 1 << remap[q]
-                if new_bits:
-                    remapped[b] = new_bits
-            new_trans.append(remapped)
-
-        initial_bits = new_initial
-        accept_bits = new_accept
-        trans_masks = new_trans
-
-    return {
-        "num_positions": num_positions,
-        "initial": initial_bits,
-        "accept": accept_bits,
-        "trans_masks": trans_masks,
-    }
+    return _prune_positions(initial_bits, accept_bits, trans_masks)
 
 
 def compile_nfa(pattern: str, flags: str = "", encoding: str = "utf8") -> dict:

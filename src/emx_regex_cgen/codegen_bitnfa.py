@@ -2,7 +2,15 @@
 
 from __future__ import annotations
 
-from .c_util import comment_text
+from .c_util import (
+    byte_designator,
+    byte_literal,
+    comment_text,
+    includes,
+    main_function,
+    metadata_comment,
+    uint_type,
+)
 from .result import GeneratedCode
 
 
@@ -15,50 +23,34 @@ def _mask_lit(value: int, bits: int) -> str:
     return f"0x{value & 0xffffffff:08x}u"
 
 
-def _min_type(max_val: int) -> tuple[str, int]:
-    """Return the narrowest unsigned C type that can hold *max_val*."""
-    if max_val <= 0xFF:
-        return "uint8_t", 8
-    if max_val <= 0xFFFF:
-        return "uint16_t", 16
-    return "uint32_t", 32
+def _classify_positions(nfa: dict) -> tuple[list[int], dict[int, tuple[int, int]]]:
+    """Return the positions with transitions and those emitted inline.
+
+    A position whose transition map has exactly one non-zero entry is
+    emitted as an inline comparison ``(b == c) ? mask : 0u`` instead of a
+    256-entry lookup table; it maps to ``(byte, mask)``.
+    """
+    trans_masks = nfa["trans_masks"]
+    active = [p for p in range(nfa["num_positions"]) if trans_masks[p]]
+    inline: dict[int, tuple[int, int]] = {}
+    for p in active:
+        non_zero = [(b, v) for b, v in trans_masks[p].items() if v != 0]
+        if len(non_zero) == 1:
+            inline[p] = non_zero[0]
+    return active, inline
 
 
-def _byte_designator(b: int) -> str:
-    """Return a C array designator for byte *b*."""
-    if 32 <= b <= 126:
-        c = chr(b)
-        if c == "'":
-            return "['\\'']"
-        if c == "\\":
-            return "['\\\\']"
-        return f"['{c}']"
-    return f"[{b}]"
-
-
-def _byte_cmp_lit(b: int) -> str:
-    """Return a C character literal suitable for use in a comparison (b == …)."""
-    if 32 <= b <= 126:
-        c = chr(b)
-        if c == "'":
-            return "'\\''"
-        if c == "\\":
-            return "'\\\\'"
-        return f"'{c}'"
-    return str(b)
-
-
-def _build_main(func_name: str) -> str:
-    lines = [
-        "int main(int argc, char *argv[]) {",
-        "    if (argc != 2) {",
-        '        fprintf(stderr, "Usage: %s <input>\\n", argv[0]);',
-        "        return 2;",
-        "    }",
-        f"    return {func_name}(argv[1], strlen(argv[1])) ? 0 : 1;",
-        "}",
-    ]
-    return "\n".join(lines)
+def _metadata(
+    pattern: str | None, flags: str, encoding: str, engine: str
+) -> list[str]:
+    if pattern is None:
+        return metadata_comment([("engine", engine)])
+    return metadata_comment([
+        ("regex", f'"{comment_text(pattern)}"'),
+        ("flags", f'"{comment_text(flags)}"'),
+        ("encoding", encoding),
+        ("engine", engine),
+    ])
 
 
 def _emit_single_word(
@@ -72,29 +64,11 @@ def _emit_single_word(
     flags: str,
     encoding: str,
 ) -> GeneratedCode:
-    num_pos = nfa["num_positions"]
     initial = nfa["initial"]
     accept = nfa["accept"]
     trans_masks = nfa["trans_masks"]
 
-    active_positions = [p for p in range(num_pos) if trans_masks[p]]
-
-    # Pre-classify each active position: can it be replaced by an inline
-    # comparison expression?  A position qualifies when its transition map
-    # has exactly one non-zero entry.  In that case we emit
-    #   next |= ((b == c) ? mask : 0u);
-    # instead of a 256-byte lookup table.
-    inline: dict[int, tuple[int, int]] = {}  # p -> (byte, mask_value)
-    for p in active_positions:
-        masks = trans_masks[p]
-        non_zero = [(b, v) for b, v in masks.items() if v != 0]
-        if len(non_zero) == 1:
-            b_val, v = non_zero[0]
-            inline[p] = (b_val, v)
-
-    includes = ["stddef.h", "stdbool.h", "stdint.h"]
-    if emit_main:
-        includes.extend(["string.h", "stdio.h"])
+    active_positions, inline = _classify_positions(nfa)
 
     global_lines: list[str] = []
     for p in active_positions:
@@ -102,28 +76,20 @@ def _emit_single_word(
             continue  # replaced by inline expression; no table needed
         masks = trans_masks[p]
         max_val = max(masks.values(), default=0)
-        pos_type, pos_bits = _min_type(max_val)
+        pos_type, pos_bits = uint_type(max_val)
         non_zero = sorted((b, v) for b, v in masks.items() if v != 0)
         if not non_zero:
             row_str = "{ 0 }"
         else:
             entries = [
-                f"{_byte_designator(b)} = {_mask_lit(v, pos_bits)}"
+                f"{byte_designator(b)} = {_mask_lit(v, pos_bits)}"
                 for b, v in non_zero
             ]
             row_str = "{ " + ", ".join(entries) + " }"
         global_lines.append(f"static const {pos_type} {prefix}_trans_{p}[256] = {row_str};")
     globals_str = "\n".join(global_lines)
 
-    match_lines: list[str] = []
-    if pattern is not None:
-        match_lines.append(f'/* regex:    "{comment_text(pattern)}"')
-        match_lines.append(f' * flags:    "{comment_text(flags)}"')
-        match_lines.append(f" * encoding: {encoding}")
-        match_lines.append(f" * engine:   bitnfa ({state_t})")
-        match_lines.append(" */")
-    else:
-        match_lines.append(f"/* engine: bitnfa ({state_t}) */")
+    match_lines = _metadata(pattern, flags, encoding, f"bitnfa ({state_t})")
 
     func_name = f"{prefix}_match"
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
@@ -135,7 +101,7 @@ def _emit_single_word(
         state_check = f"state & {_mask_lit(1 << p, bits)}"
         if p in inline:
             b_val, v = inline[p]
-            rhs = f"((b == {_byte_cmp_lit(b_val)}) ? {_mask_lit(v, bits)} : 0u)"
+            rhs = f"((b == {byte_literal(b_val)}) ? {_mask_lit(v, bits)} : 0u)"
         else:
             rhs = f"{prefix}_trans_{p}[b]"
         match_lines.append(f"        if ({state_check}) next |= {rhs};")
@@ -146,10 +112,10 @@ def _emit_single_word(
     match_str = "\n".join(match_lines)
 
     return GeneratedCode(
-        includes=includes,
+        includes=includes(emit_main),
         globals=globals_str,
         match_function=match_str,
-        main_function=_build_main(func_name) if emit_main else None,
+        main_function=main_function(func_name) if emit_main else None,
     )
 
 
@@ -163,7 +129,6 @@ def _emit_array_variant(
     flags: str,
     encoding: str,
 ) -> GeneratedCode:
-    num_pos = nfa["num_positions"]
     initial = nfa["initial"]
     accept = nfa["accept"]
     trans_masks = nfa["trans_masks"]
@@ -173,21 +138,7 @@ def _emit_array_variant(
 
     init_words = to_words(initial)
     accept_words = to_words(accept)
-    active_positions = [p for p in range(num_pos) if trans_masks[p]]
-
-    # Pre-classify: positions with a single non-zero entry can be emitted as
-    # an inline ternary comparison instead of a 2-D lookup table.
-    inline: dict[int, tuple[int, int]] = {}  # p -> (byte, mask_value)
-    for p in active_positions:
-        masks = trans_masks[p]
-        non_zero = [(b, v) for b, v in masks.items() if v != 0]
-        if len(non_zero) == 1:
-            b_val, v = non_zero[0]
-            inline[p] = (b_val, v)
-
-    includes = ["stddef.h", "stdbool.h", "stdint.h"]
-    if emit_main:
-        includes.extend(["string.h", "stdio.h"])
+    active_positions, inline = _classify_positions(nfa)
 
     global_lines: list[str] = []
     for p in active_positions:
@@ -205,22 +156,14 @@ def _emit_array_variant(
         for b, v in non_zero:
             words = to_words(v)
             word_str = ", ".join(f"0x{w:08x}u" for w in words)
-            entries.append(f"{_byte_designator(b)} = {{ {word_str} }}")
+            entries.append(f"{byte_designator(b)} = {{ {word_str} }}")
         row_str = "{ " + ", ".join(entries) + " }"
         global_lines.append(
             f"static const uint32_t {prefix}_trans_{p}[256][{num_words}] = {row_str};"
         )
     globals_str = "\n".join(global_lines)
 
-    match_lines: list[str] = []
-    if pattern is not None:
-        match_lines.append(f'/* regex:    "{comment_text(pattern)}"')
-        match_lines.append(f' * flags:    "{comment_text(flags)}"')
-        match_lines.append(f" * encoding: {encoding}")
-        match_lines.append(f" * engine:   bitnfa (uint32_t[{num_words}])")
-        match_lines.append(" */")
-    else:
-        match_lines.append(f"/* engine: bitnfa (uint32_t[{num_words}]) */")
+    match_lines = _metadata(pattern, flags, encoding, f"bitnfa (uint32_t[{num_words}])")
 
     func_name = f"{prefix}_match"
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
@@ -238,7 +181,7 @@ def _emit_array_variant(
             b_val, v = inline[p]
             words = to_words(v)
             assigns = " ".join(
-                f"n{w} |= ((b == {_byte_cmp_lit(b_val)}) ? 0x{words[w]:08x}u : 0u);"
+                f"n{w} |= ((b == {byte_literal(b_val)}) ? 0x{words[w]:08x}u : 0u);"
                 for w in range(num_words)
                 if words[w] != 0
             )
@@ -262,10 +205,10 @@ def _emit_array_variant(
     match_str = "\n".join(match_lines)
 
     return GeneratedCode(
-        includes=includes,
+        includes=includes(emit_main),
         globals=globals_str,
         match_function=match_str,
-        main_function=_build_main(func_name) if emit_main else None,
+        main_function=main_function(func_name) if emit_main else None,
     )
 
 

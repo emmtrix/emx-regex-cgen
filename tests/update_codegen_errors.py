@@ -11,17 +11,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-DATA = ROOT / "tests" / "data"
-# (cases JSON, expected-errors JSON) per suite; keep in sync with tests/conftest.py.
-SUITES = [
-    (DATA / "re2_compat_results.json", DATA / "re2_compat_errors.json"),
-    (DATA / "tokenizer_compat_results.json", DATA / "tokenizer_compat_errors.json"),
-]
 
-if str(SRC) not in sys.path:
-    sys.path.insert(0, str(SRC))
+for path in (SRC, ROOT):
+    if str(path) not in sys.path:
+        sys.path.insert(0, str(path))
 
 from emx_regex_cgen import generate  # noqa: E402
+from tests.suites import CODEGEN_SUITES  # noqa: E402
 
 
 def _format_exception(exc: Exception) -> str:
@@ -73,7 +69,7 @@ def update_suite(results_json: Path, errors_json: Path) -> None:
 
 
 def main() -> None:
-    for results_json, errors_json in SUITES:
+    for results_json, errors_json, _prefix in CODEGEN_SUITES.values():
         update_suite(results_json, errors_json)
 
 

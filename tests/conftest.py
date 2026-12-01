@@ -15,23 +15,12 @@ else:
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-DATA = ROOT / "tests" / "data"
-
-# Fullmatch test suites: name -> (cases JSON, expected-errors JSON, test-id prefix).
-# Both JSON files share the layout of ``re2_compat_results.json`` /
-# ``re2_compat_errors.json``; regenerate the error files with
-# ``python tests/update_codegen_errors.py``.
-CODEGEN_SUITES: dict[str, tuple[Path, Path, str]] = {
-    "re2": (DATA / "re2_compat_results.json", DATA / "re2_compat_errors.json", "tc"),
-    "tokenizer": (
-        DATA / "tokenizer_compat_results.json",
-        DATA / "tokenizer_compat_errors.json",
-        "tok",
-    ),
-}
 
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
+
+
+from tests.suites import CODEGEN_SUITES  # noqa: E402
 
 
 def _load_codegen_cases() -> dict[str, list[dict]]:

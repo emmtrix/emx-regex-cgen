@@ -23,3 +23,62 @@ def comment_text(text: str) -> str:
         else:
             out.append(ch)
     return "".join(out).replace("*/", "*\\/").replace("/*", "/\\*")
+
+
+def uint_type(max_val: int) -> tuple[str, int]:
+    """Return the narrowest unsigned C type (and its width) holding *max_val*."""
+    if max_val <= 0xFF:
+        return "uint8_t", 8
+    if max_val <= 0xFFFF:
+        return "uint16_t", 16
+    return "uint32_t", 32
+
+
+def byte_literal(b: int) -> str:
+    """Return byte *b* as a C character literal when printable, else as a number."""
+    if 32 <= b <= 126:
+        c = chr(b)
+        if c in "'\\":
+            return f"'\\{c}'"
+        return f"'{c}'"
+    return str(b)
+
+
+def byte_designator(b: int) -> str:
+    """Return a C array designator (``['a']`` / ``[10]``) for byte *b*."""
+    return f"[{byte_literal(b)}]"
+
+
+def includes(emit_main: bool) -> list[str]:
+    """Headers the generated code needs."""
+    out = ["stddef.h", "stdbool.h", "stdint.h"]
+    if emit_main:
+        out.extend(["string.h", "stdio.h"])
+    return out
+
+
+def main_function(func_name: str) -> str:
+    """A ``main()`` that matches ``argv[1]`` (exit 0 = match, 1 = no match, 2 = usage)."""
+    return "\n".join([
+        "int main(int argc, char *argv[]) {",
+        "    if (argc != 2) {",
+        '        fprintf(stderr, "Usage: %s <input>\\n", argv[0]);',
+        "        return 2;",
+        "    }",
+        f"    return {func_name}(argv[1], strlen(argv[1])) ? 0 : 1;",
+        "}",
+    ])
+
+
+def metadata_comment(fields: list[tuple[str, str]]) -> list[str]:
+    """Format ``key: value`` lines as a C block comment with aligned values."""
+    if len(fields) == 1:
+        key, value = fields[0]
+        return [f"/* {key}: {value} */"]
+    width = max(len(key) for key, _ in fields) + 1
+    lines = [
+        f"{'/*' if i == 0 else ' *'} {key + ':':<{width}} {value}"
+        for i, (key, value) in enumerate(fields)
+    ]
+    lines.append(" */")
+    return lines
