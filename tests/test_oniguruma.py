@@ -61,6 +61,54 @@ HF_CASES = [
     ("[\\h-]+", "a-f-g", [(0, 4), (4, 5)]),
     ("[^\\h]+", "a-f-g", [(0, 1), (1, 2), (2, 3), (3, 5)]),
     ("[]a]+", "b]a]c", [(0, 1), (1, 4), (4, 5)]),
+    # (?i) with multi-character folds; a bracket class tries itself first,
+    # then the folds of its members.
+    ("(?i)ss", "sßsss", [(0, 1), (1, 2), (2, 4), (4, 5)]),
+    ("(?i)[sß]", "xssx", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    ("(?i)[\\x{fb00}-\\x{fb06}]", "xffix", [(0, 1), (1, 3), (3, 5)]),
+    ("(?i)ss|s", "ßss", [(0, 1), (1, 3)]),
+    ("(?i)ß+", "ßssSS ſs", [(0, 5), (5, 6), (6, 8)]),
+    ("(?i)st|s", "ﬆﬅst", [(0, 1), (1, 2), (2, 4)]),
+    ("(?i)ﬃ|ff", "ffiﬀi", [(0, 3), (3, 4), (4, 5)]),
+]
+
+# Full matches under (?i), from tokenizers: "ss" matches "ß"; a run of
+# literals is cut into folds from the left ("sss" is "ß" + "s"), and not
+# across a capture, a repeat or a flag change; a bracket class matches the
+# folds of its members; a bare \p{..} is not folded.
+FOLD_CASES = [
+    ("(?i)ss", {"ß": True, "ẞ": True, "SS": True, "ſs": True, "s": False}),
+    ("(?i)sss", {"ßs": True, "sß": False, "sss": True}),
+    ("(?i)ssss", {"ßß": True, "sßs": False}),
+    ("(?i)ffi", {"ﬃ": True, "ﬀi": False, "fﬁ": False, "FFI": True}),
+    ("(?i)fffi", {"ﬀﬁ": True, "ﬀfi": True, "ffﬁ": True, "fﬃ": False, "fﬀi": False}),
+    ("(?i)ssst", {"ssﬆ": True, "ssﬅ": True, "sßt": False}),
+    ("(?i)ß", {"ss": True, "SS": True, "ſſ": True, "ẞ": True, "s": False}),
+    ("(?i)ẞS", {"ßs": True, "sss": True}),
+    ("(?i)sß", {"ßs": False, "sss": True}),
+    ("(?i)fﬁ", {"ﬃ": False, "ffi": True}),
+    ("(?i)ﬃ", {"ﬀi": False, "ffi": True}),
+    ("(?i)İ", {"i\u0307": True, "i": False}),
+    ("(?i)ᾳ", {"αι": True, "ΑΙ": True, "ᾼ": True}),
+    ("(?i)(s)s", {"ß": False, "ss": True}),
+    ("(?i)(?:s)s", {"ß": True}),
+    ("(?i)s(?i)s", {"ß": False, "ss": True}),
+    ("(?i)s{2}", {"ß": False, "ss": True}),
+    ("(?i)(?=ss)ß", {"ß": True}),
+    ("(?i)(?=ß)ss", {"ss": True}),
+    ("(?i)[ß]", {"ss": True, "ẞ": True}),
+    ("(?i)[s]s", {"ß": False, "ss": True}),
+    ("(?i)[^a]", {"ss": False, "ß": True}),
+    ("(?i)[ﬅ]", {"ﬆ": True, "st": True}),
+    ("(?i)[^ﬅ]", {"ﬆ": False, "a": True}),
+    ("(?i)[\\x{fb00}-\\x{fb06}]", {"ffi": True, "st": True, "ff": True}),
+    ("[ß]", {"ss": False, "ß": True}),
+    ("ß", {"ss": False}),
+    ("(?i)\\p{Lu}", {"s": False, "S": True}),
+    ("(?i)[\\p{Lu}]", {"s": True}),
+    ("(?i)[\\P{Lu}]", {"S": True}),
+    ("(?i)\\P{Lu}", {"S": False, "s": True}),
+    ("(?i)[^\\P{Lu}]", {"S": False, "s": False}),
 ]
 
 
@@ -91,6 +139,15 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
     exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
     assert run_matcher(exe, subject, tmp_path) is expected
+
+
+@pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+@pytest.mark.parametrize(("pattern", "subjects"), FOLD_CASES)
+def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> None:
+    if engine == "bitnfa" and pattern == r"(?i)[\P{Lu}]":
+        pytest.skip("the folds of ~100 class members exceed the bitnfa position limit")
+    exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
+    assert {s: run_matcher(exe, s, tmp_path) for s in subjects} == subjects
 
 
 @pytest.mark.parametrize(
@@ -147,6 +204,16 @@ def test_re2_unchanged() -> None:
         with pytest.raises(PatternError):
             generate(pattern)
     generate(r"(?s)\w\C(?P<n>a)")
+
+
+@pytest.mark.parametrize(
+    ("pattern", "subject", "expected"),
+    [("(?i)ss", "ß", False), ("(?i)\\p{Lu}", "s", True), ("(?i)[\\P{Lu}]", "S", False)],
+)
+def test_re2_case_folding(pattern: str, subject: str, expected: bool, tmp_path) -> None:
+    """re2 folds simply, and folds before it negates."""
+    exe = build_matcher(pattern, tmp_path)
+    assert run_matcher(exe, subject, tmp_path) is expected
 
 
 @pytest.mark.parametrize("engine", ["dfa", "bitnfa"])

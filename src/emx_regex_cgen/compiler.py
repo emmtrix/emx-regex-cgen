@@ -36,6 +36,7 @@ from .parser import (
     CATEGORY_WORD,
     DOTALL,
     FLAGS,
+    FOLD_SEQUENCES,
     IGNORECASE,
     IN,
     LITERAL,
@@ -128,6 +129,24 @@ def _casefold_table() -> MappingProxyType[str, frozenset[int]]:
     return MappingProxyType({k: frozenset(v) for k, v in table.items()})
 
 
+@cache
+def _multi_folds() -> MappingProxyType[int, str]:
+    """Code point → its full case fold, for the code points whose full
+    fold has more than one character ("ß" → "ss", "ﬃ" → "ffi")."""
+    return MappingProxyType({
+        cp: cf for cp in range(0x110000) if len(cf := chr(cp).casefold()) > 1
+    })
+
+
+@cache
+def _fold_sequences() -> MappingProxyType[str, tuple[int, ...]]:
+    """Full case fold → the code points that fold to it ("ss" → ß, ẞ)."""
+    table: dict[str, list[int]] = {}
+    for cp, cf in _multi_folds().items():
+        table.setdefault(cf, []).append(cp)
+    return MappingProxyType({k: tuple(v) for k, v in table.items()})
+
+
 def _category_bytes(cat: int) -> frozenset[int]:
     if cat == CATEGORY_DIGIT:
         return _DIGIT
@@ -195,6 +214,22 @@ def _normalize(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 def _set_to_intervals(cps) -> list[tuple[int, int]]:
     return _normalize([(c, c) for c in cps])
+
+
+def _add_same_folds(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Add to folded intervals the code points that share a multi-character
+    full fold with a member: Oniguruma's (?i) "[ﬅ]" matches "ﬆ" ("st")."""
+    seqs = _fold_sequences()
+    extra = [
+        (x, x) for cp, cf in _multi_folds().items() if _in_intervals(ivs, cp) for x in seqs[cf]
+    ]
+    return _fold_intervals(_normalize(ivs + extra)) if extra else ivs
+
+
+def _in_intervals(ivs: list[tuple[int, int]], code: int) -> bool:
+    """True when *code* lies in the sorted, disjoint intervals *ivs*."""
+    i = bisect_left(ivs, (code + 1,)) - 1
+    return i >= 0 and ivs[i][1] >= code
 
 
 def _clip(ivs: list[tuple[int, int]], lo: int, hi: int) -> list[tuple[int, int]]:
@@ -405,6 +440,7 @@ class NFABuilder:
         dot_all: bool = False,
         bytes_mode: bool = False,
         unicode_classes: bool = False,
+        onig_fold: bool = False,
         max_dfa_states: int = MAX_DFA_STATES,
     ):
         self._next: int = 0
@@ -430,6 +466,10 @@ class NFABuilder:
         self.dot_all = dot_all
         self.bytes_mode = bytes_mode
         self.unicode_classes = unicode_classes
+        # Oniguruma's case folding under (?i): multi-character folds ("ss"
+        # and "ß" match each other, see :meth:`_fold_run`), and a negated
+        # item of a class is complemented before the class is folded.
+        self.onig_fold = onig_fold
         self.max_dfa_states = max_dfa_states  # for look-ahead bodies
 
     # -- state helpers -------------------------------------------------------
@@ -687,17 +727,77 @@ class NFABuilder:
         self.case_insensitive, self.dot_all = saved
 
     def _seq(self, items: list) -> tuple[int, int]:
-        frag: tuple[int, int] | None = None
-        for item in items:
-            nxt = self._elem(item)
-            if frag is None:
-                frag = nxt
+        frags: list[tuple[int, int]] = []
+        i = 0
+        while i < len(items):
+            if self.onig_fold and self.case_insensitive and items[i][0] == LITERAL:
+                j = i + 1
+                while j < len(items) and items[j][0] == LITERAL:
+                    j += 1
+                frags += self._fold_run([code for _, code in items[i:j]])
+                i = j
             else:
-                self._eps(frag[1], nxt[0])
-                frag = (frag[0], nxt[1])
-        if frag is None:
+                frags.append(self._elem(items[i]))
+                i += 1
+        return self._concat(frags)
+
+    def _concat(self, frags: list[tuple[int, int]]) -> tuple[int, int]:
+        if not frags:
             return self._epsilon_fragment()
-        return frag
+        for a, b in zip(frags, frags[1:]):
+            self._eps(a[1], b[0])
+        return frags[0][0], frags[-1][1]
+
+    def _alternatives(self, frags: list[tuple[int, int]]) -> tuple[int, int]:
+        """Branch to *frags*, the first one preferred."""
+        s0, s1 = self._new(), self._new()
+        for start, accept in frags:
+            self._eps(s0, start)
+            self._eps(accept, s1)
+        return s0, s1
+
+    def _fold_run(self, codes: list[int]) -> list[tuple[int, int]]:
+        """Fragments for a run of literals under Oniguruma's (?i).
+
+        Oniguruma cuts the run into units from the left.  A literal whose
+        own full fold has several characters ("ß", "ﬃ") is a unit; else the
+        longest stretch of 3 or 2 literals whose folds spell the full fold
+        of some code point ("ss": "ß", "ẞ"), else one literal.  A stretch
+        matches itself (each literal folded) or those code points; nothing
+        is regrouped across units, so "sss" matches "ßs" but not "sß".
+        """
+        multi = _multi_folds()
+        seqs = _fold_sequences()
+        frags = []
+        i = 0
+        while i < len(codes):
+            full = multi.get(codes[i])
+            if full is not None:
+                frags.append(self._fold_unit(seqs[full], full))
+                i += 1
+                continue
+            for k in (3, 2):
+                chunk = codes[i : i + k]
+                if len(chunk) == k and not any(c in multi for c in chunk):
+                    folded = "".join(chr(c).casefold() for c in chunk)
+                    if folded in seqs:
+                        frags.append(self._fold_unit(seqs[folded], folded))
+                        i += k
+                        break
+            else:
+                frags.append(self._literal(codes[i]))
+                i += 1
+        return frags
+
+    def _fold_unit(self, codes: tuple[int, ...], folded: str) -> tuple[int, int]:
+        """*codes* (each with its simple-fold variants) or the characters of
+        their common full fold *folded*, each folded."""
+        s0, s1 = self._new(), self._new()
+        for code in codes:
+            self._add_char(s0, code, s1)
+        return self._alternatives([
+            (s0, s1), self._concat([self._literal(ord(c)) for c in folded])
+        ])
 
     def _elem(self, item) -> tuple[int, int]:
         op, val = item
@@ -740,6 +840,7 @@ class NFABuilder:
                 dot_all=self.dot_all,
                 bytes_mode=self.bytes_mode,
                 unicode_classes=self.unicode_classes,
+                onig_fold=self.onig_fold,
             )
             start, accept = sub._seq(items)
             try:
@@ -802,6 +903,17 @@ class NFABuilder:
             for b in range(lo, min(hi, 0x7F) + 1):
                 self._tr(s0, b, s1)
         self._add_utf8_intervals(s0, s1, _clip(ivs, 0x80, 0x10FFFF))
+        if self.onig_fold and self.case_insensitive and (FOLD_SEQUENCES, None) in items:
+            # An Oniguruma bracket class also matches the full folds of its
+            # members, after the class itself ("[sß]" finds "s" in "ss").
+            folds = dict.fromkeys(
+                cf for cp, cf in _multi_folds().items() if _in_intervals(ivs, cp)
+            )
+            if folds:
+                return self._alternatives([
+                    (s0, s1),
+                    *(self._concat([self._literal(ord(c)) for c in f]) for f in folds),
+                ])
         return s0, s1
 
     def _category_intervals(self, cat) -> list[tuple[int, int]]:
@@ -818,7 +930,8 @@ class NFABuilder:
 
         Follows re2: with case folding, every item is folded first; negated
         items (``\\P{..}``, ``\\D``, ``\\W``, ``\\S``) and the class itself are
-        complemented after folding.  Surrogates are never included.
+        complemented after folding.  Oniguruma (:attr:`onig_fold`) complements
+        a negated item before folding it.  Surrogates are never included.
         """
         fold = self.case_insensitive
         negate = False
@@ -847,8 +960,13 @@ class NFABuilder:
             else:
                 continue
             ivs = _normalize(ivs)
+            if item_negate and self.onig_fold:
+                ivs = _complement(ivs)
+                item_negate = False
             if fold:
                 ivs = _fold_intervals(ivs)
+                if self.onig_fold:
+                    ivs = _add_same_folds(ivs)
             if item_negate:
                 ivs = _complement(ivs)
             acc.extend(ivs)
@@ -1451,6 +1569,7 @@ def parse_to_nfa(
         dot_all=da,
         bytes_mode=(encoding == "bytes"),
         unicode_classes=unicode_classes,
+        onig_fold=onig,
         max_dfa_states=max_dfa_states,
     )
     start, accept = builder.build(parsed, full_match=full_match)

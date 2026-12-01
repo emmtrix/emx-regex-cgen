@@ -12,7 +12,7 @@
 | FR-06 | Usable as a **Python library** (`from emx_regex_cgen import generate`). | ✅ |
 | FR-07 | Usable as a **CLI tool** (`emx-regex-cgen <pattern> [options]`). | ✅ |
 | FR-08 | **Scan mode**: generate `bool regex_find(input, len, from, *start, *end)`, which finds the leftmost match a backtracking engine (Oniguruma, as used by Hugging Face tokenizers) reports. | ✅ |
-| FR-09 | **Oniguruma syntax** (`syntax="oniguruma"`): read patterns as Hugging Face tokenizers' Oniguruma (Ruby syntax) does: line anchors `^`/`$`, `\Z`, `(?m)` = dot-all, `x{n}?` = optional, `\h`, `\N`, `\O`, `(?'name'…)`, `(?#…)`, loose `\p{…}` names; Unicode `\d`/`\s`. | ✅ |
+| FR-09 | **Oniguruma syntax** (`syntax="oniguruma"`): read patterns as Hugging Face tokenizers' Oniguruma (Ruby syntax) does: line anchors `^`/`$`, `\Z`, `(?m)` = dot-all, `x{n}?` = optional, `\h`, `\N`, `\O`, `(?'name'…)`, `(?#…)`, loose `\p{…}` names; Unicode `\d`/`\s`; Oniguruma case folding (`(?i)ß` matches `ss`). | ✅ |
 
 ## Non-Functional Requirements
 

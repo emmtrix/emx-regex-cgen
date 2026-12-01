@@ -3,7 +3,8 @@
 A self-contained recursive-descent parser that turns a pattern into the
 AST consumed by ``NFABuilder``.  Groups are inlined (there are no capture
 semantics in a fullmatch automaton); the only scoping node is ``FLAGS``,
-which applies a flag change to the items it wraps.
+which applies a flag change to the items it wraps (an Oniguruma capture
+is a ``FLAGS`` node without a change, see ``_Parser._capture``).
 
 The grammar handled is a subset of PCRE / Python ``re`` syntax — enough
 for all features the code-generator already supports (literals, character
@@ -127,6 +128,10 @@ RANGE = _Const("RANGE")
 CATEGORY = _Const("CATEGORY")
 UNICODE_PROPERTY = _Const("UNICODE_PROPERTY")
 LOOKAHEAD = _Const("LOOKAHEAD")  # (negate, items): (?=items) / (?!items)
+# (FOLD_SEQUENCES, None) in an ``IN`` list: under (?i) the class also
+# matches the multi-character case folds of its members ("[ß]" matches
+# "ss"), as an Oniguruma bracket class does.
+FOLD_SEQUENCES = _Const("FOLD_SEQUENCES")
 
 # -- AT sub-types -----------------------------------------------------------
 
@@ -448,7 +453,16 @@ class _Parser:
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        return items
+        return self._capture(items)
+
+    def _capture(self, items: list):
+        """The content of a capturing group.
+
+        Oniguruma folds a run of literals ("ss" matches "ß" under (?i)) but
+        not across a capture's edge, so there the content stays a node of
+        its own; elsewhere it is inlined.
+        """
+        return (FLAGS, (0, 0, items)) if self._onig else items
 
     def _lookahead(self, negate: bool, start_pos: int):
         """Parse the body of ``(?=...)`` / ``(?!...)``."""
@@ -491,7 +505,7 @@ class _Parser:
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        return items
+        return self._capture(items)
 
     def _flag_group(self, start_pos: int):
         """Parse ``(?flags)``, ``(?flags:...)`` and ``(?-flags:...)``."""
@@ -710,6 +724,9 @@ class _Parser:
             raise self._error("unterminated character set")
         self._advance()  # consume ']'
 
+        if self._onig and not (items and items[0][0] is NEGATE):
+            items.append((FOLD_SEQUENCES, None))
+
         # A class holding one plain literal is that literal.
         if len(items) == 1 and items[0][0] is LITERAL:
             return items[0]
@@ -872,6 +889,10 @@ class _Parser:
             if negate:
                 items.append((NEGATE, None))
             items.append((UNICODE_PROPERTY, (name, False)))
+            if self._onig:
+                # Oniguruma folds the case of a bracket class only:
+                # "(?i)\p{Lu}" does not match "a", "(?i)[\p{Lu}]" does.
+                return (FLAGS, (0, IGNORECASE, [(IN, items)]))
             return (IN, items)
 
         return self._punct_escape(ch, esc_pos)
