@@ -153,7 +153,8 @@ def _transition_tables(
         if row_dedup == "auto":
             row_bits = uint_type(num_unique - 1)[1] if has_row_map else 0
             saved = (n - num_unique) * num_cols * state_bits - n * row_bits
-            do_dedup = 4 * saved >= n * num_cols * state_bits
+            total = (256 * 8 if do_alphabet else 0) + n * num_cols * state_bits
+            do_dedup = 4 * saved >= total
     if not do_dedup:
         unique_rows = all_rows
         state_to_row = list(range(n))
