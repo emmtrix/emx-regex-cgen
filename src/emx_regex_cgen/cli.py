@@ -27,7 +27,10 @@ def _positive_int(text: str) -> int:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="emx-regex-cgen",
-        description="Generate C code that performs a fullmatch for a regular expression.",
+        description=(
+            "Generate C code that performs a fullmatch (or, with --scan, a search) "
+            "for a regular expression."
+        ),
     )
     parser.add_argument("pattern", help="Regular expression pattern")
     parser.add_argument(
@@ -39,7 +42,14 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--emit-main",
         action="store_true",
-        help="Also emit a main() function (exit 0=match, 1=no match, 2=error)",
+        help="Also emit a main() function (exit 0=match, 1=no match, 2=error; "
+        "with --scan: print each match as 'start end')",
+    )
+    parser.add_argument(
+        "--scan",
+        action="store_true",
+        help="Generate <prefix>_find(), a search for the leftmost match that a "
+        "backtracking engine (e.g. Hugging Face tokenizers) reports; DFA only",
     )
     parser.add_argument(
         "--prefix",
@@ -135,6 +145,7 @@ def main(argv: list[str] | None = None) -> None:
             early_exit=(args.early_exit == "yes"),
             unicode_classes=args.unicode_classes,
             max_dfa_states=args.max_dfa_states,
+            scan=args.scan,
         )
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)

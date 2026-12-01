@@ -62,6 +62,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("alphabet_compression.c", r"hello",                  {"alphabet_compression": "yes"}),
     ("row_dedup.c",            r"hello",                  {"row_dedup": "yes"}),
     ("early_exit.c",           r"hello",                  {"early_exit": True}),
+    ("scan.c",                 r"a|ab",                   {"scan": True, "emit_main": True}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),
     ("char_class_bitnfa.c",           r"[a-z0-9_]+",            {"engine": "bitnfa"}),

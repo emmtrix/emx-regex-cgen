@@ -25,9 +25,14 @@ static C code for embedded and performance-critical applications.
   bit test per NFA position (bitnfa); no data-dependent inner loops.
 - **re2 feature set** — supports the same subset of regular expressions
   as Google's [re2](https://github.com/google/re2) library (no
-  back-references, no look-around).
+  back-references, no look-behind), plus look-ahead.
 - **Fullmatch semantics** — the generated function checks whether the
   *entire* input matches the pattern.
+- **Scan mode** — with `scan=True` / `--scan` the DFA instead finds
+  matches in a text as a backtracking engine (Oniguruma, PCRE, Python
+  `re`) does: the first alternative that matches, not the longest.  This
+  is how Hugging Face tokenizers split text with their pre-tokenizer
+  regexes.
 
 ## Installation
 
@@ -73,6 +78,9 @@ result = generate(r"[\x80-\xff]+", encoding="bytes")
 
 # Use the bit-parallel NFA backend instead of DFA
 result = generate(r"hello", engine="bitnfa")
+
+# Scan mode: bool regex_find(input, len, from, &start, &end)
+result = generate(r"\s+(?!\S)|\s+", scan=True, unicode_classes=True)
 ```
 
 Invalid or unsupported patterns raise `emx_regex_cgen.PatternError`, a
@@ -104,6 +112,7 @@ generate(
     early_exit=False,
     unicode_classes=False,
     max_dfa_states=10000,
+    scan=False,
 )
 ```
 
@@ -123,6 +132,7 @@ Library arguments map directly to the generator settings:
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
+| `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; `early_exit` does not apply. |
 
 Example with multiple options:
 
@@ -167,21 +177,28 @@ emx-regex-cgen --engine bitnfa 'hello' --emit-main -o bitnfa_matcher.c
 
 # Hugging Face tokenizer regex: \s is Unicode White_Space (e.g. U+00A0, U+3000)
 emx-regex-cgen --unicode-classes ' ?[^\s\p{L}\p{N}]+' -o punct.c
+
+# Scan mode: print every match as "start end" (byte offsets)
+emx-regex-cgen --scan 'a|ab' --emit-main -o scanner.c
+gcc -O2 -o scanner scanner.c
+./scanner "abab"      # 0 1 / 2 3: the first alternative wins
 ```
 
 ## CLI Reference
 
 ```
-usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--prefix PREFIX]
-                      [--flags FLAGS] [--encoding {utf8,bytes}]
-                      [--unicode-classes] [--max-dfa-states MAX_DFA_STATES]
+usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--scan]
+                      [--prefix PREFIX] [--flags FLAGS]
+                      [--encoding {utf8,bytes}] [--unicode-classes]
+                      [--max-dfa-states MAX_DFA_STATES]
                       [--row-dedup {auto,yes,no}]
                       [--alphabet-compression {auto,yes,no}]
                       [--size-threshold SIZE_THRESHOLD]
                       [--early-exit {yes,no}] [--engine {auto,dfa,bitnfa}]
                       pattern
 
-Generate C code that performs a fullmatch for a regular expression.
+Generate C code that performs a fullmatch (or, with --scan, a search) for a
+regular expression.
 
 positional arguments:
   pattern               Regular expression pattern
@@ -190,7 +207,10 @@ options:
   -h, --help            show this help message and exit
   -o, --output OUTPUT   Output file (default: stdout)
   --emit-main           Also emit a main() function (exit 0=match, 1=no match,
-                        2=error)
+                        2=error; with --scan: print each match as 'start end')
+  --scan                Generate <prefix>_find(), a search for the leftmost
+                        match that a backtracking engine (e.g. Hugging Face
+                        tokenizers) reports; DFA only
   --prefix PREFIX       Prefix for all generated C identifiers: arrays and
                         match function; must be a C identifier (default:
                         regex)
@@ -258,8 +278,9 @@ The accepted syntax and the match semantics follow re2:
 - **Groups** — `(…)`, `(?:…)`, `(?P<name>…)` and `(?<name>…)` all group
   (a name is letters, digits and `_`, as in re2);
   captures do not exist in a fullmatch automaton.  Lazy quantifiers
-  (`*?`, `+?`, …) and the `U` flag are accepted and match the same
-  language as their greedy forms.
+  (`*?`, `+?`, …) and the `U` flag (`(?U)`: `*` is lazy, `*?` greedy)
+  are accepted; for a fullmatch they match the same language as their
+  greedy forms, in scan mode they prefer the shorter match.
 - **Inline flags** — `(?i)`, `(?s)`, `(?m)`, `(?x)` and `(?i:…)` /
   `(?-i:…)`.  A bare `(?flags)` applies until the end of the enclosing
   group, including later alternatives.  Under `(?x)` blanks and `#`
@@ -290,6 +311,47 @@ The accepted syntax and the match semantics follow re2:
 - **Repeat counts** — unlike re2, counts above 1000 are accepted; the
   automaton size limits apply instead.
 
+### Scan mode
+
+`generate(..., scan=True)` (`--scan`) emits
+
+```c
+bool regex_find(const char *input, size_t len, size_t from,
+                size_t *start, size_t *end);
+```
+
+It returns the leftmost match that starts at or after `from` and, of the
+matches starting there, the one a backtracking engine (Oniguruma, PCRE,
+Python `re`) reports: alternatives are tried in order, greedy repeats
+take as much and lazy repeats as little as the rest of the pattern
+allows, and a repeat whose iteration matched the empty string stops.
+The DFA follows RE2's leftmost-first construction; a match whose
+look-ahead is still undecided is confirmed later, so `\s+(?!\S)`
+works.  `<prefix>_find` tries each start position in turn (in UTF-8 mode
+only character boundaries), so a search costs O(n²) in the worst case,
+typically far less because the DFA stops at its dead state.
+
+- **Anchors and look-ahead see the whole input**, not just the text
+  after `from`: `^` matches at position 0 (and, with `m`, after a `\n`),
+  `\b` looks at the byte before `from`.
+- **Successive matches** — call `<prefix>_find` again with `from` = the
+  previous end.  When it returns an empty match right at the previous
+  end, skip that match and search again from `from` + 1, as Oniguruma,
+  PCRE and Python do; the `main()` of `emit_main` does this and prints
+  every match as `start end` (byte offsets).
+- **Hugging Face tokenizers** — compile `tokenizer.json` regexes with
+  `unicode_classes=True` and flag `m`: Oniguruma's (Ruby syntax) `^` and
+  `$` are line anchors.  The pieces of `Split(…, behavior="isolated")`
+  are the matches and the text between them; they are checked against
+  the `tokenizers` library for the pre-tokenizer regexes of
+  `tests/data/tokenizer_compat_results.json`.
+- **Limits** — a look-ahead must be decided within 254 bytes after the
+  end of a match (`a(?=b*c)` is rejected with `ValueError`).  A counted
+  repeat `{m,n}` whose body can match the empty string may stop
+  differently from Oniguruma, whose empty-iteration check depends on how
+  it expands the repeat (e.g. `(?:^.?){3}`); the result is that of the
+  Python `regex` module.
+
 ### CLI Options
 
 | Option | Effect | Golden reference |
@@ -306,6 +368,7 @@ The accepted syntax and the match semantics follow re2:
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
+| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) |
 
 ### Bit-NFA Variants
 
@@ -363,6 +426,28 @@ bool regex_match(const char *input, size_t len) {
 }
 ```
 
+### Scan Mode (`--scan`)
+
+The transition table is emitted as for the DFA engine (state 0 is the
+dead state), followed by
+
+1. **`regex_match_back[N]`** — non-zero *k* when the state reached on a
+   byte confirms a match that ends *k* bytes before the position after
+   that byte (*k* = 1: right before the byte; more when a look-ahead was
+   decided later).  0: no new match.
+2. **`regex_eoi_back[N]`** — non-zero *k* when, at the end of the input,
+   the match ending *k* − 1 bytes before the end is the best one; there
+   a pending `(?!R)` holds and a pending `(?=R)` fails.
+3. An optional **`regex_initial[257]`** — the start state by the byte
+   before the start position (256: start of input), emitted when anchors
+   or `\b` make them differ.
+4. **`regex_match_at()`** (static) runs the DFA from one start position
+   until the dead state or the end; the last match it saw is the result.
+5. **`regex_find()`** tries the start positions from `from` on.
+6. Optionally a **`main()`** that prints every match of `argv[1]`.
+
+See [scan.c](tests/golden/scan.c) for the complete output for `a|ab`.
+
 ### Bit-NFA Engine (`--engine bitnfa`)
 
 The generator produces:
@@ -405,7 +490,10 @@ Tests are parameterised from two suites in `tests/data/`:
 suite and validated against Google re2) and
 `tokenizer_compat_results.json` (pre-tokenizer regexes of popular Hugging
 Face `tokenizer.json` files, validated with the `regex` module and run
-with `unicode_classes=True`).
+with `unicode_classes=True`).  Scan mode is checked against the pieces
+the `tokenizers` library splits text into
+(`tests/data/tokenizer_scan_results.json`, recorded by
+`tests/data/hf_scan_cases.py`).
 
 ```bash
 # Run all tests (parallel)
