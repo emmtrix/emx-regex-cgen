@@ -232,10 +232,15 @@ class _Parser:
         """When VERBOSE is active, skip whitespace and ``#`` comments; in
         Oniguruma syntax skip ``(?#...)`` comments."""
         while self._onig and self.source.startswith("(?#", self.pos):
-            end = self.source.find(")", self.pos)
-            if end < 0:
-                raise self._error("end pattern in group", self.pos)
-            self.pos = end + 1
+            # The comment ends at the first ")" that is not escaped.
+            start = self.pos
+            self.pos += 3
+            while not self._at_end and self._peek() != ")":
+                if self._advance() == "\\" and not self._at_end:
+                    self._advance()
+            if self._at_end:
+                raise self._error("end pattern in group", start)
+            self._advance()
         if not (self.flags & VERBOSE):
             return
         while not self._at_end:
@@ -330,6 +335,8 @@ class _Parser:
             # Oniguruma repeats a repeat: "a**" is "(?:a*)*", "a{2}?" is
             # "(?:a{2})?" (not lazy), "a{2,3}+" is "(?:a{2,3})+".
             items = atom_result if isinstance(atom_result, list) else [atom_result]
+            if len(items) == 1 and items[0][0] in (AT, LOOKAHEAD):
+                raise self._error("target of repeat operator is invalid", self.pos - 1)
             node = (op, (lo, hi, items, lazy))
             while (quant := self._quantifier()) is not None:
                 op, lo, hi, lazy = quant
@@ -769,10 +776,21 @@ class _Parser:
             simple["e"] = 27
         if ch in simple:
             return simple[ch]
-        if ch == "x":
-            return self._hex_escape(esc_pos)
-        if ch == "0" or ("1" <= ch <= "7" and self._octal_follows()):
-            return self._octal_escape(ch, esc_pos)
+        if ch == "x" or ch == "0" or ("1" <= ch <= "7" and self._octal_follows()):
+            braced = ch == "x" and self._peek() == "{"
+            if ch == "x":
+                value = self._hex_escape(esc_pos)
+            else:
+                value = self._octal_escape(ch, esc_pos)
+            if self._onig and not braced and value >= 0x80:
+                # Oniguruma reads "\xHH" and "\OOO" as raw bytes, not
+                # code points: "\xff" never matches UTF-8 text.
+                raise self._error(
+                    f"bad escape {self.source[esc_pos : self.pos]}: a byte >= 0x80 "
+                    "in syntax 'oniguruma' (use \\x{...} for a code point)",
+                    esc_pos,
+                )
+            return value
         if not self._onig:
             return None
         if ch == "o" and self._peek() == "{":

@@ -47,6 +47,7 @@ HF_CASES = [
     # Groups and comments.
     ("(?'n'a)b|(?<m>c)", "abc", [(0, 2), (2, 3)]),
     ("a(?#comment)+", "baab", [(0, 1), (1, 3), (3, 4)]),
+    ("(?#a\\)b)c", "acb", [(0, 1), (1, 2), (2, 3)]),
     ("(?x) a b # c", "abab", [(0, 2), (2, 4)]),
     # Character escapes.
     ("\\e|\\cA|\\C-b|\\c?", "a\x1b\x01\x02\x7f", [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]),
@@ -116,6 +117,14 @@ def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp
         ("[a&&b]", "nested character class or && is not supported"),
         (r"[\d-z]", "bad character class range"),
         (r"(?=a\Z)", "inside look-ahead is not supported"),
+        ("^*", "target of repeat operator is invalid"),
+        (r"(?:\Z)+", "target of repeat operator is invalid"),
+        ("(?=a)*", "target of repeat operator is invalid"),
+        # \xHH and octal escapes are raw bytes in Oniguruma.
+        (r"\xff", r"bad escape \\xff: a byte >= 0x80"),
+        (r"[\x80]", r"bad escape \\x80: a byte >= 0x80"),
+        (r"\377", r"bad escape \\377: a byte >= 0x80"),
+        (r"\400", r"bad escape \\400: a byte >= 0x80"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

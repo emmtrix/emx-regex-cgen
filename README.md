@@ -340,10 +340,13 @@ It differs from re2 in:
   rejected.
 - **Escapes** — `\h` / `\H` are (non-)hex digits, `\N` is any character
   but `\n` and `\O` any character.  Further character escapes are `\e`,
-  `\cX`, `\C-X`, `\o{…}` and `\xN` with one digit.  `\p{…}` property
+  `\cX`, `\C-X`, `\o{…}` and `\xN` with one digit; `\xHH` and octal
+  escapes above 0x7F are raw bytes in Oniguruma and rejected (use
+  `\x{…}`).  Anchors and look-aheads cannot be repeated (`^*`).  `\p{…}` property
   names ignore case, spaces, `_` and `-` (`\p{lowercase letter}`); the
   short form `\pL` is rejected.
-- **Groups** — `(?<name>…)`, `(?'name'…)` and comments `(?#…)`;
+- **Groups** — `(?<name>…)`, `(?'name'…)` and comments `(?#…)` (`\)`
+  does not end one);
   `(?P<name>…)` is an error.
 - **Classes** — `\d`, `\s` follow Unicode (as with `unicode_classes`).
   `\w`, `\b`, POSIX classes, nested classes `[a[b]]` and `&&` are
