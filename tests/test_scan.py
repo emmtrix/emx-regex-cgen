@@ -182,6 +182,12 @@ def test_dfa_labels() -> None:
     dfa = compile_scan("a|ab")
     assert dfa["match_back"][0] == dfa["eoi_back"][0] == 0
     assert len(dfa["initial"]) == 4 and len(set(dfa["initial"])) == 1
+    # After "a" and one more byte the match is final: a terminal state.
+    assert dfa["first_terminal"] == dfa["num_states"] - 1
+    assert not any(s == dfa["first_terminal"] for s, _ in dfa["transitions"])
+    # A state that only matches at the end of the input is not terminal.
+    dfa = compile_scan(r"a\z")
+    assert dfa["first_terminal"] == dfa["num_states"]
 
 
 def test_metadata_and_api() -> None:
@@ -194,6 +200,8 @@ def test_metadata_and_api() -> None:
 def test_errors() -> None:
     with pytest.raises(ValueError, match="scan requires engine 'dfa' or 'auto'"):
         generate("a", scan=True, engine="bitnfa")
+    with pytest.raises(ValueError, match="early_exit does not apply to scan"):
+        generate("a", scan=True, early_exit=True)
     # No bitnfa fallback in scan mode.
     with pytest.raises(DFAStateLimitExceeded):
         generate("(a|b)*a(a|b)(a|b)(a|b)", scan=True, max_dfa_states=8)

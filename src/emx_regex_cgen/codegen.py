@@ -273,8 +273,8 @@ def generate(
     leftmost match at or after *from*, and of the matches starting there
     the one a backtracking engine (Oniguruma, PCRE, Python ``re``) finds
     first.  It needs the DFA engine (``"auto"`` does not fall back to
-    bitnfa) and always stops at the dead state, so *early_exit* does not
-    apply; ``emit_main`` prints every match of ``argv[1]``.
+    bitnfa) and always stops once the match is decided, so *early_exit*
+    is rejected; ``emit_main`` prints every match of ``argv[1]``.
 
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
     a *max_dfa_states* that is not an int) and
@@ -289,6 +289,8 @@ def generate(
     if scan:
         if engine == "bitnfa":
             raise ValueError("scan requires engine 'dfa' or 'auto'")
+        if early_exit:
+            raise ValueError("early_exit does not apply to scan (it always stops early)")
         from .codegen_scan import generate_scan_c_code
         from .scan import compile_scan
 

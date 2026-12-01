@@ -82,6 +82,10 @@ def compile_scan(
     ``eoi_back``
         Per state: 0, or *k* when, at the end of the input (position *n*),
         the match ending at *n* + 1 - *k* is the best one.
+    ``first_terminal``
+        States from here on (up to ``num_states``) are *terminal*: only
+        the dead state follows and ``eoi_back`` is 0, so the search can
+        stop as soon as one is entered.
 
     Anchors are evaluated against the whole input (``^`` holds at *p*
     only when *p* = 0).  Options are those of
@@ -313,10 +317,19 @@ def _minimize(dfa: dict) -> dict:
         for (s, b), t in dfa["transitions"].items()
         if state_map[t] != 0
     }
+    # Number the terminal states last (after the dead state 0 and the
+    # others, keeping their order).
+    live = {s for s, _ in trans}
+    terminal = [s for s in range(1, num) if s not in live and not eoi_back[s]]
+    order = [s for s in range(num) if s == 0 or s in live or eoi_back[s]] + terminal
+    new = [0] * num
+    for i, s in enumerate(order):
+        new[s] = i
     return {
         "num_states": num,
-        "initial": [state_map[s] for s in dfa["initial"]],
-        "transitions": trans,
-        "match_back": match_back,
-        "eoi_back": eoi_back,
+        "initial": [new[state_map[s]] for s in dfa["initial"]],
+        "transitions": {(new[s], b): new[t] for (s, b), t in trans.items()},
+        "match_back": [match_back[s] for s in order],
+        "eoi_back": [eoi_back[s] for s in order],
+        "first_terminal": num - len(terminal),
     }

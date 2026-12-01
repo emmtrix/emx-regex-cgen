@@ -132,7 +132,7 @@ Library arguments map directly to the generator settings:
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
-| `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; `early_exit` does not apply. |
+| `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; it always stops early, so `early_exit=True` raises `ValueError`. |
 
 Example with multiple options:
 
@@ -328,8 +328,10 @@ allows, and a repeat whose iteration matched the empty string stops.
 The DFA follows RE2's leftmost-first construction; a match whose
 look-ahead is still undecided is confirmed later, so `\s+(?!\S)`
 works.  `<prefix>_find` tries each start position in turn (in UTF-8 mode
-only character boundaries), so a search costs O(n²) in the worst case,
-typically far less because the DFA stops at its dead state.
+only character boundaries, so the input must be valid UTF-8: a stray
+continuation byte never starts a match), so a search costs O(n²) in the
+worst case, typically far less because the DFA stops as soon as the
+match is decided.
 
 - **Anchors and look-ahead see the whole input**, not just the text
   after `from`: `^` matches at position 0 (and, with `m`, after a `\n`),
@@ -442,7 +444,9 @@ dead state), followed by
    before the start position (256: start of input), emitted when anchors
    or `\b` make them differ.
 4. **`regex_match_at()`** (static) runs the DFA from one start position
-   until the dead state or the end; the last match it saw is the result.
+   until the dead state, a *terminal* state (numbered last: only the dead
+   state can follow, so its match is final) or the end; the last match it
+   saw is the result.
 5. **`regex_find()`** tries the start positions from `from` on.
 6. Optionally a **`main()`** that prints every match of `argv[1]`.
 

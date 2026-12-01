@@ -87,6 +87,9 @@ def generate_scan_c_code(
     ]
     func = metadata_comment(fields)
     next_state = tables.next_state(prefix, "s[i]")
+    first_terminal = dfa["first_terminal"]
+    # From a terminal state only the dead state follows: the match is final.
+    stop = [f"        if (state >= {first_terminal}) return found;"] if first_terminal < n else []
     func += [
         f"static bool {prefix}_match_at(const unsigned char *s, size_t len, size_t pos,",
         f"{' ' * len(f'static bool {prefix}_match_at(')}size_t *end) {{",
@@ -101,6 +104,7 @@ def generate_scan_c_code(
         f"            *end = i - {prefix}_match_back[state];",
         "            found = true;",
         "        }",
+        *stop,
         "    }",
         f"    if ({prefix}_eoi_back[state]) {{",
         f"        *end = len + 1 - {prefix}_eoi_back[state];",
@@ -119,7 +123,7 @@ def generate_scan_c_code(
     ]
     if encoding == "utf8":
         func += [
-            "        /* Matches start on UTF-8 character boundaries. */",
+            "        /* Matches start on UTF-8 character boundaries (valid UTF-8 input). */",
             "        if (pos < len && (s[pos] & 0xC0) == 0x80) continue;",
         ]
     func += [

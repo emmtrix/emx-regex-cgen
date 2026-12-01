@@ -44,6 +44,7 @@ static bool regex_match_at(const unsigned char *s, size_t len, size_t pos,
             *end = i - regex_match_back[state];
             found = true;
         }
+        if (state >= 3) return found;
     }
     if (regex_eoi_back[state]) {
         *end = len + 1 - regex_eoi_back[state];
@@ -59,7 +60,7 @@ bool regex_find(const char *input, size_t len, size_t from,
                 size_t *start, size_t *end) {
     const unsigned char *s = (const unsigned char *)input;
     for (size_t pos = from; pos <= len; pos++) {
-        /* Matches start on UTF-8 character boundaries. */
+        /* Matches start on UTF-8 character boundaries (valid UTF-8 input). */
         if (pos < len && (s[pos] & 0xC0) == 0x80) continue;
         if (regex_match_at(s, len, pos, end)) {
             *start = pos;
