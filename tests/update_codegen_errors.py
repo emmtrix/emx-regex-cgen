@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate expected compile-time errors for re2 compatibility tests."""
+"""Regenerate expected compile-time errors for the fullmatch test suites."""
 
 from __future__ import annotations
 
@@ -11,8 +11,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
-RESULTS_JSON = ROOT / "tests" / "data" / "re2_compat_results.json"
-ERRORS_JSON = ROOT / "tests" / "data" / "re2_compat_errors.json"
+DATA = ROOT / "tests" / "data"
+# (cases JSON, expected-errors JSON) per suite; keep in sync with tests/conftest.py.
+SUITES = [
+    (DATA / "re2_compat_results.json", DATA / "re2_compat_errors.json"),
+    (DATA / "tokenizer_compat_results.json", DATA / "tokenizer_compat_errors.json"),
+]
 
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
@@ -28,8 +32,8 @@ def _format_exception(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-def main() -> None:
-    with open(RESULTS_JSON, encoding="utf-8") as fh:
+def update_suite(results_json: Path, errors_json: Path) -> None:
+    with open(results_json, encoding="utf-8") as fh:
         cases = json.load(fh)["test_cases"]
 
     warnings.simplefilter("ignore", FutureWarning)
@@ -58,14 +62,19 @@ def main() -> None:
             errors.append(entry)
 
     payload = {
-        "generated_from": "tests/data/re2_compat_results.json",
+        "generated_from": results_json.relative_to(ROOT).as_posix(),
         "total_expected_errors": total_expected_errors,
         "total_patterns_with_errors": len(errors),
         "errors": errors,
     }
-    with open(ERRORS_JSON, "w", encoding="utf-8", newline="\n") as fh:
+    with open(errors_json, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(payload, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
+
+
+def main() -> None:
+    for results_json, errors_json in SUITES:
+        update_suite(results_json, errors_json)
 
 
 if __name__ == "__main__":

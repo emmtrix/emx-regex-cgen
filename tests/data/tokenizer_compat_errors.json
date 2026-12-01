@@ -1,0 +1,147 @@
+{
+  "generated_from": "tests/data/tokenizer_compat_results.json",
+  "total_expected_errors": 30,
+  "total_patterns_with_errors": 22,
+  "errors": [
+    {
+      "case_idx": 0,
+      "pattern": "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 65",
+      "bitnfa_error": "error: unknown extension ?! at position 65"
+    },
+    {
+      "case_idx": 8,
+      "pattern": " ?\\p{L}+",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 327 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 10,
+      "pattern": " ?[^\\s\\p{L}\\p{N}]+",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 355 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 11,
+      "pattern": "\\s+(?!\\S)",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 4",
+      "bitnfa_error": "error: unknown extension ?! at position 4"
+    },
+    {
+      "case_idx": 13,
+      "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 106",
+      "bitnfa_error": "error: unknown extension ?! at position 106"
+    },
+    {
+      "case_idx": 15,
+      "pattern": "[^\\r\\n\\p{L}\\p{N}]?\\p{L}+",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 679 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 16,
+      "pattern": "\\p{N}{1,3}",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 388 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 17,
+      "pattern": " ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 356 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 19,
+      "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 101",
+      "bitnfa_error": "error: unknown extension ?! at position 101"
+    },
+    {
+      "case_idx": 21,
+      "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 202",
+      "bitnfa_error": "error: unknown extension ?! at position 202"
+    },
+    {
+      "case_idx": 22,
+      "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 1071 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 23,
+      "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 1071 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 24,
+      "pattern": " ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 356 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 26,
+      "pattern": "[!\"#$%&'()*+,\\-./:;<=>?@\\[\\\\\\]^_`{|}~][A-Za-z]+|[^\r\n\\p{L}\\p{P}\\p{S}]?[\\p{L}\\p{M}]+| ?[\\p{P}\\p{S}]+[\r\n]*|\\s*[\r\n]+|\\s+(?!\\S)|\\s+",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 117 (line 4, column 8)",
+      "bitnfa_error": "error: unknown extension ?! at position 117 (line 4, column 8)"
+    },
+    {
+      "case_idx": 28,
+      "pattern": "[^\r\n\\p{L}\\p{P}\\p{S}]?[\\p{L}\\p{M}]+",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 705 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 32,
+      "pattern": "\\s?\\p{L}+",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 327 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 39,
+      "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 265",
+      "bitnfa_error": "error: unknown extension ?! at position 265"
+    },
+    {
+      "case_idx": 40,
+      "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 1089 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 41,
+      "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 1089 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 42,
+      "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\r\n]*|\\s*[\r\n]+|\\s+(?!\\S)|\\s+",
+      "flags": "",
+      "dfa_error": "error: unknown extension ?! at position 95 (line 4, column 8)",
+      "bitnfa_error": "error: unknown extension ?! at position 95 (line 4, column 8)"
+    },
+    {
+      "case_idx": 43,
+      "pattern": "[^\r\n\\p{L}\\p{N}]?\\p{L}+",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 679 positions (limit: 256); use the DFA engine for this pattern"
+    },
+    {
+      "case_idx": 44,
+      "pattern": " ?[^\\s\\p{L}\\p{N}]+[\r\n]*",
+      "flags": "",
+      "bitnfa_error": "ValueError: NFA has 356 positions (limit: 256); use the DFA engine for this pattern"
+    }
+  ]
+}

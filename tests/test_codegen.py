@@ -6,9 +6,14 @@ Test strategy:
 3. Execute the compiled binary with each test subject.
 4. Compare the exit code (0 = match, 1 = no match) against the expected result.
 
-Test cases are loaded from ``tests/data/re2_compat_results.json`` which was
-produced by ``tests/data/parse_pcre2_tests.py`` from the PCRE2 test suite,
-filtered for re2 compatibility.
+Test cases are loaded from the suites listed in ``tests/conftest.py``:
+
+* ``tests/data/re2_compat_results.json`` - produced by
+  ``tests/data/parse_pcre2_tests.py`` from the PCRE2 test suite, filtered for
+  re2 compatibility.
+* ``tests/data/tokenizer_compat_results.json`` - produced by
+  ``tests/data/parse_hf_tokenizers.py`` from the pre-tokenizer regexes of
+  popular Hugging Face ``tokenizer.json`` files.
 """
 
 from __future__ import annotations
@@ -40,18 +45,19 @@ def _normalize_error(msg: str) -> str:
 
 @pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
 def test_fullmatch(
-    case_idx: int,
-    codegen_cases: list[dict],
-    codegen_errors: dict[tuple[str, int], str],
+    case_key: tuple[str, int],
+    codegen_cases: dict[str, list[dict]],
+    codegen_errors: dict[tuple[str, str, int], str],
     engine: str,
     tmp_path: Path,
 ) -> None:
     """Generate -> compile -> execute for every subject of *pattern*."""
-    case = codegen_cases[case_idx]
+    suite, case_idx = case_key
+    case = codegen_cases[suite][case_idx]
     pattern: str = case["pattern"]
     flags = "".join(c for c in case.get("flags", "") if c in "imsx")
     subjects: list[dict] = case["subjects"]
-    expected_error = codegen_errors.get((engine, case_idx))
+    expected_error = codegen_errors.get((suite, engine, case_idx))
 
     try:
         exe = build_matcher(pattern, tmp_path, flags=flags, engine=engine)
