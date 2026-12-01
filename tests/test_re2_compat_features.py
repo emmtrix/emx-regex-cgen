@@ -42,7 +42,7 @@ from tests._support import build_matcher, run_matcher
         ("(?:(?i)a|b)c", "", "Bc", True),
         # "*/" and "/*" in the pattern must not break the comment in the C file.
         ("a*/b", "", "aa/b", True),
-        ("/[*]x[*]/", "", "/*x*/", True),
+        ("a/*b*/", "", "a//bb/", True),
     ],
 )
 def test_re2_compat_features(
@@ -65,6 +65,7 @@ def test_pcaret_unicode_property_compiles() -> None:
     "pattern,message",
     [
         (r"[\z]", "bad escape"),
+        (r"[\Z]", "bad escape"),
         (r"(?<=a)b", "look-behind is not supported"),
         (r"(?<!a)b", "look-behind is not supported"),
         (r"a(?=b)", "look-ahead is not supported"),
@@ -76,6 +77,25 @@ def test_pcaret_unicode_property_compiles() -> None:
 def test_rejected_patterns(pattern: str, message: str) -> None:
     with pytest.raises(re.error, match=message):
         generate(pattern)
+
+
+# The parser-only verbose flag follows the same scoping as (?i); re2 has no
+# (?x), so expected values come from the ``regex`` module.
+@pytest.mark.parametrize(
+    "pattern,input_data,expected",
+    [
+        ("a(?x) b c|d e", "abc", True),
+        ("a(?x) b c|d e", "de", True),
+        ("a(?x) b c|d e", "d e", False),
+        ("(?:a(?x) b)c d", "abc d", True),
+        ("(?:a(?x) b)c d", "abcd", False),
+    ],
+)
+def test_verbose_flag_scoping(
+    pattern: str, input_data: str, expected: bool, tmp_path: Path
+) -> None:
+    exe = build_matcher(pattern, tmp_path)
+    assert run_matcher(exe, input_data, tmp_path) is expected
 
 
 # Character classes whose UTF-8 automaton must exclude or fold non-ASCII

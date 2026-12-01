@@ -574,7 +574,7 @@ class _Parser:
             negate = negate ^ (ch == "P")
             return (UNICODE_PROPERTY, (name, negate))
 
-        if ch in "zCQE":
+        if ch in "zZCQE":
             raise self._error(f"bad escape \\{ch}", esc_pos)
         return (LITERAL, ord(ch))
 
