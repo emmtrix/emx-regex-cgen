@@ -52,6 +52,12 @@ _POSIX_CLASSES: dict[str, list[tuple[int, int]]] = {
 _POSIX_RE = _re.compile(r"\[:(\^?)([A-Za-z]+):\]")
 
 
+def _is_hex(text: str) -> bool:
+    """True for a non-empty string of ASCII hex digits (``int(x, 16)`` would
+    also take a sign, spaces and underscores)."""
+    return bool(text) and all(c in "0123456789abcdefABCDEF" for c in text)
+
+
 class PatternError(_re.error):
     """Raised for an invalid or unsupported pattern.
 
@@ -113,6 +119,12 @@ CATEGORY_WORD = _Const("CATEGORY_WORD")
 CATEGORY_NOT_WORD = _Const("CATEGORY_NOT_WORD")
 CATEGORY_SPACE = _Const("CATEGORY_SPACE")
 CATEGORY_NOT_SPACE = _Const("CATEGORY_NOT_SPACE")
+
+
+class _Quoted(list):
+    """The literals of a ``\\Q...\\E`` run of two or more characters (or
+    none); only lives inside the parser.  A quantifier after it repeats the
+    last character only, as in re2."""
 
 
 class _FlagDirective:
@@ -241,13 +253,30 @@ class _Parser:
             if self._quantifier() is not None:
                 raise self._error("nothing to repeat", pos)
             return atom_result
+        if isinstance(atom_result, _Quoted) and not atom_result:
+            # An empty "\Q\E" is no atom: "\Q\E*" has nothing to repeat.
+            pos = self.pos
+            if self._quantifier() is not None:
+                raise self._error("nothing to repeat", pos)
+            return atom_result
+        while self.source.startswith("\\Q\\E", self.pos):
+            self.pos += 4  # "a\Q\E{2}" is "a{2}"
         quant = self._quantifier()
-        if quant is not None:
-            op, lo, hi = quant
-            if isinstance(atom_result, list):
-                return (op, (lo, hi, atom_result))
-            return (op, (lo, hi, [atom_result]))
-        return atom_result
+        if quant is None:
+            return atom_result
+        pos = self.pos
+        if self._quantifier() is not None:
+            # re2 rejects a repeat of a repeat ("a**", "a*{2}"); taking
+            # "{2}" as literal text would silently change the pattern.
+            raise self._error("bad repetition operator", pos)
+        op, lo, hi = quant
+        if isinstance(atom_result, _Quoted):
+            # "\Qab\E*" repeats the "b" only.
+            *head, last = atom_result
+            return [*head, (op, (lo, hi, [last]))]
+        if isinstance(atom_result, list):
+            return (op, (lo, hi, atom_result))
+        return (op, (lo, hi, [atom_result]))
 
     def _atom(self):
         """Parse a single atom.
@@ -390,9 +419,12 @@ class _Parser:
         del_flags = 0
         removing = False
         saw_any = False
+        saw_removed = False
         while not self._at_end:
             ch = self._peek()
             if ch == "-":
+                if removing:
+                    raise self._error("bad inline flags: repeated -", self.pos)
                 removing = True
                 self._advance()
                 continue
@@ -400,6 +432,7 @@ class _Parser:
                 break
             self._advance()
             saw_any = True
+            saw_removed = saw_removed or removing
             flag = self._flag_bit(ch)
             if removing:
                 del_flags |= flag
@@ -407,6 +440,8 @@ class _Parser:
                 add_flags |= flag
         if not saw_any:
             raise self._error("missing flag", self.pos)
+        if removing and not saw_removed:
+            raise self._error("bad inline flags: nothing after -", self.pos)
         return add_flags, del_flags
 
     @staticmethod
@@ -471,7 +506,7 @@ class _Parser:
 
         m = int(m_str)
         if m >= MAXREPEAT:
-            raise OverflowError("the repetition number is too large")
+            raise self._error("the repetition number is too large", saved)
 
         if self._peek() == "}":
             self._advance()
@@ -491,7 +526,9 @@ class _Parser:
                 if n_str:
                     n = int(n_str)
                     if n >= MAXREPEAT:
-                        raise OverflowError("the repetition number is too large")
+                        raise self._error("the repetition number is too large", saved)
+                    if n < m:
+                        raise self._error("bad repetition operator: min greater than max", saved)
                 if self._peek() == "?":
                     self._advance()
                 return (REPEAT, m, n)
@@ -521,6 +558,7 @@ class _Parser:
             if posix:
                 items.append(self._posix_class(posix))
                 continue
+            range_pos = self.pos
             atom = self._cc_atom()
 
             # Look-ahead for a range ``a-z``.
@@ -533,7 +571,13 @@ class _Parser:
                 if _POSIX_RE.match(self.source, self.pos):
                     raise self._error("bad character class range")
                 hi_atom = self._cc_atom()
-                if atom[0] is LITERAL and hi_atom[0] is LITERAL:
+                if atom[0] is LITERAL and hi_atom[0] is not LITERAL:
+                    # "[a-\d]": a class cannot end a range (re2); after a
+                    # class ("[\d-z]") the "-" is a literal.
+                    raise self._error("bad character class range", range_pos)
+                if atom[0] is LITERAL:
+                    if hi_atom[1] < atom[1]:
+                        raise self._error("bad character class range", range_pos)
                     items.append((RANGE, (atom[1], hi_atom[1])))
                 else:
                     items.append(atom)
@@ -606,8 +650,7 @@ class _Parser:
         if ch == "x":
             return (LITERAL, self._hex_escape(esc_pos))
 
-        # Octal: \0–\7 start an octal escape inside character classes.
-        if "0" <= ch <= "7":
+        if ch == "0" or ("1" <= ch <= "7" and self._octal_follows()):
             return (LITERAL, self._octal_escape(ch, esc_pos))
 
         if ch in "pP":
@@ -615,9 +658,7 @@ class _Parser:
             negate = negate ^ (ch == "P")
             return (UNICODE_PROPERTY, (name, negate))
 
-        if ch in "zZCQE":
-            raise self._error(f"bad escape \\{ch}", esc_pos)
-        return (LITERAL, ord(ch))
+        return self._punct_escape(ch, esc_pos)
 
     # -- escape outside character class --------------------------------------
 
@@ -650,7 +691,7 @@ class _Parser:
             return (AT, AT_NON_BOUNDARY)
         if ch == "A":
             return (AT, AT_BEGINNING_STRING)
-        if ch in "Zz":
+        if ch == "z":
             return (AT, AT_END_STRING)
         if ch == "C":
             return (BYTE, None)
@@ -684,15 +725,8 @@ class _Parser:
         # back-references, so treat multi-digit sequences starting with
         # 1–7 as octal (matching sre_parse behaviour when no groups
         # exist) and single digits as errors.
-        if "1" <= ch <= "7":
-            # Peek ahead: if at least one more octal digit follows, treat
-            # the whole sequence as an octal escape for compatibility with
-            # patterns that use e.g. ``\177``.
-            if not self._at_end and "0" <= self._peek() <= "7":
-                return (LITERAL, self._octal_escape(ch, esc_pos))
-            raise self._error(f"bad escape \\{ch}", esc_pos)
-        if ch in "89":
-            raise self._error(f"bad escape \\{ch}", esc_pos)
+        if "1" <= ch <= "7" and self._octal_follows():
+            return (LITERAL, self._octal_escape(ch, esc_pos))
 
         # Unicode property escapes.
         if ch in "pP":
@@ -704,11 +738,22 @@ class _Parser:
             items.append((UNICODE_PROPERTY, (name, False)))
             return (IN, items)
 
-        # Unsupported PCRE2 / Perl escapes.
-        if ch == "E":
-            raise self._error(f"bad escape \\{ch}", esc_pos)
+        return self._punct_escape(ch, esc_pos)
 
-        # Literal escape — ``\.``, ``\\``, ``\*``, etc.
+    def _octal_follows(self) -> bool:
+        """True when an octal digit follows (``\\1``–``\\7`` start an octal
+        escape only then; alone they would be back-references)."""
+        return not self._at_end and "0" <= self._peek() <= "7"
+
+    def _punct_escape(self, ch: str, esc_pos: int) -> tuple:
+        """An escaped character that has no special meaning.
+
+        As in re2, only ASCII punctuation may be escaped to stand for itself;
+        an unknown letter, digit or non-ASCII escape is an error rather than
+        a silent literal (``\\h`` is not ``h``).
+        """
+        if not ch.isascii() or ch.isalnum():
+            raise self._error(f"bad escape \\{ch}", esc_pos)
         return (LITERAL, ord(ch))
 
     # -- shared escape helpers -----------------------------------------------
@@ -724,22 +769,19 @@ class _Parser:
                 raise self._error("incomplete escape \\x{...", esc_pos)
             hex_str = self.source[start : self.pos]
             self._advance()
-            try:
-                val = int(hex_str, 16)
-            except ValueError:
-                raise self._error(f"bad escape \\x{{{hex_str}}}", esc_pos) from None
+            if not _is_hex(hex_str):
+                raise self._error(f"bad escape \\x{{{hex_str}}}", esc_pos)
+            val = int(hex_str, 16)
             if val > 0x10FFFF:
                 raise self._error(f"bad escape \\x{{{hex_str}}}", esc_pos)
             return val
         if self.pos + 2 > len(self.source):
             raise self._error("incomplete escape \\x", esc_pos)
         hex_str = self.source[self.pos : self.pos + 2]
-        try:
-            val = int(hex_str, 16)
-        except ValueError:
-            raise self._error(f"bad escape \\x{hex_str}", esc_pos) from None
+        if not _is_hex(hex_str):
+            raise self._error(f"bad escape \\x{hex_str}", esc_pos)
         self.pos += 2
-        return val
+        return int(hex_str, 16)
 
     def _quoted_literal(self):
         r"""Parse ``\Q...\E`` into literal AST items."""
@@ -749,9 +791,7 @@ class _Parser:
                 self.pos += 2
                 break
             items.append((LITERAL, ord(self._advance())))
-        if not items:
-            return []
-        return items if len(items) > 1 else items[0]
+        return items[0] if len(items) == 1 else _Quoted(items)
 
     def _octal_escape(self, first_digit: str, esc_pos: int) -> int:
         r"""Parse an octal escape.
