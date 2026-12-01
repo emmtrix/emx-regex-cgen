@@ -307,9 +307,9 @@ The accepted syntax and the match semantics follow re2:
   expression only).  `\d`, `\s` and `\w` are ASCII as in re2; with
   `unicode_classes` `\d` and `\s` follow Unicode as in Hugging Face
   tokenizers (Oniguruma), while `\w`, `\b` and POSIX classes are
-  rejected because engines disagree on their Unicode meaning.  Like
-  `\p{…}`, Unicode `\d` follows the Unicode version of the Python
-  that runs the generator.
+  rejected because engines disagree on their Unicode meaning.
+- **Unicode version** — `\p{…}`, Unicode `\d` and `(?i)` use Unicode
+  15.1, as re2 does, whatever the Python that runs the generator has.
 - **Look-ahead** — `(?=R)` and `(?!R)` are supported (re2 rejects them),
   as used by Hugging Face tokenizers (`\s+(?!\S)`).  The look-ahead only
   sees the input: at its end a pending `(?!R)` holds and a pending `(?=R)`
@@ -348,6 +348,9 @@ It differs from re2 in:
 - **Groups** — `(?<name>…)`, `(?'name'…)` and comments `(?#…)` (`\)`
   does not end one);
   `(?P<name>…)` is an error.
+- **Unicode version** — `\p{…}`, `\d` and `(?i)` use Unicode 16.0, as
+  the Oniguruma of tokenizers 0.23 does (`\p{Garay}`, `(?i)\x{1c89}`
+  matches U+1C8A).  `\p{LC}` is `Lu`, `Ll` and `Lt`.
 - **Classes** — `\d`, `\s` follow Unicode (as with `unicode_classes`).
   `\w`, `\b`, POSIX classes, nested classes `[a[b]]` and `&&` are
   rejected, as are escapes Oniguruma reads as a plain letter (`\y`,
