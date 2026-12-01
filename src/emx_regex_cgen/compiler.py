@@ -8,6 +8,7 @@ explicit dead state.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections import deque
 
 from .parser import (
@@ -130,6 +131,121 @@ def _unicode_property_bytes(
     return result
 
 
+# -- code-point interval helpers (UTF-8 mode character classes) -------------
+
+_MAX_CP = 0x10FFFF
+
+_NOT_CATEGORY = {
+    CATEGORY_NOT_DIGIT: CATEGORY_DIGIT,
+    CATEGORY_NOT_WORD: CATEGORY_WORD,
+    CATEGORY_NOT_SPACE: CATEGORY_SPACE,
+}
+
+# Every code point that has at least one other simple case-fold equivalent.
+_CASED_CPS: list[int] = sorted(
+    cp for cls in _CF_TABLE.values() if len(cls) > 1 for cp in cls
+)
+
+
+def _normalize(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Sort and merge overlapping or adjacent intervals."""
+    out: list[tuple[int, int]] = []
+    for lo, hi in sorted(ivs):
+        if lo > hi:
+            continue
+        if out and lo <= out[-1][1] + 1:
+            if hi > out[-1][1]:
+                out[-1] = (out[-1][0], hi)
+        else:
+            out.append((lo, hi))
+    return out
+
+
+def _set_to_intervals(cps) -> list[tuple[int, int]]:
+    return _normalize([(c, c) for c in cps])
+
+
+def _clip(ivs: list[tuple[int, int]], lo: int, hi: int) -> list[tuple[int, int]]:
+    return [(max(a, lo), min(b, hi)) for a, b in ivs if b >= lo and a <= hi]
+
+
+def _remove_surrogates(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    return _clip(ivs, 0, 0xD7FF) + _clip(ivs, 0xE000, _MAX_CP)
+
+
+def _complement(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Complement normalized *ivs* within all scalar values (no surrogates)."""
+    out: list[tuple[int, int]] = []
+    nxt = 0
+    for lo, hi in ivs:
+        if lo > nxt:
+            out.append((nxt, lo - 1))
+        nxt = max(nxt, hi + 1)
+    if nxt <= _MAX_CP:
+        out.append((nxt, _MAX_CP))
+    return _remove_surrogates(out)
+
+
+def _fold_intervals(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Close normalized *ivs* under simple case folding."""
+    extra: list[tuple[int, int]] = []
+    for lo, hi in ivs:
+        i = bisect_left(_CASED_CPS, lo)
+        while i < len(_CASED_CPS) and _CASED_CPS[i] <= hi:
+            for alt in NFABuilder._case_variants(_CASED_CPS[i]):
+                extra.append((alt, alt))
+            i += 1
+    return _normalize(ivs + extra) if extra else ivs
+
+
+_UTF8_MAX = (0x7F, 0x7FF, 0xFFFF)
+
+
+def _utf8_sequences(lo: int, hi: int) -> list[list[tuple[int, int]]]:
+    """Split code-point interval [lo, hi] into UTF-8 byte-range sequences.
+
+    Each returned sequence is a list of ``(byte_lo, byte_hi)`` ranges such
+    that the concatenation matches exactly the UTF-8 encodings of the code
+    points in the sub-interval (the classic utf8-ranges construction).
+    """
+    out: list[list[tuple[int, int]]] = []
+    todo = [(lo, hi)]
+    while todo:
+        s, e = todo.pop()
+        if s > e:
+            continue
+        split = False
+        for m in _UTF8_MAX:
+            if s <= m < e:
+                todo.append((m + 1, e))
+                todo.append((s, m))
+                split = True
+                break
+        if split:
+            continue
+        n = len(chr(s).encode("utf-8"))
+        for i in range(1, n):
+            mask = (1 << (6 * i)) - 1
+            if s & ~mask != e & ~mask:
+                if s & mask:
+                    todo.append(((s | mask) + 1, e))
+                    todo.append((s, s | mask))
+                    split = True
+                    break
+                if e & mask != mask:
+                    todo.append((e & ~mask, e))
+                    todo.append((s, (e & ~mask) - 1))
+                    split = True
+                    break
+        if split:
+            continue
+        bs = chr(s).encode("utf-8")
+        be = chr(e).encode("utf-8")
+        out.append(list(zip(bs, be)))
+    return out
+
+
+
 # ---------------------------------------------------------------------------
 # NFA builder (Thompson construction)
 # ---------------------------------------------------------------------------
@@ -215,100 +331,35 @@ class NFABuilder:
             return _CF_TABLE.get(lc, frozenset({code}))
         return frozenset({code})
 
-    def _add_utf8_paths(
-        self, src: int, dst: int, excluded_cps: set[int] | None = None
-    ) -> None:
-        """Add transitions for valid multi-byte UTF-8 sequences.
+    def _add_utf8_paths(self, src: int, dst: int) -> None:
+        """Add transitions for every valid multi-byte UTF-8 sequence.
 
-        If *excluded_cps* is given, code-points in that set are skipped.
-        Uses shared intermediate states for compact NFA.
+        Uses shared intermediate states for a compact NFA.
         """
-        if excluded_cps is None:
-            excluded_cps = set()
-
         # -- 2-byte sequences (U+0080 .. U+07FF) --
-        # Group first-bytes by the set of accepted second-bytes so that
-        # first-bytes with identical continuation ranges share one state.
-        groups_2: dict[frozenset[int], list[int]] = {}
+        inter = self._new()
         for first in range(0xC2, 0xE0):
-            acc: set[int] = set()
-            for second in range(0x80, 0xC0):
-                cp = ((first & 0x1F) << 6) | (second & 0x3F)
-                if cp not in excluded_cps:
-                    acc.add(second)
-            if acc:
-                groups_2.setdefault(frozenset(acc), []).append(first)
-        for seconds, firsts in groups_2.items():
-            inter = self._new()
-            for fb in firsts:
-                self._tr(src, fb, inter)
-            for sb in seconds:
-                self._tr(inter, sb, dst)
+            self._tr(src, first, inter)
+        for second in range(0x80, 0xC0):
+            self._tr(inter, second, dst)
 
-        # -- 3-byte sequences (U+0800 .. U+FFFF) --
-        excl_3 = {cp for cp in excluded_cps if 0x0800 <= cp <= 0xFFFF}
-        if not excl_3:
-            # No exclusions – use shared continuation states
-            cont3 = self._new()
-            for b in range(0x80, 0xC0):
-                self._tr(cont3, b, dst)
-            s_e0 = self._new()
-            self._tr(src, 0xE0, s_e0)
-            for sb in range(0xA0, 0xC0):
-                self._tr(s_e0, sb, cont3)
-            s_norm3 = self._new()
-            for fb in list(range(0xE1, 0xED)) + [0xEE, 0xEF]:
-                self._tr(src, fb, s_norm3)
-            for sb in range(0x80, 0xC0):
-                self._tr(s_norm3, sb, cont3)
-            s_ed = self._new()
-            self._tr(src, 0xED, s_ed)
-            for sb in range(0x80, 0xA0):
-                self._tr(s_ed, sb, cont3)
-        else:
-            # Group by (first_byte, second_byte) to find restricted third-bytes
-            excl_map: dict[int, dict[int, set[int]]] = {}
-            for cp in excl_3:
-                fb = ((cp >> 12) & 0x0F) | 0xE0
-                sb = ((cp >> 6) & 0x3F) | 0x80
-                tb = (cp & 0x3F) | 0x80
-                excl_map.setdefault(fb, {}).setdefault(sb, set()).add(tb)
-
-            def _second_range(fb: int) -> range:
-                if fb == 0xE0:
-                    return range(0xA0, 0xC0)
-                if fb == 0xED:
-                    return range(0x80, 0xA0)
-                return range(0x80, 0xC0)
-
-            for fb in range(0xE0, 0xF0):
-                sr = _second_range(fb)
-                if fb not in excl_map:
-                    # No exclusions for this first byte – simple path
-                    inter_fb = self._new()
-                    self._tr(src, fb, inter_fb)
-                    cont = self._new()
-                    for b in range(0x80, 0xC0):
-                        self._tr(cont, b, dst)
-                    for sb in sr:
-                        self._tr(inter_fb, sb, cont)
-                else:
-                    inter_fb = self._new()
-                    self._tr(src, fb, inter_fb)
-                    by_sb = excl_map[fb]
-                    for sb in sr:
-                        if sb in by_sb:
-                            acc_thirds = set(range(0x80, 0xC0)) - by_sb[sb]
-                            if acc_thirds:
-                                inter_sb = self._new()
-                                self._tr(inter_fb, sb, inter_sb)
-                                for tb in acc_thirds:
-                                    self._tr(inter_sb, tb, dst)
-                        else:
-                            cont = self._new()
-                            self._tr(inter_fb, sb, cont)
-                            for tb in range(0x80, 0xC0):
-                                self._tr(cont, tb, dst)
+        # -- 3-byte sequences (U+0800 .. U+FFFF, no surrogates) --
+        cont3 = self._new()
+        for b in range(0x80, 0xC0):
+            self._tr(cont3, b, dst)
+        s_e0 = self._new()
+        self._tr(src, 0xE0, s_e0)
+        for sb in range(0xA0, 0xC0):
+            self._tr(s_e0, sb, cont3)
+        s_norm3 = self._new()
+        for fb in list(range(0xE1, 0xED)) + [0xEE, 0xEF]:
+            self._tr(src, fb, s_norm3)
+        for sb in range(0x80, 0xC0):
+            self._tr(s_norm3, sb, cont3)
+        s_ed = self._new()
+        self._tr(src, 0xED, s_ed)
+        for sb in range(0x80, 0xA0):
+            self._tr(s_ed, sb, cont3)
 
         # -- 4-byte sequences (U+10000 .. U+10FFFF) --
         # Shared continuation state for last two bytes
@@ -334,6 +385,50 @@ class NFABuilder:
         self._tr(src, 0xF4, s_f4)
         for sb in range(0x80, 0x90):
             self._tr(s_f4, sb, cont4_mid)
+
+    def _add_utf8_intervals(
+        self, src: int, dst: int, intervals: list[tuple[int, int]]
+    ) -> None:
+        """Add transitions accepting the non-ASCII code points in *intervals*.
+
+        Each interval is split into UTF-8 byte-range sequences.  Sequences
+        share prefix states (a trie keyed by byte range) and trailing
+        ``[80-BF]`` continuation states, which keeps the NFA small.
+        """
+        tails: list[int] = [dst]
+        trie: dict[tuple[int, int, int], int] = {}
+
+        def tail(k: int) -> int:
+            # State that consumes exactly k continuation bytes, then is at dst.
+            while len(tails) <= k:
+                s = self._new()
+                for b in range(0x80, 0xC0):
+                    self._tr(s, b, tails[-1])
+                tails.append(s)
+            return tails[k]
+
+        for lo, hi in intervals:
+            for seq in _utf8_sequences(lo, hi):
+                k = 0
+                while k < len(seq) - 1 and seq[-1 - k] == (0x80, 0xBF):
+                    k += 1
+                head = seq[: len(seq) - k]
+                cur = src
+                for i, (blo, bhi) in enumerate(head):
+                    if i == len(head) - 1:
+                        nxt = tail(k)
+                        for b in range(blo, bhi + 1):
+                            self._tr(cur, b, nxt)
+                    else:
+                        key = (cur, blo, bhi)
+                        nxt = trie.get(key)
+                        if nxt is None:
+                            nxt = self._new()
+                            trie[key] = nxt
+                            for b in range(blo, bhi + 1):
+                                self._tr(cur, b, nxt)
+                        cur = nxt
+
 
     def _char_set(self, items: list) -> set[int]:
         """Resolve an ``IN`` item list to a set of byte values.
@@ -383,159 +478,6 @@ class NFABuilder:
         if negate:
             chars = set(range(byte_limit)) - chars
         return chars
-
-    def _excluded_cps(self, items: list) -> set[int]:
-        """Collect non-ASCII code-points *excluded* by a negated IN list.
-
-        When case-insensitive, also includes non-ASCII case-fold equivalents
-        of excluded ASCII characters (e.g. 's' → U+017F LONG S).
-        """
-        cps: set[int] = set()
-        for op, value in items:
-            if op == LITERAL:
-                if self.case_insensitive:
-                    for alt in self._case_variants(value):
-                        if alt >= 128:
-                            cps.add(alt)
-                elif value >= 128:
-                    cps.add(value)
-            elif op == RANGE:
-                lo, hi = value
-                for c in range(lo, min(hi + 1, 0x800)):
-                    if self.case_insensitive:
-                        for alt in self._case_variants(c):
-                            if alt >= 128:
-                                cps.add(alt)
-                    elif c >= 128:
-                        cps.add(c)
-            elif op == UNICODE_PROPERTY:
-                prop_name, prop_negate = value
-                if not prop_negate:
-                    # Items listed in the property are excluded when the
-                    # whole class is negated.
-                    for lo, hi in _resolve_property(prop_name):
-                        for c in range(max(lo, 128), min(hi + 1, 0x110000)):
-                            cps.add(c)
-        return cps
-
-    def _non_ascii_codes(self, items: list) -> set[int]:
-        """Collect non-ASCII code-points from an ``IN`` item list.
-
-        For case-insensitive mode, also includes non-ASCII case-fold
-        equivalents of ASCII characters in the class.
-        """
-        codes: set[int] = set()
-        negate = False
-        for op, value in items:
-            if op == NEGATE:
-                negate = True
-            elif op == LITERAL:
-                if value > 127:
-                    codes.add(value)
-                if self.case_insensitive:
-                    for alt in self._case_variants(value):
-                        if alt > 127:
-                            codes.add(alt)
-            elif op == RANGE:
-                lo, hi = value
-                for c in range(max(lo, 128), min(hi + 1, 0x800)):
-                    codes.add(c)
-                if self.case_insensitive:
-                    for c in range(lo, min(hi + 1, 128)):
-                        for alt in self._case_variants(c):
-                            if alt > 127:
-                                codes.add(alt)
-            elif op == UNICODE_PROPERTY:
-                prop_name, prop_negate = value
-                if not prop_negate:
-                    for rlo, rhi in _resolve_property(prop_name):
-                        for c in range(max(rlo, 128), min(rhi + 1, 0x800)):
-                            codes.add(c)
-        # Negation handled separately via _add_utf8_paths
-        if negate:
-            return set()
-        return codes
-
-    def _add_3byte_range(self, src: int, dst: int, lo: int, hi: int) -> None:
-        """Add NFA transitions accepting 3-byte UTF-8 code points in [lo, hi].
-
-        Surrogates (U+D800–U+DFFF) are automatically excluded.
-        """
-        lo = max(lo, 0x800)
-        hi = min(hi, 0xFFFF)
-        if lo > hi:
-            return
-        # Split around surrogates [0xD800, 0xDFFF]
-        if lo <= 0xD7FF:
-            self._add_3byte_range_segment(src, dst, lo, min(hi, 0xD7FF))
-        if hi >= 0xE000:
-            self._add_3byte_range_segment(src, dst, max(lo, 0xE000), hi)
-
-    def _add_3byte_range_segment(self, src: int, dst: int, lo: int, hi: int) -> None:
-        """Add 3-byte UTF-8 NFA transitions for [lo, hi] (no surrogate check)."""
-        if lo > hi:
-            return
-        lo_b1 = ((lo >> 12) & 0x0F) | 0xE0
-        hi_b1 = ((hi >> 12) & 0x0F) | 0xE0
-        for b1 in range(lo_b1, hi_b1 + 1):
-            cp_b1_base = (b1 & 0x0F) << 12
-            sub_lo = max(lo, cp_b1_base)
-            sub_hi = min(hi, cp_b1_base | 0xFFF)
-            if sub_lo > sub_hi:
-                continue
-            lo_b2 = ((sub_lo >> 6) & 0x3F) | 0x80
-            hi_b2 = ((sub_hi >> 6) & 0x3F) | 0x80
-            inter_b1 = self._new()
-            self._tr(src, b1, inter_b1)
-            for b2 in range(lo_b2, hi_b2 + 1):
-                cp_b2_base = cp_b1_base | ((b2 & 0x3F) << 6)
-                sub2_lo = max(sub_lo, cp_b2_base)
-                sub2_hi = min(sub_hi, cp_b2_base | 0x3F)
-                lo_b3 = (sub2_lo & 0x3F) | 0x80
-                hi_b3 = (sub2_hi & 0x3F) | 0x80
-                inter_b2 = self._new()
-                self._tr(inter_b1, b2, inter_b2)
-                for b3 in range(lo_b3, hi_b3 + 1):
-                    self._tr(inter_b2, b3, dst)
-
-    def _add_4byte_range(self, src: int, dst: int, lo: int, hi: int) -> None:
-        """Add NFA transitions accepting 4-byte UTF-8 code points in [lo, hi]."""
-        lo = max(lo, 0x10000)
-        hi = min(hi, 0x10FFFF)
-        if lo > hi:
-            return
-        lo_b1 = ((lo >> 18) & 0x07) | 0xF0
-        hi_b1 = ((hi >> 18) & 0x07) | 0xF0
-        for b1 in range(lo_b1, hi_b1 + 1):
-            cp_b1_base = (b1 & 0x07) << 18
-            sub_lo = max(lo, cp_b1_base)
-            sub_hi = min(hi, cp_b1_base | 0x3FFFF)
-            if sub_lo > sub_hi:
-                continue
-            lo_b2 = ((sub_lo >> 12) & 0x3F) | 0x80
-            hi_b2 = ((sub_hi >> 12) & 0x3F) | 0x80
-            inter_b1 = self._new()
-            self._tr(src, b1, inter_b1)
-            for b2 in range(lo_b2, hi_b2 + 1):
-                cp_b2_base = cp_b1_base | ((b2 & 0x3F) << 12)
-                sub2_lo = max(sub_lo, cp_b2_base)
-                sub2_hi = min(sub_hi, cp_b2_base | 0xFFF)
-                if sub2_lo > sub2_hi:
-                    continue
-                lo_b3 = ((sub2_lo >> 6) & 0x3F) | 0x80
-                hi_b3 = ((sub2_hi >> 6) & 0x3F) | 0x80
-                inter_b2 = self._new()
-                self._tr(inter_b1, b2, inter_b2)
-                for b3 in range(lo_b3, hi_b3 + 1):
-                    cp_b3_base = cp_b2_base | ((b3 & 0x3F) << 6)
-                    sub3_lo = max(sub2_lo, cp_b3_base)
-                    sub3_hi = min(sub2_hi, cp_b3_base | 0x3F)
-                    lo_b4 = (sub3_lo & 0x3F) | 0x80
-                    hi_b4 = (sub3_hi & 0x3F) | 0x80
-                    inter_b3 = self._new()
-                    self._tr(inter_b2, b3, inter_b3)
-                    for b4 in range(lo_b4, hi_b4 + 1):
-                        self._tr(inter_b3, b4, dst)
 
     # -- fragment builders ---------------------------------------------------
 
@@ -653,7 +595,11 @@ class NFABuilder:
             if b not in excluded_ascii:
                 self._tr(s0, b, s1)
         # Accept multi-byte UTF-8 except excluded code-points
-        self._add_utf8_paths(s0, s1, excluded_cps=excluded_nonascii)
+        if excluded_nonascii:
+            excl = _set_to_intervals(excluded_nonascii)
+            self._add_utf8_intervals(s0, s1, _clip(_complement(excl), 0x80, 0x10FFFF))
+        else:
+            self._add_utf8_paths(s0, s1)
         return s0, s1
 
     def _any(self) -> tuple[int, int]:
@@ -680,58 +626,58 @@ class NFABuilder:
 
     def _in(self, items: list) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
-        negate = any(op == NEGATE for op, _ in items)
-        # Byte transitions (all 256 in bytes mode, ASCII only in UTF-8 mode)
-        for b in self._char_set(items):
-            self._tr(s0, b, s1)
-        if not self.bytes_mode:
-            if negate:
-                # Add multi-byte UTF-8 paths for non-excluded code points
-                self._add_utf8_paths(s0, s1, excluded_cps=self._excluded_cps(items))
-            else:
-                # Add multi-byte UTF-8 paths for included non-ASCII code points
-                for code in self._non_ascii_codes(items):
-                    self._add_char(s0, code, s1)
-                # Handle 3-byte and 4-byte code-point ranges not covered above
-                for op, value in items:
-                    if op == RANGE:
-                        lo, hi = value
-                        if hi >= 0x800:
-                            self._add_3byte_range(s0, s1, lo, hi)
-                        if hi >= 0x10000:
-                            self._add_4byte_range(s0, s1, lo, hi)
-                    elif op == UNICODE_PROPERTY:
-                        prop_name, prop_negate = value
-                        if prop_negate:
-                            # Per-item negation: accept all non-ASCII EXCEPT the
-                            # property's code points.
-                            exc: set[int] = set()
-                            for rlo, rhi in _resolve_property(prop_name):
-                                for c in range(max(rlo, 128), min(rhi + 1, 0x110000)):
-                                    exc.add(c)
-                            self._add_utf8_paths(s0, s1, excluded_cps=exc)
-                        else:
-                            for rlo, rhi in _resolve_property(prop_name):
-                                if rhi >= 0x800:
-                                    self._add_3byte_range(s0, s1, rlo, rhi)
-                                if rhi >= 0x10000:
-                                    self._add_4byte_range(s0, s1, rlo, rhi)
-                # NOT-categories (e.g. \S, \D, \W) implicitly include all non-ASCII
-                if self._needs_utf8_accept(items):
-                    self._add_utf8_paths(s0, s1)
+        if self.bytes_mode:
+            for b in self._char_set(items):
+                self._tr(s0, b, s1)
+            return s0, s1
+        # UTF-8 mode: resolve the whole class to code-point intervals, then
+        # emit ASCII bytes directly and everything else as UTF-8 sequences.
+        ivs = self._class_intervals(items)
+        for lo, hi in ivs:
+            if lo > 0x7F:
+                break
+            for b in range(lo, min(hi, 0x7F) + 1):
+                self._tr(s0, b, s1)
+        self._add_utf8_intervals(s0, s1, _clip(ivs, 0x80, 0x10FFFF))
         return s0, s1
 
-    @staticmethod
-    def _needs_utf8_accept(items: list) -> bool:
-        """Return True if any item implicitly accepts non-ASCII characters."""
+    def _class_intervals(self, items: list) -> list[tuple[int, int]]:
+        """Resolve a UTF-8 mode ``IN`` item list to sorted code-point intervals.
+
+        Follows re2: with case folding, every item is folded first; negated
+        items (``\\P{..}``, ``\\D``, ``\\W``, ``\\S``) and the class itself are
+        complemented after folding.  Surrogates are never included.
+        """
+        fold = self.case_insensitive
+        negate = False
+        acc: list[tuple[int, int]] = []
         for op, value in items:
-            if op == CATEGORY and value in (
-                CATEGORY_NOT_DIGIT,
-                CATEGORY_NOT_WORD,
-                CATEGORY_NOT_SPACE,
-            ):
-                return True
-        return False
+            if op == NEGATE:
+                negate = True
+                continue
+            item_negate = False
+            if op == LITERAL:
+                ivs = [(value, value)]
+            elif op == RANGE:
+                ivs = [value]
+            elif op == CATEGORY:
+                if value in _NOT_CATEGORY:
+                    value = _NOT_CATEGORY[value]
+                    item_negate = True
+                ivs = _set_to_intervals(_category_bytes(value))
+            elif op == UNICODE_PROPERTY:
+                prop_name, item_negate = value
+                ivs = list(_resolve_property(prop_name))
+            else:
+                continue
+            ivs = _normalize(ivs)
+            if fold:
+                ivs = _fold_intervals(ivs)
+            if item_negate:
+                ivs = _complement(ivs)
+            acc.extend(ivs)
+        acc = _normalize(acc)
+        return _complement(acc) if negate else _remove_surrogates(acc)
 
     def _branch(self, val) -> tuple[int, int]:
         _, branches = val

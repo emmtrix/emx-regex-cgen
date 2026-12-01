@@ -44,3 +44,67 @@ def test_re2_compat_features(
 
 def test_pcaret_unicode_property_compiles() -> None:
     generate(r"\p{^Lu}", flags="i")
+
+
+# Character classes whose UTF-8 automaton must exclude or fold non-ASCII
+# code points: negated classes over 3- and 4-byte UTF-8 (astral planes),
+# negated items inside negated classes, and case folding of ranges and
+# properties.  Expected values were taken from re2.
+@pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+@pytest.mark.parametrize(
+    "pattern,flags,input_data,expected",
+    [
+        (r"[^\p{S}]", "", "\U0001F642", False),
+        (r"[^\p{S}]", "", "a", True),
+        (r"\P{S}", "", "\U0001F642", False),
+        (r"\P{L}", "", "\U0001D400", False),
+        (r"\P{L}", "", "\U0001F642", True),
+        (r"[a\P{L}]", "", "\U00010400", False),
+        (r"[^\p{N}]", "", "\U0001D7D9", False),
+        (r"[^一-龥]", "", "中", False),
+        (r"[^一-龥]", "", "a", True),
+        (r"[^\x{800}-\x{FFFF}]", "", "ु", False),
+        (r"[^\x{800}-\x{FFFF}]", "", "߿", True),
+        (r"[^\x{1F600}-\x{1F64F}]", "", "\U0001F642", False),
+        (r"[^\x{1F600}-\x{1F64F}]", "", "\U0001F680", True),
+        ("[^\U0001F642]", "", "\U0001F642", False),
+        ("[^\U0001F642]", "", "\U0001F680", True),
+        (r"[^\x{10000}-\x{10FFFF}]", "", "\U00010000", False),
+        (r"[^\x{10000}-\x{10FFFF}]", "", "￿", True),
+        (r"[^\P{L}]", "", "é", True),
+        (r"[^\P{L}]", "", " ", False),
+        (r"[^\S]", "", "é", False),
+        (r"[^\S]", "", "\t", True),
+        (r"[^\D]", "", "٣", False),
+        (r"[^\W]", "", "ä", False),
+        (r"[^\x{10400}]", "i", "\U00010428", False),
+        (r"[^\x{10400}]", "i", "a", True),
+        (r"\p{Lu}", "i", "a", True),
+        (r"\P{Lu}", "i", "a", False),
+        (r"[^\p{Lu}]", "i", "a", False),
+        (r"[Ⰰ-Ⱞ]", "i", "ⰰ", True),
+        (r"[^Ⰰ-Ⱞ]", "i", "ⰰ", False),
+        (r"[^k]", "i", "K", False),
+        (r"\W", "i", "ſ", False),
+        # Alternatives of the DeepSeek-V3 and cl100k pre-tokenizer regexes.
+        (r"[^\r\n\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+", "", "\U0001F642we", False),
+        (r"[^\r\n\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+", "", " we", True),
+        (r"[^\r\n\p{L}\p{N}]?\p{L}+", "", "\U0001D400bc", True),
+        (r"[^\r\n\p{L}\p{N}]?\p{L}+", "", "\U0001F642bc", True),
+    ],
+)
+def test_utf8_class_complement_and_folding(
+    pattern: str,
+    flags: str,
+    input_data: str,
+    expected: bool,
+    engine: str,
+    tmp_path: Path,
+) -> None:
+    try:
+        exe = build_matcher(pattern, tmp_path, flags=flags, engine=engine)
+    except ValueError as exc:
+        if engine == "bitnfa" and "positions (limit:" in str(exc):
+            pytest.skip(str(exc))
+        raise
+    assert run_matcher(exe, input_data, tmp_path) is expected
