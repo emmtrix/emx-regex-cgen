@@ -314,7 +314,7 @@ static const uint8_t regex_alphabet[256] = { /* byte → class */ };
 
 static const uint8_t regex_transitions[6][5] = {
     /* states 0, 6 */ { 0 },
-    /* state 1 */ { [2] = 4 },
+    /* state 1 */ { [2] = 2 },
     ...
 };
 

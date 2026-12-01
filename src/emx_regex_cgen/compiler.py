@@ -10,6 +10,7 @@ from __future__ import annotations
 from bisect import bisect_left
 from collections import deque
 from functools import cache
+from types import MappingProxyType
 
 from .parser import (
     ANY,
@@ -96,7 +97,7 @@ def _is_surrogate(code: int) -> bool:
 
 
 @cache
-def _casefold_table() -> dict[str, frozenset[int]]:
+def _casefold_table() -> MappingProxyType[str, frozenset[int]]:
     """Build a lookup: fold-key → set of code-points in the same class.
 
     Uses ``str.casefold()`` for single-character folds and falls back to
@@ -115,8 +116,7 @@ def _casefold_table() -> dict[str, frozenset[int]]:
             lc = ch.lower()
             if len(lc) == 1:
                 table.setdefault(lc, set()).add(cp)
-    return {k: frozenset(v) for k, v in table.items()}
-
+    return MappingProxyType({k: frozenset(v) for k, v in table.items()})
 
 
 def _category_bytes(cat: int) -> frozenset[int]:
@@ -162,11 +162,12 @@ _NOT_CATEGORY = {
     CATEGORY_NOT_SPACE: CATEGORY_SPACE,
 }
 
+
 @cache
-def _cased_cps() -> list[int]:
+def _cased_cps() -> tuple[int, ...]:
     """Every code point that has at least one other simple case-fold
     equivalent, sorted."""
-    return sorted(cp for cls in _casefold_table().values() if len(cls) > 1 for cp in cls)
+    return tuple(sorted(cp for cls in _casefold_table().values() if len(cls) > 1 for cp in cls))
 
 
 def _normalize(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
