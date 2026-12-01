@@ -42,15 +42,17 @@ from .parser import (
     NEGATE,
     RANGE,
     REPEAT,
+    UNICODE_CLASSES,
     UNICODE_PROPERTY,
 )
 from .parser import (
     parse as _parse_regex,
 )
+from .unicode_data import WHITE_SPACE as _WHITE_SPACE
 from .unicode_data import resolve_property as _resolve_property
 
-# Limit to prevent runaway DFA construction
-_MAX_DFA_STATES = 10_000
+# Default limit to prevent runaway DFA construction (``max_dfa_states``).
+MAX_DFA_STATES = 10_000
 
 # Limit for bit-parallel NFA (generated table is positions × 256 entries)
 _MAX_BITNFA_POSITIONS = 256
@@ -71,7 +73,7 @@ def check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
 
 
 class DFAStateLimitExceeded(ValueError):
-    """The subset construction would need more than ``_MAX_DFA_STATES`` states.
+    """The subset construction would need more than ``max_dfa_states`` states.
 
     :func:`~emx_regex_cgen.generate` with ``engine="auto"`` catches it and
     falls back to the bit-parallel NFA engine.
@@ -389,6 +391,7 @@ class NFABuilder:
         case_insensitive: bool = False,
         dot_all: bool = False,
         bytes_mode: bool = False,
+        unicode_classes: bool = False,
     ):
         self._next: int = 0
         self.transitions: dict[tuple[int, int], set[int]] = {}
@@ -399,6 +402,7 @@ class NFABuilder:
         self.case_insensitive = case_insensitive
         self.dot_all = dot_all
         self.bytes_mode = bytes_mode
+        self.unicode_classes = unicode_classes
 
     # -- state helpers -------------------------------------------------------
 
@@ -728,6 +732,15 @@ class NFABuilder:
         self._add_utf8_intervals(s0, s1, _clip(ivs, 0x80, 0x10FFFF))
         return s0, s1
 
+    def _category_intervals(self, cat) -> list[tuple[int, int]]:
+        """Code-point intervals of a positive ``\\d`` / ``\\s`` / ``\\w``."""
+        if self.unicode_classes:
+            if cat == CATEGORY_DIGIT:
+                return list(_resolve_property("Nd"))
+            if cat == CATEGORY_SPACE:
+                return list(_WHITE_SPACE)
+        return _set_to_intervals(_category_bytes(cat))
+
     def _class_intervals(self, items: list) -> list[tuple[int, int]]:
         """Resolve a UTF-8 mode ``IN`` item list to sorted code-point intervals.
 
@@ -751,7 +764,7 @@ class NFABuilder:
                 if value in _NOT_CATEGORY:
                     value = _NOT_CATEGORY[value]
                     item_negate = True
-                ivs = _set_to_intervals(_category_bytes(value))
+                ivs = self._category_intervals(value)
             elif op == UNICODE_PROPERTY:
                 prop_name, item_negate = value
                 ivs = list(_resolve_property(prop_name))
@@ -894,7 +907,9 @@ def _cond_eps_closure(
     return frozenset(closure)
 
 
-def _nfa_to_dfa(builder: NFABuilder, start: int, accept: int) -> dict:
+def _nfa_to_dfa(
+    builder: NFABuilder, start: int, accept: int, max_states: int = MAX_DFA_STATES
+) -> dict:
     r"""NFA→DFA subset construction.
 
     Each DFA state encodes *(frozenset of NFA states, previous context)*,
@@ -949,9 +964,9 @@ def _nfa_to_dfa(builder: NFABuilder, start: int, accept: int) -> dict:
                 continue
             nxt_key = (_epsilon_closure(nxt_nfa, eps), prev_class[ctx])
             if nxt_key not in dfa_map:
-                if counter >= _MAX_DFA_STATES:
+                if counter >= max_states:
                     raise DFAStateLimitExceeded(
-                        f"DFA state limit exceeded ({_MAX_DFA_STATES})"
+                        f"DFA state limit exceeded ({max_states})"
                     )
                 dfa_map[nxt_key] = counter
                 counter += 1
@@ -1153,10 +1168,15 @@ def _renumber(dfa: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 def _build_nfa(
-    pattern: str, flags: str = "", encoding: str = "utf8"
+    pattern: str,
+    flags: str = "",
+    encoding: str = "utf8",
+    unicode_classes: bool = False,
 ) -> tuple[NFABuilder, int, int]:
     """Shared front-end: parse *pattern* and build a Thompson NFA."""
     check_choice("encoding", encoding, ENCODINGS)
+    if unicode_classes and encoding == "bytes":
+        raise ValueError("unicode_classes requires encoding='utf8'")
     re_flags = 0
     ci = False
     da = False
@@ -1177,15 +1197,37 @@ def _build_nfa(
         # Note: 'x' (verbose) is intentionally NOT mapped to VERBOSE.
         # re2 does not support verbose mode; the flag is a PCRE2 test
         # directive that we ignore.
+    if unicode_classes:
+        re_flags |= UNICODE_CLASSES
 
     parsed = _parse_regex(pattern, re_flags)
 
-    builder = NFABuilder(case_insensitive=ci, dot_all=da, bytes_mode=(encoding == "bytes"))
+    builder = NFABuilder(
+        case_insensitive=ci,
+        dot_all=da,
+        bytes_mode=(encoding == "bytes"),
+        unicode_classes=unicode_classes,
+    )
     start, accept = builder.build(parsed)
     return builder, start, accept
 
 
-def compile_regex(pattern: str, flags: str = "", encoding: str = "utf8") -> dict:
+def check_max_dfa_states(value: int) -> None:
+    """Validate the ``max_dfa_states`` option."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError("max_dfa_states must be an int")
+    if value < 1:
+        raise ValueError("max_dfa_states must be at least 1")
+
+
+def compile_regex(
+    pattern: str,
+    flags: str = "",
+    encoding: str = "utf8",
+    *,
+    unicode_classes: bool = False,
+    max_dfa_states: int = MAX_DFA_STATES,
+) -> dict:
     """Compile *pattern* to a minimised, renumbered DFA.
 
     Returns a dict with ``num_states``, ``initial``, ``accept``, and
@@ -1198,10 +1240,19 @@ def compile_regex(pattern: str, flags: str = "", encoding: str = "utf8") -> dict
         one Unicode code point and character classes are Unicode-aware.
         ``"bytes"`` uses pure byte semantics: ``.`` matches one arbitrary
         byte and all literals/classes operate on raw byte values (0-255).
+    unicode_classes:
+        Give ``\\d`` and ``\\s`` their Unicode meaning (general category Nd
+        and the White_Space property), as Hugging Face tokenizers do.
+        ``\\w``, ``\\b`` and POSIX classes are rejected in this mode.
+        Requires ``encoding="utf8"``.
+    max_dfa_states:
+        Abort with :class:`DFAStateLimitExceeded` when the subset
+        construction needs more states than this.
     """
-    builder, start, accept = _build_nfa(pattern, flags, encoding)
+    check_max_dfa_states(max_dfa_states)
+    builder, start, accept = _build_nfa(pattern, flags, encoding, unicode_classes)
 
-    dfa = _nfa_to_dfa(builder, start, accept)
+    dfa = _nfa_to_dfa(builder, start, accept, max_dfa_states)
     dfa = _add_dead_state(dfa)
     dfa = _minimize_dfa(dfa)
     dfa = _renumber(dfa)
@@ -1460,7 +1511,13 @@ def _reduce_to_position_nfa_assertions(
     return _prune_positions(initial_bits, accept_bits, trans_masks)
 
 
-def compile_nfa(pattern: str, flags: str = "", encoding: str = "utf8") -> dict:
+def compile_nfa(
+    pattern: str,
+    flags: str = "",
+    encoding: str = "utf8",
+    *,
+    unicode_classes: bool = False,
+) -> dict:
     """Compile *pattern* to NFA data for bit-parallel simulation.
 
     The Thompson NFA is first reduced to a position NFA (Glushkov-
@@ -1475,8 +1532,10 @@ def compile_nfa(pattern: str, flags: str = "", encoding: str = "utf8") -> dict:
     * ``accept`` – Python int bitset for the accept position.
     * ``trans_masks`` – list of length *num_positions*; each entry is a
       ``dict[int, int]`` mapping byte values to destination bitsets.
+
+    *encoding* and *unicode_classes* are as for :func:`compile_regex`.
     """
-    builder, start, accept = _build_nfa(pattern, flags, encoding)
+    builder, start, accept = _build_nfa(pattern, flags, encoding, unicode_classes)
 
     if builder.has_assertions:
         nfa = _reduce_to_position_nfa_assertions(builder, start, accept)

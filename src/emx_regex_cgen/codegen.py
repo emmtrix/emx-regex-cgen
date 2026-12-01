@@ -5,16 +5,18 @@ from __future__ import annotations
 from .c_util import (
     byte_designator,
     check_prefix,
-    comment_text,
     includes,
     main_function,
     metadata_comment,
+    pattern_fields,
     uint_type,
 )
 from .compiler import (
     ENCODINGS,
+    MAX_DFA_STATES,
     DFAStateLimitExceeded,
     check_choice,
+    check_max_dfa_states,
     compile_nfa,
     compile_regex,
 )
@@ -66,6 +68,7 @@ def generate_c_code(
     flags: str = "",
     encoding: str = "utf8",
     early_exit: bool = False,
+    unicode_classes: bool = False,
 ) -> GeneratedCode:
     """Emit C code for a table-driven DFA matcher."""
     check_prefix(prefix)
@@ -169,11 +172,7 @@ def generate_c_code(
 
     fields: list[tuple[str, str]] = []
     if pattern is not None:
-        fields += [
-            ("regex", f'"{comment_text(pattern)}"'),
-            ("flags", f'"{comment_text(flags)}"'),
-            ("encoding", encoding),
-        ]
+        fields += pattern_fields(pattern, flags, encoding, unicode_classes)
     fields += [
         ("alphabet-compression", "yes" if do_alphabet else "no"),
         ("row-deduplication", "yes" if do_dedup else "no"),
@@ -220,12 +219,18 @@ def generate(
     alphabet_compression: str = "auto",
     size_threshold: int = 8192,
     early_exit: bool = False,
+    unicode_classes: bool = False,
+    max_dfa_states: int = MAX_DFA_STATES,
 ) -> GeneratedCode:
     """High-level API: compile *pattern* and return generated C code.
 
     When *engine* is ``"auto"`` (the default) the DFA backend is tried first.
-    If DFA compilation fails because the state limit is exceeded, the
-    bit-parallel NFA backend is used as a fallback.
+    If DFA compilation fails because it needs more than *max_dfa_states*
+    states, the bit-parallel NFA backend is used as a fallback.
+
+    *unicode_classes* gives ``\\d`` and ``\\s`` their Unicode meaning
+    (general category Nd and the White_Space property), as Hugging Face
+    tokenizers do; ``\\w``, ``\\b`` and POSIX classes are then rejected.
 
     Raises :class:`ValueError` for an invalid option and
     :class:`~emx_regex_cgen.PatternError` for an invalid pattern.
@@ -233,11 +238,16 @@ def generate(
     check_choice("engine", engine, ENGINES)
     check_choice("encoding", encoding, ENCODINGS)
     check_prefix(prefix)
+    check_max_dfa_states(max_dfa_states)
+    if unicode_classes and encoding == "bytes":
+        raise ValueError("unicode_classes requires encoding='utf8'")
 
     def bitnfa() -> GeneratedCode:
         from .codegen_bitnfa import generate_bitnfa_c_code
 
-        nfa = compile_nfa(pattern, flags, encoding=encoding)
+        nfa = compile_nfa(
+            pattern, flags, encoding=encoding, unicode_classes=unicode_classes
+        )
         return generate_bitnfa_c_code(
             nfa,
             prefix=prefix,
@@ -245,12 +255,19 @@ def generate(
             pattern=pattern,
             flags=flags,
             encoding=encoding,
+            unicode_classes=unicode_classes,
         )
 
     if engine == "bitnfa":
         return bitnfa()
     try:
-        dfa = compile_regex(pattern, flags, encoding=encoding)
+        dfa = compile_regex(
+            pattern,
+            flags,
+            encoding=encoding,
+            unicode_classes=unicode_classes,
+            max_dfa_states=max_dfa_states,
+        )
     except DFAStateLimitExceeded:
         if engine != "auto":
             raise
@@ -266,4 +283,5 @@ def generate(
         flags=flags,
         encoding=encoding,
         early_exit=early_exit,
+        unicode_classes=unicode_classes,
     )

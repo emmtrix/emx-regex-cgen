@@ -41,7 +41,7 @@ Regex pattern (string)
         ▼
   Thompson NFA ─────────────────┐
         │                       │  engine "bitnfa", or "auto" when
-        ▼                       │  the DFA exceeds 10 000 states
+        ▼                       │  the DFA exceeds max_dfa_states
   Subset-construction DFA       ▼
         │                 Position NFA (≤ 256 positions)
         ▼                       │

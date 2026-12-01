@@ -84,6 +84,24 @@ def main_function(func_name: str) -> str:
     ])
 
 
+def pattern_fields(
+    pattern: str, flags: str, encoding: str, unicode_classes: bool
+) -> list[tuple[str, str]]:
+    """Metadata fields that describe the compiled pattern and its options.
+
+    ``unicode-classes`` appears only when enabled, so output for the default
+    options is unchanged.
+    """
+    fields = [
+        ("regex", f'"{comment_text(pattern)}"'),
+        ("flags", f'"{comment_text(flags)}"'),
+        ("encoding", encoding),
+    ]
+    if unicode_classes:
+        fields.append(("unicode-classes", "yes"))
+    return fields
+
+
 def metadata_comment(fields: list[tuple[str, str]]) -> list[str]:
     """Format ``key: value`` lines as a C block comment with aligned values."""
     if len(fields) == 1:

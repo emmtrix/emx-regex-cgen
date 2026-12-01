@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from tests._support import build_matcher, run_matcher
-from tests.suites import format_exception
+from tests.suites import CODEGEN_SUITES, format_exception
 
 _RE_NFA_POS = re.compile(r"NFA has \d+ positions")
 
@@ -53,7 +53,9 @@ def test_fullmatch(
     expected_error = codegen_errors.get((suite, engine, case_idx))
 
     try:
-        exe = build_matcher(pattern, tmp_path, flags=flags, engine=engine)
+        exe = build_matcher(
+            pattern, tmp_path, flags=flags, engine=engine, **CODEGEN_SUITES[suite].options
+        )
     except Exception as exc:
         actual_error = format_exception(exc)
         if expected_error is None:

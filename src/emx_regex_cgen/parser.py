@@ -31,6 +31,9 @@ IGNORECASE = 1
 MULTILINE = 2
 DOTALL = 4
 VERBOSE = 8
+# Unicode \d / \s (HF tokenizers, Oniguruma); \w, \b and POSIX classes
+# are rejected under it because their Unicode meaning differs between engines.
+UNICODE_CLASSES = 16
 
 
 # POSIX bracket classes ``[:name:]`` (ASCII only, as in re2).
@@ -626,6 +629,7 @@ class _Parser:
         ranges = _POSIX_CLASSES.get(name)
         if ranges is None:
             raise self._error(f"unknown POSIX class [:{name}:]", match.start())
+        self._check_ascii_only(f"[:{name}:]", match.start())
         self.pos = match.end()
         items: list = [(NEGATE, None)] if negate else []
         items.extend((RANGE, r) for r in ranges)
@@ -649,10 +653,9 @@ class _Parser:
             return (CATEGORY, CATEGORY_DIGIT)
         if ch == "D":
             return (CATEGORY, CATEGORY_NOT_DIGIT)
-        if ch == "w":
-            return (CATEGORY, CATEGORY_WORD)
-        if ch == "W":
-            return (CATEGORY, CATEGORY_NOT_WORD)
+        if ch in "wW":
+            self._check_ascii_only(f"\\{ch}", esc_pos)
+            return (CATEGORY, CATEGORY_WORD if ch == "w" else CATEGORY_NOT_WORD)
         if ch == "s":
             return (CATEGORY, CATEGORY_SPACE)
         if ch == "S":
@@ -699,20 +702,18 @@ class _Parser:
             return (IN, [(CATEGORY, CATEGORY_DIGIT)])
         if ch == "D":
             return (IN, [(CATEGORY, CATEGORY_NOT_DIGIT)])
-        if ch == "w":
-            return (IN, [(CATEGORY, CATEGORY_WORD)])
-        if ch == "W":
-            return (IN, [(CATEGORY, CATEGORY_NOT_WORD)])
+        if ch in "wW":
+            self._check_ascii_only(f"\\{ch}", esc_pos)
+            return (IN, [(CATEGORY, CATEGORY_WORD if ch == "w" else CATEGORY_NOT_WORD)])
         if ch == "s":
             return (IN, [(CATEGORY, CATEGORY_SPACE)])
         if ch == "S":
             return (IN, [(CATEGORY, CATEGORY_NOT_SPACE)])
 
         # Anchors / boundaries.
-        if ch == "b":
-            return (AT, AT_BOUNDARY)
-        if ch == "B":
-            return (AT, AT_NON_BOUNDARY)
+        if ch in "bB":
+            self._check_ascii_only(f"\\{ch}", esc_pos)
+            return (AT, AT_BOUNDARY if ch == "b" else AT_NON_BOUNDARY)
         if ch == "A":
             return (AT, AT_BEGINNING_STRING)
         if ch == "z":
@@ -763,6 +764,11 @@ class _Parser:
             return (IN, items)
 
         return self._punct_escape(ch, esc_pos)
+
+    def _check_ascii_only(self, what: str, pos: int) -> None:
+        """Reject an ASCII-only construct under :data:`UNICODE_CLASSES`."""
+        if self.flags & UNICODE_CLASSES:
+            raise self._error(f"{what} is not supported with unicode_classes", pos)
 
     def _octal_follows(self) -> bool:
         """True when an octal digit follows (``\\1``–``\\7`` start an octal

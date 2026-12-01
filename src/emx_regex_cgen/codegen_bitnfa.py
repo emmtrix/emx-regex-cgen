@@ -6,10 +6,10 @@ from .c_util import (
     byte_designator,
     byte_literal,
     check_prefix,
-    comment_text,
     includes,
     main_function,
     metadata_comment,
+    pattern_fields,
     uint_type,
 )
 from .result import GeneratedCode
@@ -42,16 +42,18 @@ def _classify_positions(nfa: dict) -> tuple[list[int], dict[int, tuple[int, int]
 
 
 def _metadata(
-    pattern: str | None, flags: str, encoding: str, engine: str
+    pattern: str | None,
+    flags: str,
+    encoding: str,
+    unicode_classes: bool,
+    engine: str,
 ) -> list[str]:
     if pattern is None:
         return metadata_comment([("engine", engine)])
-    return metadata_comment([
-        ("regex", f'"{comment_text(pattern)}"'),
-        ("flags", f'"{comment_text(flags)}"'),
-        ("encoding", encoding),
-        ("engine", engine),
-    ])
+    return metadata_comment(
+        pattern_fields(pattern, flags, encoding, unicode_classes)
+        + [("engine", engine)]
+    )
 
 
 def _emit_single_word(
@@ -64,6 +66,7 @@ def _emit_single_word(
     pattern: str | None,
     flags: str,
     encoding: str,
+    unicode_classes: bool,
 ) -> GeneratedCode:
     initial = nfa["initial"]
     accept = nfa["accept"]
@@ -90,7 +93,7 @@ def _emit_single_word(
         global_lines.append(f"static const {pos_type} {prefix}_trans_{p}[256] = {row_str};")
     globals_str = "\n".join(global_lines)
 
-    match_lines = _metadata(pattern, flags, encoding, f"bitnfa ({state_t})")
+    match_lines = _metadata(pattern, flags, encoding, unicode_classes, f"bitnfa ({state_t})")
 
     func_name = f"{prefix}_match"
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
@@ -129,6 +132,7 @@ def _emit_array_variant(
     pattern: str | None,
     flags: str,
     encoding: str,
+    unicode_classes: bool,
 ) -> GeneratedCode:
     initial = nfa["initial"]
     accept = nfa["accept"]
@@ -164,7 +168,9 @@ def _emit_array_variant(
         )
     globals_str = "\n".join(global_lines)
 
-    match_lines = _metadata(pattern, flags, encoding, f"bitnfa (uint32_t[{num_words}])")
+    match_lines = _metadata(
+        pattern, flags, encoding, unicode_classes, f"bitnfa (uint32_t[{num_words}])"
+    )
 
     func_name = f"{prefix}_match"
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
@@ -221,6 +227,7 @@ def generate_bitnfa_c_code(
     pattern: str | None = None,
     flags: str = "",
     encoding: str = "utf8",
+    unicode_classes: bool = False,
 ) -> GeneratedCode:
     """Emit C code for a bit-parallel NFA matcher."""
     check_prefix(prefix)
@@ -241,6 +248,7 @@ def generate_bitnfa_c_code(
             pattern=pattern,
             flags=flags,
             encoding=encoding,
+            unicode_classes=unicode_classes,
         )
 
     return _emit_single_word(
@@ -252,4 +260,5 @@ def generate_bitnfa_c_code(
         pattern=pattern,
         flags=flags,
         encoding=encoding,
+        unicode_classes=unicode_classes,
     )

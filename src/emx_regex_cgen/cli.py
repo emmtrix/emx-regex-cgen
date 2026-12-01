@@ -50,6 +50,19 @@ def main(argv: list[str] | None = None) -> None:
         help="Input encoding: utf8 (default, Unicode-aware) or bytes (raw byte semantics)",
     )
     parser.add_argument(
+        "--unicode-classes",
+        action="store_true",
+        help="Unicode \\d (Nd) and \\s (White_Space), as in Hugging Face "
+        "tokenizers; rejects \\w, \\b and POSIX classes (utf8 only)",
+    )
+    parser.add_argument(
+        "--max-dfa-states",
+        type=int,
+        default=_DEFAULTS["max_dfa_states"],
+        help="DFA state limit; beyond it engine auto falls back to bitnfa "
+        "and engine dfa fails (default: %(default)s)",
+    )
+    parser.add_argument(
         "--row-dedup",
         choices=MODES,
         default=_DEFAULTS["row_dedup"],
@@ -110,6 +123,8 @@ def main(argv: list[str] | None = None) -> None:
             alphabet_compression=args.alphabet_compression,
             size_threshold=args.size_threshold,
             early_exit=(args.early_exit == "yes"),
+            unicode_classes=args.unicode_classes,
+            max_dfa_states=args.max_dfa_states,
         )
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)

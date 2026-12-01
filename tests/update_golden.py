@@ -51,6 +51,9 @@ CASES: list[tuple[str, str, dict]] = [
     ("flag_multiline.c",       r"[a-z]+",                 {"flags": "m"}),
     ("flag_verbose.c",         r"(?x) [a-z]+ # letters", {"flags": "x"}),
     ("encoding_bytes.c",       r"[\x80-\xff]+",           {"encoding": "bytes"}),
+    ("unicode_classes.c",      r"\s+",                    {"unicode_classes": True}),
+    # 16 DFA states needed: falls back to the bit-parallel NFA.
+    ("max_dfa_states.c",       r"(a|b)*a(a|b)(a|b)(a|b)", {"max_dfa_states": 8}),
     ("prefix.c",               r"[a-z]+",                 {"prefix": "my_matcher"}),
     ("emit_main.c",            r"\d+",                    {"emit_main": True}),
     ("alphabet_compression.c", r"hello",                  {"alphabet_compression": "yes"}),
@@ -79,6 +82,8 @@ CASES: list[tuple[str, str, dict]] = [
      {"engine": "bitnfa", "flags": "x"}),
     ("encoding_bytes_bitnfa.c",   r"[\x80-\xff]+",
      {"engine": "bitnfa", "encoding": "bytes"}),
+    ("unicode_classes_bitnfa.c",  r"\s+",
+     {"engine": "bitnfa", "unicode_classes": True}),
     ("prefix_bitnfa.c",           r"[a-z]+",
      {"engine": "bitnfa", "prefix": "my_matcher"}),
     ("emit_main_bitnfa.c",        r"\d+",
