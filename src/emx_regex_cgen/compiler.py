@@ -15,9 +15,11 @@ from .parser import (
     ANY,
     AT,
     AT_BEGINNING,
+    AT_BEGINNING_LINE,
     AT_BEGINNING_STRING,
     AT_BOUNDARY,
     AT_END,
+    AT_END_LINE,
     AT_END_STRING,
     AT_NON_BOUNDARY,
     BRANCH,
@@ -29,7 +31,6 @@ from .parser import (
     CATEGORY_NOT_WORD,
     CATEGORY_SPACE,
     CATEGORY_WORD,
-    FLAGS,
     IN,
     LITERAL,
     MAX_REPEAT,
@@ -250,6 +251,112 @@ def _utf8_sequences(lo: int, hi: int) -> list[list[tuple[int, int]]]:
 # NFA builder (Thompson construction)
 # ---------------------------------------------------------------------------
 
+# -- zero-width assertions ---------------------------------------------------
+#
+# An assertion is checked between two symbols.  The symbol before the
+# position and the one after it each fall into one of these contexts;
+# _CTX_EDGE is the start of input (before) or the end of input (after).
+
+_CTX_EDGE = 0
+_CTX_NL = 1
+_CTX_WORD = 2
+_CTX_OTHER = 3
+_ALL_CTXS = (_CTX_EDGE, _CTX_NL, _CTX_WORD, _CTX_OTHER)
+_BYTE_CTXS = (_CTX_NL, _CTX_WORD, _CTX_OTHER)
+
+# Parser anchor -> assertion kind.
+_ASSERTION_KIND = {
+    AT_BEGINNING: "A",
+    AT_BEGINNING_STRING: "A",
+    AT_END: "z",
+    AT_END_STRING: "z",
+    AT_BEGINNING_LINE: "^m",
+    AT_END_LINE: "$m",
+    AT_BOUNDARY: "b",
+    AT_NON_BOUNDARY: "B",
+}
+_START_KINDS = frozenset({AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE})
+_END_KINDS = frozenset({AT_END, AT_END_STRING, AT_END_LINE})
+
+
+def _byte_ctx(b: int) -> int:
+    if b == 10:
+        return _CTX_NL
+    return _CTX_WORD if b in _WORD else _CTX_OTHER
+
+
+def _assertion_holds(kind: str, prev_ctx: int, next_ctx: int) -> bool:
+    """Return whether assertion *kind* holds between the two contexts."""
+    if kind == "b":
+        return (prev_ctx == _CTX_WORD) != (next_ctx == _CTX_WORD)
+    if kind == "B":
+        return (prev_ctx == _CTX_WORD) == (next_ctx == _CTX_WORD)
+    if kind == "A":
+        return prev_ctx == _CTX_EDGE
+    if kind == "z":
+        return next_ctx == _CTX_EDGE
+    if kind == "^m":
+        return prev_ctx in (_CTX_EDGE, _CTX_NL)
+    if kind == "$m":
+        return next_ctx in (_CTX_EDGE, _CTX_NL)
+    raise ValueError(f"unknown assertion kind: {kind!r}")
+
+
+def _prev_ctx_classes(kinds: set[str]) -> dict[int, int]:
+    """Map every previous-symbol context to its class under *kinds*.
+
+    Two contexts share a class when every assertion in *kinds* behaves the
+    same after them; each class is named by its smallest context.  Only
+    the class has to be remembered while matching, e.g. a single class
+    when the pattern uses ``$`` alone, word / non-word for ``\b``.
+    """
+    ordered = sorted(kinds)
+    seen: dict[tuple[bool, ...], int] = {}
+    classes: dict[int, int] = {}
+    for prev in _ALL_CTXS:
+        sig = tuple(_assertion_holds(k, prev, nxt) for k in ordered for nxt in _ALL_CTXS)
+        classes[prev] = seen.setdefault(sig, prev)
+    return classes
+
+
+def _strip_edge_anchors(items: list, at_start: bool, at_end: bool) -> list:
+    r"""Drop anchors that always hold because they sit at the pattern's edge.
+
+    ``^``/``\A`` before anything that consumes input and ``$``/``\z``
+    after everything that does are always true for a full match, so they
+    are removed instead of costing automaton states.
+    """
+    items = list(items)
+    if at_start:
+        while items and items[0][0] == AT and items[0][1] in _START_KINDS:
+            items.pop(0)
+    if at_end:
+        while items and items[-1][0] == AT and items[-1][1] in _END_KINDS:
+            items.pop()
+    if not items:
+        return items
+    if len(items) == 1:
+        return [_strip_edge_item(items[0], at_start, at_end)]
+    if at_start:
+        items[0] = _strip_edge_item(items[0], True, False)
+    if at_end:
+        items[-1] = _strip_edge_item(items[-1], False, True)
+    return items
+
+
+def _strip_edge_item(item, at_start: bool, at_end: bool):
+    if not (at_start or at_end):
+        return item
+    op, val = item
+    if op == BRANCH:
+        _, branches = val
+        return (BRANCH, (None, [_strip_edge_anchors(b, at_start, at_end) for b in branches]))
+    if op == SUBPATTERN:
+        gid, add, delete, pattern = val
+        return (SUBPATTERN, (gid, add, delete, _strip_edge_anchors(pattern, at_start, at_end)))
+    return item
+
+
 class NFABuilder:
     """Build a Thompson NFA from a parser AST."""
 
@@ -263,8 +370,9 @@ class NFABuilder:
         self._next: int = 0
         self.transitions: dict[tuple[int, int], set[int]] = {}
         self.epsilon: dict[int, set[int]] = {}
-        self.boundary_epsilon: dict[int, list[tuple[int, str]]] = {}
-        self.has_boundary: bool = False
+        # Conditional epsilons for zero-width assertions: src -> [(dst, kind)].
+        self.assertion_epsilon: dict[int, list[tuple[int, str]]] = {}
+        self.assertion_kinds: set[str] = set()
         self.case_insensitive = case_insensitive
         self.dot_all = dot_all
         self.bytes_mode = bytes_mode
@@ -286,9 +394,13 @@ class NFABuilder:
     def _eps(self, src: int, dst: int) -> None:
         self.epsilon.setdefault(src, set()).add(dst)
 
-    def _boundary_eps(self, src: int, dst: int, btype: str) -> None:
-        self.boundary_epsilon.setdefault(src, []).append((dst, btype))
-        self.has_boundary = True
+    def _assertion_eps(self, src: int, dst: int, kind: str) -> None:
+        self.assertion_epsilon.setdefault(src, []).append((dst, kind))
+        self.assertion_kinds.add(kind)
+
+    @property
+    def has_assertions(self) -> bool:
+        return bool(self.assertion_kinds)
 
     # -- character helpers ---------------------------------------------------
 
@@ -482,7 +594,7 @@ class NFABuilder:
     # -- fragment builders ---------------------------------------------------
 
     def build(self, parsed) -> tuple[int, int]:
-        return self._seq(list(parsed))
+        return self._seq(_strip_edge_anchors(list(parsed), True, True))
 
     def _epsilon_fragment(self) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
@@ -507,11 +619,6 @@ class NFABuilder:
     def _seq(self, items: list) -> tuple[int, int]:
         frag: tuple[int, int] | None = None
         for item in items:
-            op, val = item
-            if op == FLAGS:
-                add_flags, del_flags = val
-                self._push_runtime_flags(add_flags, del_flags)
-                continue
             nxt = self._elem(item)
             if frag is None:
                 frag = nxt
@@ -541,20 +648,12 @@ class NFABuilder:
         if op in (MAX_REPEAT, MIN_REPEAT):
             return self._repeat(val)
         if op == AT:
-            # ^, $, \A, \Z are no-ops for fullmatch
-            if val in (AT_BEGINNING, AT_END, AT_BEGINNING_STRING, AT_END_STRING):
-                s0, s1 = self._new(), self._new()
-                self._eps(s0, s1)
-                return s0, s1
-            if val == AT_BOUNDARY:
-                s0, s1 = self._new(), self._new()
-                self._boundary_eps(s0, s1, "b")
-                return s0, s1
-            if val == AT_NON_BOUNDARY:
-                s0, s1 = self._new(), self._new()
-                self._boundary_eps(s0, s1, "B")
-                return s0, s1
-            raise ValueError(f"Unsupported anchor: {val}")
+            kind = _ASSERTION_KIND.get(val)
+            if kind is None:
+                raise ValueError(f"Unsupported anchor: {val}")
+            s0, s1 = self._new(), self._new()
+            self._assertion_eps(s0, s1, kind)
+            return s0, s1
         raise ValueError(f"Unsupported regex op: {op}")
 
     def _literal(self, code: int) -> tuple[int, int]:
@@ -682,13 +781,10 @@ class NFABuilder:
     def _branch(self, val) -> tuple[int, int]:
         _, branches = val
         s0, s1 = self._new(), self._new()
-        saved = (self.case_insensitive, self.dot_all)
         for branch in branches:
-            self.case_insensitive, self.dot_all = saved
             frag = self._seq(branch)
             self._eps(s0, frag[0])
             self._eps(frag[1], s1)
-        self.case_insensitive, self.dot_all = saved
         return s0, s1
 
     def _subpat(self, val) -> tuple[int, int]:
@@ -830,101 +926,88 @@ def _nfa_to_dfa(
 def _cond_eps_closure(
     states: frozenset[int] | set[int],
     eps: dict[int, set[int]],
-    boundary_eps: dict[int, list[tuple[int, str]]],
-    prev_word: bool,
-    curr_word: bool,
+    assertion_eps: dict[int, list[tuple[int, str]]],
+    prev_ctx: int,
+    next_ctx: int,
 ) -> frozenset[int]:
-    """Epsilon closure with conditional word-boundary epsilons.
+    """Epsilon closure that also follows the assertions that hold.
 
-    Regular epsilons are always followed.  Boundary epsilons are followed
-    only when the word-boundary condition matches:
-
-    * ``\\b`` (type ``"b"``): ``prev_word != curr_word``
-    * ``\\B`` (type ``"B"``): ``prev_word == curr_word``
+    Regular epsilons are always followed; an assertion epsilon only when
+    :func:`_assertion_holds` is true between the symbols of context
+    *prev_ctx* (before the position) and *next_ctx* (after it).
     """
     closure = set(states)
     stack = list(states)
-    is_boundary = prev_word != curr_word
     while stack:
         s = stack.pop()
         for t in eps.get(s, ()):
             if t not in closure:
                 closure.add(t)
                 stack.append(t)
-        for t, btype in boundary_eps.get(s, ()):
-            if (btype == "b") == is_boundary:
-                if t not in closure:
-                    closure.add(t)
-                    stack.append(t)
+        for t, kind in assertion_eps.get(s, ()):
+            if t not in closure and _assertion_holds(kind, prev_ctx, next_ctx):
+                closure.add(t)
+                stack.append(t)
     return frozenset(closure)
 
 
-def _nfa_to_dfa_boundary(
+def _nfa_to_dfa_assertions(
     builder: NFABuilder, start: int, accept: int
 ) -> dict:
-    r"""NFA→DFA subset construction with ``\b`` / ``\B`` support.
+    r"""NFA→DFA subset construction with zero-width assertions.
 
-    Each DFA state encodes *(frozenset of NFA states, prev_was_word)*
-    so that word-boundary epsilons can be evaluated during transitions.
+    Each DFA state encodes *(frozenset of NFA states, previous context)*,
+    where the previous context is reduced to the classes the pattern's
+    assertions can tell apart (:func:`_prev_ctx_classes`).  Assertions
+    are evaluated when the next byte (or the end of input) is known.
     """
+    eps = builder.epsilon
+    aeps = builder.assertion_epsilon
+    prev_class = _prev_ctx_classes(builder.assertion_kinds)
+
     state_bytes: dict[int, set[int]] = {}
     for (src, b) in builder.transitions:
         state_bytes.setdefault(src, set()).add(b)
 
-    initial = _epsilon_closure({start}, builder.epsilon)
-    # String start ⇒ prev_was_word = False
-    initial_key: tuple[frozenset[int], bool] = (initial, False)
+    initial = _epsilon_closure({start}, eps)
+    initial_key = (initial, prev_class[_CTX_EDGE])
 
-    dfa_map: dict[tuple[frozenset[int], bool], int] = {initial_key: 0}
+    dfa_map: dict[tuple[frozenset[int], int], int] = {initial_key: 0}
     dfa_trans: dict[tuple[int, int], int] = {}
     dfa_accept: set[int] = set()
 
-    # Empty-string acceptance: at string end, "next" is non-word
-    end_closure = _cond_eps_closure(
-        initial, builder.epsilon, builder.boundary_epsilon, False, False
-    )
-    if accept in end_closure:
+    def accepts(nfa: frozenset[int], prev: int) -> bool:
+        return accept in _cond_eps_closure(nfa, eps, aeps, prev, _CTX_EDGE)
+
+    if accepts(*initial_key):
         dfa_accept.add(0)
 
     counter = 1
-    queue: deque[tuple[frozenset[int], bool]] = deque([initial_key])
+    queue: deque[tuple[frozenset[int], int]] = deque([initial_key])
 
     while queue:
         cur_key = queue.popleft()
-        cur_nfa, prev_word = cur_key
+        cur_nfa, prev = cur_key
         cur_id = dfa_map[cur_key]
 
-        # Pre-compute conditional closures for word / non-word next bytes
-        expanded_w = _cond_eps_closure(
-            cur_nfa, builder.epsilon, builder.boundary_epsilon,
-            prev_word, True,
-        )
-        expanded_nw = _cond_eps_closure(
-            cur_nfa, builder.epsilon, builder.boundary_epsilon,
-            prev_word, False,
-        )
-
-        # Collect active bytes from both expansions
+        expanded = {
+            ctx: _cond_eps_closure(cur_nfa, eps, aeps, prev, ctx)
+            for ctx in _BYTE_CTXS
+        }
         active: set[int] = set()
-        for s in expanded_w:
-            if s in state_bytes:
-                active |= state_bytes[s]
-        for s in expanded_nw:
-            if s in state_bytes:
-                active |= state_bytes[s]
+        for closure in expanded.values():
+            for s in closure:
+                if s in state_bytes:
+                    active |= state_bytes[s]
 
         for b in active:
-            cw = b in _WORD
-            expanded = expanded_w if cw else expanded_nw
-
+            ctx = _byte_ctx(b)
             nxt_nfa: set[int] = set()
-            for s in expanded:
+            for s in expanded[ctx]:
                 nxt_nfa |= builder.transitions.get((s, b), set())
             if not nxt_nfa:
                 continue
-            nxt_closure = _epsilon_closure(nxt_nfa, builder.epsilon)
-
-            nxt_key = (nxt_closure, cw)
+            nxt_key = (_epsilon_closure(nxt_nfa, eps), prev_class[ctx])
             if nxt_key not in dfa_map:
                 if counter >= _MAX_DFA_STATES:
                     raise ValueError(
@@ -933,12 +1016,7 @@ def _nfa_to_dfa_boundary(
                 dfa_map[nxt_key] = counter
                 counter += 1
                 queue.append(nxt_key)
-                # End-of-string acceptance: "next" is non-word
-                end_cl = _cond_eps_closure(
-                    nxt_closure, builder.epsilon, builder.boundary_epsilon,
-                    cw, False,
-                )
-                if accept in end_cl:
+                if accepts(*nxt_key):
                     dfa_accept.add(dfa_map[nxt_key])
             dfa_trans[(cur_id, b)] = dfa_map[nxt_key]
 
@@ -1220,8 +1298,8 @@ def compile_regex(pattern: str, flags: str = "", encoding: str = "utf8") -> dict
     """
     builder, start, accept = _build_nfa(pattern, flags, encoding)
 
-    if builder.has_boundary:
-        dfa = _nfa_to_dfa_boundary(builder, start, accept)
+    if builder.has_assertions:
+        dfa = _nfa_to_dfa_assertions(builder, start, accept)
     else:
         dfa = _nfa_to_dfa(builder, start, accept)
     dfa = _add_dead_state(dfa)
@@ -1379,131 +1457,99 @@ def _reduce_to_position_nfa(
     }
 
 
-def _reduce_to_position_nfa_boundary(
+def _reduce_to_position_nfa_assertions(
     builder: NFABuilder, start: int, accept: int
 ) -> dict:
-    r"""Reduce a Thompson NFA with ``\b`` / ``\B`` to a position NFA.
+    r"""Reduce a Thompson NFA with zero-width assertions to a position NFA.
 
-    Each original position *p* is doubled into two copies:
+    Each original position *p* is split into one copy per previous-context
+    class (:func:`_prev_ctx_classes`): copy ``k*p + i`` means "the symbol
+    before this position is of class *i*".  With only ``\b`` / ``\B``
+    this is the word / non-word split (``2*p`` non-word, ``2*p+1`` word).
 
-    * ``2*p``     – "previous byte was **non-word**" variant
-    * ``2*p + 1`` – "previous byte was **word**" variant
-
-    Boundary epsilons are evaluated via :func:`_cond_eps_closure` during
+    Assertion epsilons are evaluated via :func:`_cond_eps_closure` during
     transition-mask construction so that the resulting position NFA is
-    epsilon-free yet correctly encodes word-boundary semantics.
+    epsilon-free yet encodes the assertion semantics.
 
     Unlike :func:`_reduce_to_position_nfa`, positions include the start
-    state and boundary-epsilon source states in addition to byte-states
-    and the accept state.  These extra positions carry no byte transitions
-    of their own but participate via the conditional epsilon expansion
-    that precedes every byte-transition step.
+    state and assertion source states in addition to byte-states and the
+    accept state.  These extra positions carry no byte transitions of
+    their own but participate via the conditional epsilon expansion that
+    precedes every byte-transition step.
     """
 
     eps = builder.epsilon
-    beps = builder.boundary_epsilon
+    aeps = builder.assertion_epsilon
+    prev_class = _prev_ctx_classes(builder.assertion_kinds)
+    classes = sorted(set(prev_class.values()))
+    class_idx = {c: i for i, c in enumerate(classes)}
+    k = len(classes)
 
     # -- Step 1: identify positions ----------------------------------------
-    # Byte-states: states with outgoing byte transitions.
     byte_states: set[int] = set()
     for src, _b in builder.transitions:
         byte_states.add(src)
 
-    # Boundary-epsilon source states need their own positions so they can
-    # be tracked after a byte is consumed and later evaluated at end-of-
-    # string (or before the next byte) via _cond_eps_closure.
-    boundary_sources: set[int] = set(beps)
-
-    all_positions = sorted(byte_states | {accept} | {start} | boundary_sources)
+    # Assertion source states need their own positions so they can be
+    # tracked after a byte is consumed and later evaluated at end of input
+    # (or before the next byte) via _cond_eps_closure.
+    all_positions = sorted(byte_states | {accept} | {start} | set(aeps))
     old_to_new = {s: i for i, s in enumerate(all_positions)}
-    num_orig = len(all_positions)
+    num_positions = k * len(all_positions)
 
     state_bytes: dict[int, set[int]] = {}
     for src, b in builder.transitions:
         state_bytes.setdefault(src, set()).add(b)
 
-    # Doubled layout: 2*p = non-word variant, 2*p+1 = word variant
-    num_positions = 2 * num_orig
+    def bit(orig: int, ctx_class: int) -> int:
+        return 1 << (k * orig + class_idx[ctx_class])
 
-    # -- Step 2: initial bitset (start of string ⇒ prev_was_word = False) --
-    start_closure = _epsilon_closure({start}, eps)
+    # -- Step 2: initial bitset (previous symbol: start of input) ----------
     initial_bits = 0
-    for s in start_closure:
+    for s in _epsilon_closure({start}, eps):
         if s in old_to_new:
-            # Only non-word variant (even index) is initially active
-            initial_bits |= 1 << (2 * old_to_new[s])
+            initial_bits |= bit(old_to_new[s], prev_class[_CTX_EDGE])
 
-    # -- Step 3: accept bitset --
-    # At end-of-string the "next" context is non-word.
-    # A doubled position is accepting if the Thompson accept state is
-    # reachable via conditional epsilon closure with the appropriate
-    # (prev_word, curr_word=False) parameters.
+    # -- Step 3: accept bitset (next symbol: end of input) -----------------
     accept_bits = 0
     for s in all_positions:
-        p = old_to_new[s]
-        # non-word variant (prev_word=False)
-        cl_nw = _cond_eps_closure({s}, eps, beps, False, False)
-        if accept in cl_nw:
-            accept_bits |= 1 << (2 * p)
-        # word variant (prev_word=True)
-        cl_w = _cond_eps_closure({s}, eps, beps, True, False)
-        if accept in cl_w:
-            accept_bits |= 1 << (2 * p + 1)
+        for c in classes:
+            if accept in _cond_eps_closure({s}, eps, aeps, c, _CTX_EDGE):
+                accept_bits |= bit(old_to_new[s], c)
 
     # -- Step 4: transition masks -----------------------------------------
     # For each position, expand through _cond_eps_closure *before* following
-    # byte transitions – mirroring the DFA boundary construction.  This
-    # means the set of active bytes comes from the *expanded* set, not just
-    # from the position's own byte transitions.
+    # byte transitions – mirroring the DFA construction.  The set of active
+    # bytes comes from the *expanded* set, not just the position itself.
     trans_masks: list[dict[int, int]] = [{} for _ in range(num_positions)]
-
     for old_s in all_positions:
         orig_p = old_to_new[old_s]
-        for prev_word in (False, True):
-            src_pos = 2 * orig_p + (1 if prev_word else 0)
-
-            # Pre-compute conditional closures for word / non-word next
-            expanded_w = _cond_eps_closure(
-                {old_s}, eps, beps, prev_word, True,
-            )
-            expanded_nw = _cond_eps_closure(
-                {old_s}, eps, beps, prev_word, False,
-            )
-
-            # Collect active bytes from both expansions
+        for c in classes:
+            expanded = {
+                ctx: _cond_eps_closure({old_s}, eps, aeps, c, ctx)
+                for ctx in _BYTE_CTXS
+            }
             active: set[int] = set()
-            for s in expanded_w:
-                if s in state_bytes:
-                    active |= state_bytes[s]
-            for s in expanded_nw:
-                if s in state_bytes:
-                    active |= state_bytes[s]
+            for closure in expanded.values():
+                for s in closure:
+                    if s in state_bytes:
+                        active |= state_bytes[s]
 
             masks: dict[int, int] = {}
             for b in active:
-                curr_word = b in _WORD
-                expanded = expanded_w if curr_word else expanded_nw
-
-                # Follow byte transition from expanded states
+                ctx = _byte_ctx(b)
                 dests: set[int] = set()
-                for es in expanded:
+                for es in expanded[ctx]:
                     dests |= builder.transitions.get((es, b), set())
                 if not dests:
                     continue
-                # Regular epsilon closure after consuming the byte
-                closure = _epsilon_closure(dests, eps)
                 bits = 0
-                for s in closure:
+                for s in _epsilon_closure(dests, eps):
                     if s in old_to_new:
-                        q = old_to_new[s]
-                        # Target variant depends on whether byte b is word
-                        if curr_word:
-                            bits |= 1 << (2 * q + 1)
-                        else:
-                            bits |= 1 << (2 * q)
+                        bits |= bit(old_to_new[s], prev_class[ctx])
                 if bits:
                     masks[b] = bits
-            trans_masks[src_pos] = masks
+            trans_masks[k * orig_p + class_idx[c]] = masks
 
     # -- Step 5: reachability pruning using bitset arithmetic ---------------
     #  (a) Forward reachability from initial set.
@@ -1606,8 +1652,8 @@ def compile_nfa(pattern: str, flags: str = "", encoding: str = "utf8") -> dict:
     """
     builder, start, accept = _build_nfa(pattern, flags, encoding)
 
-    if builder.has_boundary:
-        nfa = _reduce_to_position_nfa_boundary(builder, start, accept)
+    if builder.has_assertions:
+        nfa = _reduce_to_position_nfa_assertions(builder, start, accept)
     else:
         nfa = _reduce_to_position_nfa(builder, start, accept)
 

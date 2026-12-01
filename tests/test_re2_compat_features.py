@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,40 @@ from tests._support import build_matcher, run_matcher
         (r"a\x{d800}b", "", b"a\xed\xa0\x80b", False),
         (r"\777", "", "\u01ff", True),
         (r"(?i:A{1,}\6666666666)", "", "A\u01b66666666", True),
+        # An inline flag lasts until the end of its group, including the
+        # alternatives after it, and never leaks out of a group or repeat.
+        ("a(?i)b|c", "", "C", True),
+        ("x|(?i)y|z", "", "Z", True),
+        ("(?i)a(?-i)b|c", "", "C", False),
+        ("(?:a(?i))b", "", "aB", False),
+        ("(?:a(?i)b){2}", "", "aBAB", False),
+        ("(?:a(?i)b){2}", "", "aBaB", True),
+        ("(?:a(?i)b)*c", "", "abC", False),
+        ("(?:(?i)a|b)c", "", "BC", False),
+        ("(?:(?i)a|b)c", "", "Bc", True),
+        # Anchors inside the pattern are real assertions, not no-ops; (?m)
+        # makes ^ and $ also match around a newline.
+        ("a$b", "", "ab", False),
+        ("a^b", "", "ab", False),
+        (r"a\Ab", "", "ab", False),
+        (r"a\zb", "", "ab", False),
+        ("(a|$)b", "", "b", False),
+        ("x*$y*", "", "xy", False),
+        ("x*$y*", "", "xx", True),
+        ("a$\n", "", "a\n", False),
+        ("(?m)a$\n", "", "a\n", True),
+        ("(?m)a$\n^b", "", "a\nb", True),
+        ("a$\n^b", "m", "a\nb", True),
+        ("(?m)a$\n^b", "", "a\nxb", False),
+        ("(?m)(?:^a\n)*", "", "a\na\n", True),
+        ("(?:^a)*", "", "aa", False),
+        ("a?^b", "", "b", True),
+        ("a?^b", "", "ab", False),
+        (r"\ba$", "", "a", True),
+        # "*/" and "/*" in the pattern must not break the comment in the C file.
+
+        ("a*/b", "", "aa/b", True),
+        ("a/*b*/", "", "a//bb/", True),
     ],
 )
 def test_re2_compat_features(
@@ -44,6 +79,43 @@ def test_re2_compat_features(
 
 def test_pcaret_unicode_property_compiles() -> None:
     generate(r"\p{^Lu}", flags="i")
+
+
+@pytest.mark.parametrize(
+    "pattern,message",
+    [
+        (r"[\z]", "bad escape"),
+        (r"[\Z]", "bad escape"),
+        (r"(?<=a)b", "look-behind is not supported"),
+        (r"(?<!a)b", "look-behind is not supported"),
+        (r"a(?=b)", "look-ahead is not supported"),
+        (r"a(?!b)", "look-ahead is not supported"),
+        (r"(?i)*", "nothing to repeat"),
+        (r"a(?i){2}", "nothing to repeat"),
+    ],
+)
+def test_rejected_patterns(pattern: str, message: str) -> None:
+    with pytest.raises(re.error, match=message):
+        generate(pattern)
+
+
+# The parser-only verbose flag follows the same scoping as (?i); re2 has no
+# (?x), so expected values come from the ``regex`` module.
+@pytest.mark.parametrize(
+    "pattern,input_data,expected",
+    [
+        ("a(?x) b c|d e", "abc", True),
+        ("a(?x) b c|d e", "de", True),
+        ("a(?x) b c|d e", "d e", False),
+        ("(?:a(?x) b)c d", "abc d", True),
+        ("(?:a(?x) b)c d", "abcd", False),
+    ],
+)
+def test_verbose_flag_scoping(
+    pattern: str, input_data: str, expected: bool, tmp_path: Path
+) -> None:
+    exe = build_matcher(pattern, tmp_path)
+    assert run_matcher(exe, input_data, tmp_path) is expected
 
 
 # Character classes whose UTF-8 automaton must exclude or fold non-ASCII

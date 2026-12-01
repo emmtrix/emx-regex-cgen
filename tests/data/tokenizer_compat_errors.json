@@ -7,8 +7,8 @@
       "case_idx": 0,
       "pattern": "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 65",
-      "bitnfa_error": "error: unknown extension ?! at position 65"
+      "dfa_error": "error: look-ahead is not supported at position 64",
+      "bitnfa_error": "error: look-ahead is not supported at position 64"
     },
     {
       "case_idx": 8,
@@ -26,15 +26,15 @@
       "case_idx": 11,
       "pattern": "\\s+(?!\\S)",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 4",
-      "bitnfa_error": "error: unknown extension ?! at position 4"
+      "dfa_error": "error: look-ahead is not supported at position 3",
+      "bitnfa_error": "error: look-ahead is not supported at position 3"
     },
     {
       "case_idx": 13,
       "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 106",
-      "bitnfa_error": "error: unknown extension ?! at position 106"
+      "dfa_error": "error: look-ahead is not supported at position 105",
+      "bitnfa_error": "error: look-ahead is not supported at position 105"
     },
     {
       "case_idx": 15,
@@ -58,15 +58,15 @@
       "case_idx": 19,
       "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 101",
-      "bitnfa_error": "error: unknown extension ?! at position 101"
+      "dfa_error": "error: look-ahead is not supported at position 100",
+      "bitnfa_error": "error: look-ahead is not supported at position 100"
     },
     {
       "case_idx": 21,
       "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 202",
-      "bitnfa_error": "error: unknown extension ?! at position 202"
+      "dfa_error": "error: look-ahead is not supported at position 201",
+      "bitnfa_error": "error: look-ahead is not supported at position 201"
     },
     {
       "case_idx": 22,
@@ -90,8 +90,8 @@
       "case_idx": 26,
       "pattern": "[!\"#$%&'()*+,\\-./:;<=>?@\\[\\\\\\]^_`{|}~][A-Za-z]+|[^\r\n\\p{L}\\p{P}\\p{S}]?[\\p{L}\\p{M}]+| ?[\\p{P}\\p{S}]+[\r\n]*|\\s*[\r\n]+|\\s+(?!\\S)|\\s+",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 117 (line 4, column 8)",
-      "bitnfa_error": "error: unknown extension ?! at position 117 (line 4, column 8)"
+      "dfa_error": "error: look-ahead is not supported at position 116 (line 4, column 7)",
+      "bitnfa_error": "error: look-ahead is not supported at position 116 (line 4, column 7)"
     },
     {
       "case_idx": 28,
@@ -109,8 +109,8 @@
       "case_idx": 39,
       "pattern": "[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 265",
-      "bitnfa_error": "error: unknown extension ?! at position 265"
+      "dfa_error": "error: look-ahead is not supported at position 264",
+      "bitnfa_error": "error: look-ahead is not supported at position 264"
     },
     {
       "case_idx": 40,
@@ -128,8 +128,8 @@
       "case_idx": 42,
       "pattern": "(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\r\n]*|\\s*[\r\n]+|\\s+(?!\\S)|\\s+",
       "flags": "",
-      "dfa_error": "error: unknown extension ?! at position 95 (line 4, column 8)",
-      "bitnfa_error": "error: unknown extension ?! at position 95 (line 4, column 8)"
+      "dfa_error": "error: look-ahead is not supported at position 94 (line 4, column 7)",
+      "bitnfa_error": "error: look-ahead is not supported at position 94 (line 4, column 7)"
     },
     {
       "case_idx": 43,

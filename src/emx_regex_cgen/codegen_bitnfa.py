@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .c_util import comment_text
 from .result import GeneratedCode
 
 
@@ -116,8 +117,8 @@ def _emit_single_word(
 
     match_lines: list[str] = []
     if pattern is not None:
-        match_lines.append(f'/* regex:    "{pattern}"')
-        match_lines.append(f' * flags:    "{flags}"')
+        match_lines.append(f'/* regex:    "{comment_text(pattern)}"')
+        match_lines.append(f' * flags:    "{comment_text(flags)}"')
         match_lines.append(f" * encoding: {encoding}")
         match_lines.append(f" * engine:   bitnfa ({state_t})")
         match_lines.append(" */")
@@ -213,8 +214,8 @@ def _emit_array_variant(
 
     match_lines: list[str] = []
     if pattern is not None:
-        match_lines.append(f'/* regex:    "{pattern}"')
-        match_lines.append(f' * flags:    "{flags}"')
+        match_lines.append(f'/* regex:    "{comment_text(pattern)}"')
+        match_lines.append(f' * flags:    "{comment_text(flags)}"')
         match_lines.append(f" * encoding: {encoding}")
         match_lines.append(f" * engine:   bitnfa (uint32_t[{num_words}])")
         match_lines.append(" */")
