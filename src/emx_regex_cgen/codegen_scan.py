@@ -69,17 +69,25 @@ def _lookahead_lines(
     return lines, nbytes
 
 
-def _start_tables(initial: list[int]) -> tuple[list[int], list[int], list[int]]:
-    """The start states by the byte before the start (256: none), by the
-    class mask of a non-ASCII character before it, and the bits of that
-    mask that change the start state (see ``initial`` of
-    :func:`~.scan.compile_scan`)."""
-    by_prev, by_mask = initial[:257], initial[257:]
-    bits = [
-        i for i in range(len(by_mask).bit_length() - 1)
-        if any(by_mask[m] != by_mask[m ^ 1 << i] for m in range(len(by_mask)))
-    ]
-    return by_prev, by_mask, bits
+def _start_tables(
+    initial: list[int], search_start: bool = False
+) -> tuple[list[tuple[list[int], list[int], list[int]]], list[int]]:
+    """Per block of ``initial`` (see :func:`~.scan.compile_scan`; with
+    *search_start* a second one for where the search started): the start
+    states by the byte before the start (256: none), by the class mask of
+    a non-ASCII character before it, and the bits of that mask that change
+    the start state.  Also all those bits."""
+    blocks = [initial[: len(initial) // 2], initial[len(initial) // 2 :]] if search_start \
+        else [initial]
+    parts = []
+    for block in blocks:
+        by_prev, by_mask = block[:257], block[257:]
+        bits = [
+            i for i in range(len(by_mask).bit_length() - 1)
+            if any(by_mask[m] != by_mask[m ^ 1 << i] for m in range(len(by_mask)))
+        ]
+        parts.append((by_prev, by_mask, bits))
+    return parts, sorted({i for *_, bits in parts for i in bits})
 
 
 def _prev_mask_lines(
@@ -187,16 +195,19 @@ def scan_tables(
         # The next[] arrays of <prefix>_resolve (one look-ahead: a ternary).
         state_bits = uint_type(len(match_back) - 1)[1]
         nbytes += sum(len(t) for las, t in checks.values() if len(las) > 1) * state_bits // 8
-    by_prev, by_mask, bits = _start_tables(initial)
+    search_start = dfa.search_start if cmap is not None else dfa.get("search_start", False)
+    parts, all_bits = _start_tables(initial, search_start)
     state_bits = uint_type(len(match_back) - 1)[1]
-    if bits:
+    if all_bits:
         prev_classes = dfa.prev_classes if cmap is not None else dfa["prev_classes"]
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        nbytes += _prev_mask_lines(prev_classes, bits, prefix, sizes)[1]
-        nbytes += len(by_mask) * state_bits // 8
-    if len(set(by_prev)) > 1:
-        nbytes += 257 * state_bits // 8
+        nbytes += _prev_mask_lines(prev_classes, all_bits, prefix, sizes)[1]
+    for by_prev, by_mask, bits in parts:
+        if bits:
+            nbytes += len(by_mask) * state_bits // 8
+        if len(set(by_prev)) > 1:
+            nbytes += 257 * state_bits // 8
     return tables, nbytes
 
 
@@ -221,6 +232,7 @@ def generate_scan_c_code(
     It reports the leftmost match at or after *from* and, of the matches
     starting there, the one a backtracking engine finds first (see
     :mod:`.scan`).  In UTF-8 mode matches start on character boundaries.
+    Oniguruma's ``\\G`` holds at the first position tried, *from*.
 
     With *cmap*, *dfa* is a code-point scan DFA (``unit="codepoint"``):
     the search decodes UTF-8 and stops a match attempt at the first
@@ -276,27 +288,40 @@ def generate_scan_c_code(
         _array(lines, f"static const {back_t} {prefix}_fail_back[{n}]", fail_back)
 
     # Start state by the byte before the start position (256: none).
-    by_prev, by_mask, bits = _start_tables(dfa["initial"])
-    if len(set(by_prev)) > 1:
-        lines.append("")
-        lines.append("/* Start state by the byte before the start (256: start of input). */")
-        _array(lines, f"static const {state_t} {prefix}_initial[257]", by_prev)
-        init_expr = f"{prefix}_initial[pos == 0 ? 256 : s[pos - 1]]"
-    else:
-        init_expr = str(by_prev[0])
+    search_start = dfa.get("search_start", False)
+    parts, all_bits = _start_tables(dfa["initial"], search_start)
     # Oniguruma's look-behinds and \b: after a non-ASCII byte the start
     # state depends on the classes of the character it ends.
-    if bits:
+    if all_bits:
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        lines += _prev_mask_lines(dfa["prev_classes"], bits, prefix, sizes)[0]
-        lines.append("")
-        lines.append("/* Start state by the class mask of a non-ASCII character before it. */")
-        _array(lines, f"static const {state_t} {prefix}_by_mask[{len(by_mask)}]", by_mask)
-        init_expr = (
-            f"pos > 0 && s[pos - 1] >= 0x80 ? {prefix}_by_mask[{prefix}_prev_mask(s, pos)] "
-            f": {init_expr}"
-        )
+        lines += _prev_mask_lines(dfa["prev_classes"], all_bits, prefix, sizes)[0]
+    exprs = []
+    for (by_prev, by_mask, bits), (sfx, where) in zip(
+        parts, [("", ""), ("_g", " where the search started (\\G)")]
+    ):
+        if len(set(by_prev)) > 1:
+            lines.append("")
+            lines.append(
+                f"/* Start state{where} by the byte before the start (256: start of input). */"
+            )
+            _array(lines, f"static const {state_t} {prefix}_initial{sfx}[257]", by_prev)
+            expr = f"{prefix}_initial{sfx}[pos == 0 ? 256 : s[pos - 1]]"
+        else:
+            expr = str(by_prev[0])
+        if bits:
+            lines.append("")
+            lines.append(
+                f"/* Start state{where} by the class mask of a non-ASCII character before it. */"
+            )
+            _array(lines, f"static const {state_t} {prefix}_by_mask{sfx}[{len(by_mask)}]",
+                   by_mask)
+            expr = (
+                f"pos > 0 && s[pos - 1] >= 0x80 ? {prefix}_by_mask{sfx}[{prefix}_prev_mask(s, pos)]"
+                f" : {expr}"
+            )
+        exprs.append(expr)
+    init_expr = f"g ? ({exprs[1]}) : ({exprs[0]})" if search_start else exprs[0]
 
     checks = dfa.get("checks") or {}
     if checks:
@@ -329,7 +354,8 @@ def generate_scan_c_code(
 
     func += [
         f"static bool {prefix}_match_at(const unsigned char *s, size_t len, size_t pos,",
-        f"{' ' * len(f'static bool {prefix}_match_at(')}size_t *end) {{",
+        f"{' ' * len(f'static bool {prefix}_match_at(')}"
+        f"{'bool g, ' if search_start else ''}size_t *end) {{",
         f"    {state_t} state = {init_expr};",
         "    bool found = false;",
     ]
@@ -396,6 +422,10 @@ def generate_scan_c_code(
         f"bool {prefix}_find(const char *input, size_t len, size_t from,",
         f"{' ' * len(f'bool {prefix}_find(')}size_t *start, size_t *end) {{",
         "    const unsigned char *s = (const unsigned char *)input;",
+    ]
+    if search_start:
+        func.append("    bool g = true; /* \\G holds at the first position tried */")
+    func += [
         "    for (size_t pos = from; pos <= len; pos++) {",
     ]
     if encoding == "utf8":
@@ -404,10 +434,11 @@ def generate_scan_c_code(
             "        if (pos < len && (s[pos] & 0xC0) == 0x80) continue;",
         ]
     func += [
-        f"        if ({prefix}_match_at(s, len, pos, end)) {{",
+        f"        if ({prefix}_match_at(s, len, pos, {'g, ' if search_start else ''}end)) {{",
         "            *start = pos;",
         "            return true;",
         "        }",
+        *(["        g = false;"] if search_start else []),
         "    }",
         "    return false;",
         "}",

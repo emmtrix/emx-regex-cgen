@@ -158,6 +158,8 @@ AT_NON_BOUNDARY = _Const("AT_NON_BOUNDARY")
 # and a character that is not one, or the edge of the input.
 AT_UNI_BOUNDARY = _Const("AT_UNI_BOUNDARY")
 AT_UNI_NON_BOUNDARY = _Const("AT_UNI_NON_BOUNDARY")
+# Oniguruma's ``\G``: the position where the search started.
+AT_SEARCH_START = _Const("AT_SEARCH_START")
 
 # -- CATEGORY sub-types -----------------------------------------------------
 
@@ -1039,6 +1041,8 @@ class _Parser:
             return self._quoted_literal()
 
         if self._onig:
+            if ch == "G":
+                return (AT, AT_SEARCH_START)
             if ch in "hH":
                 items = [(RANGE, r) for r in _HEX_DIGIT]
                 return (IN, items if ch == "h" else [(NEGATE, None), *items])

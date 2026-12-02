@@ -225,6 +225,8 @@ class CodepointScanDFA(NamedTuple):
     # The look-aheads (?=C) of the classes Oniguruma's look-behinds and \b
     # test, which classify the character before the start (compile_scan).
     prev_classes: list[_Lookahead] | None = None
+    # Oniguruma's \G: initial holds a second block for the search's start.
+    search_start: bool = False
 
     def class_of(self) -> list[int]:
         """The class of every code point 0 .. MAX_CP."""
@@ -446,6 +448,7 @@ def codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA | None:
         checks=mdfa["checks"],
         lookaheads=sdfa.get("lookaheads", []),
         prev_classes=sdfa.get("prev_classes"),
+        search_start=sdfa.get("search_start", False),
     )
 
 

@@ -55,6 +55,8 @@ CASES: list[tuple[str, str, dict]] = [
      {"scan": True, "syntax": "oniguruma", "emit_main": True}),
     ("scan_lookbehind.c",      r"(?<=[\x{980}-\x{9ff}]):",
      {"scan": True, "syntax": "oniguruma", "emit_main": True}),
+    ("scan_search_start.c",    r"\A[0-9]{3}|\G[0-9]{3}",
+     {"scan": True, "syntax": "oniguruma", "emit_main": True}),
     ("scan_lookahead_checked.c", r"\d{1,3}(?=(?:\d{3})*(?!\d))",
      {"scan": True, "emit_main": True}),
     ("syntax_oniguruma.c",     r"0x\h{2}?",              {"syntax": "oniguruma"}),

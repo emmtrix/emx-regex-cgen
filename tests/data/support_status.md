@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 116 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 117 | 119 |
 
 ## re2/PCRE2
 
@@ -112,7 +112,7 @@ Models with all their regexes supported: **53 of 55**.
 | Qwen/Qwen3-8B | 1 of 1 | ✅ |
 | unsloth/Mistral-Nemo-Instruct-2407 | 1 of 1 | ✅ |
 | deepseek-ai/DeepSeek-V3 | 3 of 3 | ✅ |
-| baidu/ERNIE-5.5-Flash-Base | 3 of 5 | ❌ |
+| baidu/ERNIE-5.5-Flash-Base | 4 of 5 | ❌ |
 | deepseek-ai/deepseek-coder-6.7b-base | 4 of 4 | ✅ |
 | deepseek-ai/deepseek-llm-7b-base | 5 of 5 | ✅ |
 | bigscience/bloom | 1 of 1 | ✅ |
@@ -144,10 +144,9 @@ Models with all their regexes supported: **53 of 55**.
 | KRAFTON/Raon-1-mini | 1 of 1 | ✅ |
 | openarcane/Volt-TTS | 1 of 1 | ✅ |
 
-### Not supported (3)
+### Not supported (2)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
 | 118 | `error: bad escape \1` | nvidia/NVIDIA-Nemotron-Parse-v1.1 | ``[\(\)\[\]\{\}]\|([!"\#\$%\&'\*\+,\-\./:;<=>\?\\\^_`\\|\~])\1*`` |
-| 117 | `error: bad escape \G` | baidu/ERNIE-5.5-Flash-Base | `\A\p{Nd}{3}\|\G\p{Nd}{3}` |
 | 115 | `error: unknown extension ?>` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |

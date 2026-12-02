@@ -112,6 +112,10 @@ def compile_scan(
         unless a look-ahead cannot be decided within ``MAX_SCAN_DELAY``.
     ``lookaheads``
         The look-aheads (:class:`~.compiler._Lookahead`) the checks name.
+    ``search_start``
+        Only with Oniguruma's ``\\G``: ``initial`` holds a second block of
+        start states, of the same layout, for the first position the
+        search tries, where ``\\G`` holds.
     ``prev_classes``
         Only with Oniguruma's look-behinds or ``\\b``: the look-aheads
         ``(?=C)`` of the classes *C* they test.
@@ -139,6 +143,8 @@ def compile_scan(
         dfa = _ScanBuilder(builder, start, accept, max_dfa_states, checked=True).build()
         las = builder.lookaheads
     out = {**_minimize(dfa), "lookaheads": las}
+    if builder.g_starts:
+        out["search_start"] = True
     if builder.tag_starts:
         out["prev_classes"] = [builder.lookaheads[i] for i in builder.class_lookaheads]
     return out
@@ -377,13 +383,16 @@ class _ScanBuilder:
         befores.append((_CTX_EDGE, 0))
         if len(starts) > 1:
             befores += [(_CTX_OTHER, m) for m in range(len(starts))]
+        # With \G a second block of the same layout for the position where
+        # the search started.
         initial = [
             state((
-                ((_THREAD, starts[mask], frozenset()),),
+                ((_THREAD, block[mask], frozenset()),),
                 self.prev_class[ctx] if has_assertions else 0,
                 0,
                 None,
             ))
+            for block in (starts, *([nfa.g_starts] if nfa.g_starts else []))
             for ctx, mask in befores
         ]
         trans: dict[tuple[int, int], int] = {}

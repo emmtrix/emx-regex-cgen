@@ -74,6 +74,10 @@ HF_CASES = [
     # Three classes (\w, "\u00b2", "\u2014") in the mask of the character before.
     ("(?<=\u00b2)\\Ba|(?<=\u2014)\\B.", "\u00b2a \u2014\u2014 a\u2014x \u00e9\u00b2a",
      [(0, 1), (1, 2), (2, 4), (4, 5), (5, 6), (6, 12), (12, 13)]),
+    # \G: where the search started (after an empty match: one character on).
+    (r"\A\p{Nd}{3}|\G\p{Nd}{3}", "1234\u066167a89012 345", [(0, 3), (3, 6), (6, 17)]),
+    (r"\G(?:a|)", "aab \u00e9a", [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6)]),
+    (r"(?<!\G)a|b", "aab ba", [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6)]),
     # An iteration that matched the empty string leaves the loop.
     ("(?:b?|a)+", "ba", [(0, 1), (1, 2)]),
     ("(?:b*|a)+", "bba", [(0, 2), (2, 3)]),
@@ -191,6 +195,37 @@ int main(void) {
     assert lines[:11] == [
         "1 1 2", "1 1 2", "1 7 9", "1 7 9", "1 7 9", "1 7 9", "1 7 9", "1 7 9",
         "0 0 0", "0 0 0", "0 0 0",
+    ]
+
+
+def test_find_search_start(tmp_path: Path) -> None:
+    """\\G holds at the first position <prefix>_find tries: *from*, or the
+    next character boundary after it."""
+    code = generate(r"\Ga", scan=True, syntax="oniguruma").render()
+    harness = tmp_path / "harness.c"
+    harness.write_text(
+        code
+        + r"""
+#include <stdio.h>
+int main(void) {
+    const char *s = "aab\xc3\xa9" "a";
+    size_t start = 99, end = 99;
+    for (size_t from = 0; from <= 6; from++) {
+        bool found = regex_find(s, 6, from, &start, &end);
+        printf("%d %zu %zu\n", found, found ? start : 0, found ? end : 0);
+    }
+    return 0;
+}
+"""
+    )
+    exe = tmp_path / "harness"
+    subprocess.run(
+        ["gcc", "-std=c99", "-Wall", "-Werror", "-o", str(exe), str(harness)], check=True
+    )
+    lines = subprocess.run([str(exe)], capture_output=True, check=True).stdout.decode().split()
+    assert [tuple(lines[i : i + 3]) for i in range(0, len(lines), 3)] == [
+        ("1", "0", "1"), ("1", "1", "2"), ("0", "0", "0"), ("0", "0", "0"),
+        ("1", "5", "6"), ("1", "5", "6"), ("0", "0", "0"),
     ]
 
 

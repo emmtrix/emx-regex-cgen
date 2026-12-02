@@ -26,6 +26,7 @@ from .parser import (
     AT_END_LINE,
     AT_END_STRING,
     AT_NON_BOUNDARY,
+    AT_SEARCH_START,
     AT_UNI_BOUNDARY,
     AT_UNI_NON_BOUNDARY,
     BRANCH,
@@ -355,6 +356,8 @@ _ASSERTION_KIND = {
     # Oniguruma's: turned into look-aheads by :func:`_tag_prev`.
     AT_UNI_BOUNDARY: "bu",
     AT_UNI_NON_BOUNDARY: "Bu",
+    # Oniguruma's \G: resolved by :func:`_resolve_search_start`.
+    AT_SEARCH_START: "G",
 }
 _WORD_KINDS = frozenset({"bu", "Bu"})
 # The items of Oniguruma's bare \w, whose characters \b counts as word
@@ -364,8 +367,10 @@ _ONIG_WORD_ITEMS = [(CATEGORY, CATEGORY_WORD), *_ONIG_LATIN1_WORD]
 # characters) per pattern: the start of a search needs 2 ** n states.
 _MAX_WATCHED = 6
 _START_KINDS = frozenset(
-    {AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE, AT_BEGINNING_LINE_ONIG}
+    {AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE, AT_BEGINNING_LINE_ONIG,
+     AT_SEARCH_START}
 )
+_G_KINDS = frozenset({"G", "!G"})
 _END_KINDS = frozenset({AT_END, AT_END_STRING, AT_END_LINE})
 
 
@@ -524,6 +529,9 @@ class NFABuilder:
         # watched classes C, which classify that character.
         self.tag_starts: dict[int, int] | None = None
         self.class_lookaheads: list[int] = []
+        # Set by :func:`_resolve_search_start` for a search with \G: the
+        # start states (per mask, as tag_starts) where the search starts.
+        self.g_starts: dict[int, int] | None = None
 
     # -- state helpers -------------------------------------------------------
 
@@ -1542,6 +1550,71 @@ def _tag_prev(
     return out, new_start, new_accept
 
 
+def _resolve_search_start(
+    builder: NFABuilder, start: int, accept: int, search: bool
+) -> tuple[NFABuilder, int, int]:
+    """Resolve Oniguruma's ``\\G``, which holds where the search started.
+
+    A state of the result is an NFA state paired with whether it is still
+    at that position (no character read yet, from a start where the
+    search started).  A whole match starts there; a search gets the start
+    states :attr:`~NFABuilder.g_starts` for its first position (per mask
+    of :attr:`~NFABuilder.tag_starts`, or mask 0) and keeps the others
+    for the positions after it.
+    """
+    out = NFABuilder(max_dfa_states=builder.max_dfa_states)
+    out.lookaheads = builder.lookaheads
+    out._lookahead_index = builder._lookahead_index
+    out.watched = builder.watched
+    out.class_lookaheads = builder.class_lookaheads
+    ids: dict[tuple[int, bool], int] = {}
+    queue: deque[tuple[int, bool]] = deque()
+
+    def state(q: int, here: bool) -> int:
+        key = (q, here)
+        if key not in ids:
+            ids[key] = out._new()
+            queue.append(key)
+        return ids[key]
+
+    new_accept = out._new()
+    if search:
+        starts = builder.tag_starts or {0: start}
+        if builder.tag_starts:
+            out.tag_starts = {m: state(s, False) for m, s in starts.items()}
+        out.g_starts = {m: state(s, True) for m, s in starts.items()}
+        new_start = state(start, False)
+    else:
+        new_start = state(start, True)
+    state_bytes = _state_bytes(builder)
+    while queue:
+        q, here = queue.popleft()
+        src = ids[(q, here)]
+        if q == accept:
+            out._eps(src, new_accept)
+        for t in builder.epsilon.get(q, ()):
+            dst = state(t, here)
+            out._eps(src, dst)
+            loop = builder.loop_entries.get((q, t))
+            if loop is not None:
+                out.loop_entries[(src, dst)] = loop
+        end = builder.loop_ends.get(q)
+        if end is not None:
+            out.loop_ends[src] = (end[0], state(end[1], here))
+        for t, kind in builder.assertion_epsilon.get(q, ()):
+            if kind in _G_KINDS:
+                if here == (kind == "G"):
+                    out._eps(src, state(t, here))
+            else:
+                out._assertion_eps(src, state(t, here), kind)
+        for t, idx in builder.lookahead_epsilon.get(q, ()):
+            out.lookahead_epsilon.setdefault(src, []).append((state(t, here), idx))
+        for b in sorted(state_bytes.get(q, ())):
+            for t in builder.transitions[(q, b)]:
+                out._tr(src, b, state(t, False))
+    return out, new_start, new_accept
+
+
 def _epsilon_closure(states: set[int], eps: dict[int, list[int]]) -> frozenset[int]:
     closure = set(states)
     stack = list(states)
@@ -1961,7 +2034,9 @@ def parse_to_nfa(
     start, accept = builder.build(parsed, full_match=full_match)
     if builder.needs_tags:
         # Matched as a whole, the input is preceded by no character.
-        return _tag_prev(builder, start, accept, 0 if full_match else None)
+        builder, start, accept = _tag_prev(builder, start, accept, 0 if full_match else None)
+    if builder.assertion_kinds & _G_KINDS:
+        builder, start, accept = _resolve_search_start(builder, start, accept, not full_match)
     return builder, start, accept
 
 

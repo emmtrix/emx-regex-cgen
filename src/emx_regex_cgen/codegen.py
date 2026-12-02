@@ -468,9 +468,10 @@ def generate(
     ``bool <prefix>_find(input, len, from, *start, *end)`` reports the
     leftmost match at or after *from*, and of the matches starting there
     the one a backtracking engine (Oniguruma, PCRE, Python ``re``) finds
-    first.  It needs the DFA engine (``"auto"`` does not fall back to
-    bitnfa) and always stops once the match is decided, so *early_exit*
-    is rejected; ``emit_main`` prints every match of ``argv[1]``.
+    first; Oniguruma's ``\\G`` holds at *from* only.  It needs the DFA
+    engine (``"auto"`` does not fall back to bitnfa) and always stops once
+    the match is decided, so *early_exit* is rejected; ``emit_main``
+    prints every match of ``argv[1]``.
 
     *unit* ``"codepoint"`` makes the DFA read whole code points: the C code
     decodes UTF-8 (ill-formed input does not match; a search reports the
