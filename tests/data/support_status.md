@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 95 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 98 | 119 |
 
 ## re2/PCRE2
 
@@ -84,7 +84,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **34 of 55**.
+Models with all their regexes supported: **37 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -121,9 +121,9 @@ Models with all their regexes supported: **34 of 55**.
 | Xenova/gpt-4o | 1 of 1 | ✅ |
 | openai/gpt-oss-20b | 1 of 1 | ✅ |
 | stabilityai/stablelm-2-1_6b | 1 of 1 | ✅ |
-| Gen-Verse/MMaDA-8B-Base | 0 of 1 | ❌ |
-| lewtun/riemann-nano | 0 of 1 | ❌ |
-| avey-ai/avey-b1-base-exp | 0 of 1 | ❌ |
+| Gen-Verse/MMaDA-8B-Base | 1 of 1 | ✅ |
+| lewtun/riemann-nano | 1 of 1 | ✅ |
+| avey-ai/avey-b1-base-exp | 1 of 1 | ✅ |
 | pysentimiento/robertuito-base-uncased | 0 of 2 | ❌ |
 | Sefaria/BeRTevot | 1 of 2 | ❌ |
 | dicta-il/dictabert | 1 of 2 | ❌ |
@@ -144,7 +144,7 @@ Models with all their regexes supported: **34 of 55**.
 | KRAFTON/Raon-1-mini | 0 of 1 | ❌ |
 | openarcane/Volt-TTS | 0 of 1 | ❌ |
 
-### Not supported (24)
+### Not supported (21)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
@@ -168,7 +168,4 @@ Models with all their regexes supported: **34 of 55**.
 | 104 | `error: look-behind is not supported` | neuropark/sahajBERT | `(?<=[\u0980-\u09ff]):` |
 | 109 | `error: look-behind is not supported` | tahrirchi/tahrirchi-bert-base | ``(?<=\w)[ʼ'`´](?=\w)`` |
 | 111 | `error: look-behind is not supported` | knowledgator/gliformer-0.4b-v1.5 | `▁?(?<![\d.,])(?:\d{4}-\d{1,2}-\d{1,2}(?:T\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?\|\d{1,2}[/.\-…` |
-| 18 | `error: possessive quantifier is not supported` | Gen-Verse/MMaDA-8B-Base | `'(?i:[sdmt]\|ll\|ve\|re)\|[^\r\n\p{L}\p{N}]?+\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]++[\r\n]*\|\s*[\r\n]…` |
-| 19 | `error: possessive quantifier is not supported` | lewtun/riemann-nano | `'(?i:[sdmt]\|ll\|ve\|re)\|[^\r\n\p{L}\p{N}]?+\p{L}+\|\p{N}{1,2}\| ?[^\s\p{L}\p{N}]++[\r\n]*\|\s*[…` |
-| 20 | `error: possessive quantifier is not supported` | avey-ai/avey-b1-base-exp | `'(?:[sdmt]\|ll\|ve\|re)\| ?\p{L}++\| ?\p{N}++\| ?[^\s\p{L}\p{N}]++\|\s++$\|\s+(?!\S)\|\s` |
 | 115 | `error: unknown extension ?>` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |
