@@ -20,7 +20,6 @@ from emx_regex_cgen import DFAStateLimitExceeded, generate
 from emx_regex_cgen.cli import main as cli_main
 from emx_regex_cgen.scan import compile_scan
 
-
 # (pattern, subject, pieces in characters) from tokenizers 0.23.3; the
 # patterns are compiled with syntax "oniguruma".
 HF_CASES = [
