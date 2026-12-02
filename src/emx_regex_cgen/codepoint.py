@@ -164,10 +164,14 @@ def scan_rejects_ill_formed_utf8(sdfa: dict) -> bool:
     return True
 
 
-def _class_of(runs: list[tuple[int, int]]) -> list[int]:
-    out = [0] * (MAX_CP + 1)
+def _class_of(runs: list[tuple[int, int]], limit: int = MAX_CP + 1) -> list[int]:
+    """The class of every code point below *limit*."""
+    out = [0] * limit
     ends = [start for start, _ in runs[1:]] + [MAX_CP + 1]
     for (start, cls), end in zip(runs, ends):
+        if start >= limit:
+            break
+        end = min(end, limit)
         out[start:end] = [cls] * (end - start)
     return out
 
@@ -463,6 +467,41 @@ def _blocks(values: list[int], size: int) -> tuple[list[int], list[int]]:
     return refs, data
 
 
+def _leaf_blocks(
+    runs: list[tuple[int, int]], classes: list[int], size: int
+) -> tuple[list[int], list[int]]:
+    """:func:`_blocks` of *classes* (the classes below some limit, from
+    *runs*), but a block inside one run costs one step for the whole run."""
+    n = len(classes)
+    padded = n + (-n % size)
+    index: dict[tuple[int, ...], int] = {}
+    refs: list[int] = []
+    data: list[int] = []
+    starts = [start for start, _ in runs if start < n]
+    ends = starts[1:] + [padded]  # the padding repeats the last class
+    r = 0
+    i = 0
+    while i < padded:
+        while ends[r] <= i:
+            r += 1
+        whole = (ends[r] - i) // size
+        if whole:
+            block = (classes[i],) * size
+            k = whole
+        else:
+            block = tuple(classes[i:i + size])
+            if len(block) < size:
+                block += (classes[-1],) * (size - len(block))
+            k = 1
+        ref = index.get(block)
+        if ref is None:
+            ref = index[block] = len(index)
+            data.extend(block)
+        refs.extend([ref] * k)
+        i += k * size
+    return refs, data
+
+
 def _width(max_val: int) -> int:
     return uint_type(max_val)[1] // 8
 
@@ -472,14 +511,14 @@ def class_map(cdfa: CodepointDFA | CodepointScanDFA) -> ClassMap:
     stages."""
     limit, default = cdfa.runs[-1]
     limit = max(limit, 128)
-    classes = cdfa.class_of()[:limit]
+    classes = _class_of(cdfa.runs, limit)
     class_w = _width(cdfa.num_classes - 1)
     ascii_class = classes[0] if len(set(classes[:128])) == 1 else None
     best = ClassMap(limit, default, (), [classes], None, ascii_class, limit * class_w)
     for leaf_bits in range(1, 12):
         if 1 << leaf_bits >= limit:
             break
-        leaf_refs, leaf = _blocks(classes, 1 << leaf_bits)
+        leaf_refs, leaf = _leaf_blocks(cdfa.runs, classes, 1 << leaf_bits)
         ascii_ = classes[:128] if leaf_bits < 7 and ascii_class is None else None
         leaf_cost = (len(leaf) + (128 if ascii_ else 0)) * class_w
         ref_w = _width((len(leaf) >> leaf_bits) - 1)
