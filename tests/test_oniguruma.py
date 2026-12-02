@@ -183,7 +183,7 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
-    if engine == "bitnfa" and "\\w" in pattern.lower():
+    if engine == "bitnfa" and pattern in ("\\w", "\\W", "[\\w]", "[\\W]"):
         pytest.skip("Unicode \\w exceeds the bitnfa position limit, as \\p{L} does")
     exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
     assert run_matcher(exe, subject, tmp_path) is expected

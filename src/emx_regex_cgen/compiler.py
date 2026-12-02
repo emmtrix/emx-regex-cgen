@@ -908,7 +908,7 @@ class NFABuilder:
                 return list(_resolve_property("Nd", self.unicode_version))
             if cat == CATEGORY_SPACE:
                 return list(_WHITE_SPACE)
-            if cat == CATEGORY_WORD and self.onig_fold:
+            if cat == CATEGORY_WORD and self.onig_fold:  # onig_fold: syntax oniguruma
                 return list(_onig_word(self.unicode_version))
         return _set_to_intervals(_category_bytes(cat))
 

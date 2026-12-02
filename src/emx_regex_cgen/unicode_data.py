@@ -183,7 +183,8 @@ WHITE_SPACE: tuple[tuple[int, int], ...] = (
 
 # Word characters of Oniguruma's ``\w`` beyond the general categories L,
 # M, Nd, Pc and Nl: the letters among the symbols (Other_Alphabetic "So":
-# circled and squared Latin letters).
+# circled and squared Latin letters), as of Unicode 16.0 (checked against
+# tokenizers 0.23.3 on every code point).
 _ONIG_WORD_EXTRA: tuple[tuple[int, int], ...] = (
     (0x24B6, 0x24E9), (0x1F130, 0x1F149), (0x1F150, 0x1F169), (0x1F170, 0x1F189),
 )
