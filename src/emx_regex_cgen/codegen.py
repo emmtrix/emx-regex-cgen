@@ -30,6 +30,7 @@ from .result import GeneratedCode
 # choices; ENCODINGS comes from the compiler).
 ENGINES = ("auto", "dfa", "bitnfa")
 MODES = ("auto", "yes", "no")
+UNITS = ("auto", "byte", "codepoint")
 
 
 def _should_apply(mode: str, table_size: int, threshold: int) -> bool:
@@ -86,7 +87,7 @@ class _Tables(NamedTuple):
     alphabet: bool
     row_dedup: bool
     row_map: bool
-    nbytes: int  # size of the tables (alphabet map, transitions, row map)
+    nbytes: int  # size of the tables (alphabet or class map, transitions, row map)
 
     def next_state(self, prefix: str, byte: str) -> str:
         """C expression for the successor of ``state`` on *byte*."""
@@ -103,15 +104,26 @@ def _transition_tables(
     row_dedup: str,
     alphabet_compression: str,
     size_threshold: int,
+    num_symbols: int | None = None,
+    map_bytes: int = 0,
 ) -> _Tables:
     """Emit the transition table (state 0 for missing entries), optionally
-    with alphabet compression and row deduplication."""
+    with alphabet compression and row deduplication.
+
+    The columns are bytes, or with *num_symbols* that many
+    symbols (code-point classes, no alphabet compression), whose map takes
+    *map_bytes*."""
     check_choice("row_dedup", row_dedup, MODES)
     check_choice("alphabet_compression", alphabet_compression, MODES)
     # States are 0 .. n-1.
     state_t, state_bits = uint_type(n - 1)
 
-    table_size = n * 256
+    by_class = num_symbols is not None
+    if num_symbols is not None:
+        alphabet_compression = "no"
+        table_size = n * (1 << (num_symbols - 1).bit_length())
+    else:
+        table_size = n * 256
 
     # Alphabet compression: the rows get one column per byte class, padded
     # to a power of two so that a row starts at state << k (a multiply
@@ -125,7 +137,11 @@ def _transition_tables(
             do_alphabet = num_cols < 256
         else:
             do_alphabet = 256 + n * num_cols * state_bits // 8 < n * 256 * state_bits // 8
-    if not do_alphabet:
+    if num_symbols is not None:
+        num_classes = num_symbols
+        num_cols = 1 << (num_classes - 1).bit_length()
+        class_reps = list(range(num_classes))
+    elif not do_alphabet:
         num_cols = num_classes = 256
         class_reps = list(range(256))
 
@@ -153,7 +169,7 @@ def _transition_tables(
         if row_dedup == "auto":
             row_bits = uint_type(num_unique - 1)[1] if has_row_map else 0
             saved = (n - num_unique) * num_cols * state_bits - n * row_bits
-            total = (256 * 8 if do_alphabet else 0) + n * num_cols * state_bits
+            total = (256 * 8 if do_alphabet else 0) + map_bytes * 8 + n * num_cols * state_bits
             do_dedup = 4 * saved >= total
     if not do_dedup:
         unique_rows = all_rows
@@ -197,13 +213,13 @@ def _transition_tables(
         else:
             entries = []
             for i, v in non_zero:
-                idx = f"[{i}]" if do_alphabet else byte_designator(i)
+                idx = f"[{i}]" if do_alphabet or by_class else byte_designator(i)
                 entries.append(f"{idx} = {v}")
             row_str = "{ " + ", ".join(entries) + " }"
         global_lines.append(f"    {comment} {row_str},")
     global_lines.append("};")
 
-    nbytes = (256 if do_alphabet else 0) + num_unique * num_cols * state_bits // 8
+    nbytes = (256 if do_alphabet else 0) + map_bytes + num_unique * num_cols * state_bits // 8
     if has_row_map:
         row_t, row_bits = uint_type(num_unique - 1)
         nbytes += n * row_bits // 8
@@ -295,6 +311,7 @@ def generate(
     max_dfa_states: int = MAX_DFA_STATES,
     scan: bool = False,
     syntax: str = "re2",
+    unit: str = "auto",
 ) -> GeneratedCode:
     """High-level API: compile *pattern* and return generated C code.
 
@@ -320,6 +337,16 @@ def generate(
     bitnfa) and always stops once the match is decided, so *early_exit*
     is rejected; ``emit_main`` prints every match of ``argv[1]``.
 
+    *unit* ``"codepoint"`` makes the DFA read whole code points: the C code
+    decodes UTF-8 (ill-formed input does not match) and looks up the class
+    of each code point, so the transition table needs one column per class
+    instead of one row per UTF-8 byte position.  It needs a DFA (``"auto"``
+    does not fall back to bitnfa), ``encoding="utf8"``, no *scan*, and a
+    pattern that matches only well-formed UTF-8 (not ``\\C``).  ``"auto"``
+    (default) takes it when its tables are smaller than the byte DFA's,
+    unless *alphabet_compression* is ``"yes"`` (a byte-unit option);
+    ``"byte"`` never does.
+
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
     a *max_dfa_states* that is not an int) and
     :class:`~emx_regex_cgen.PatternError` for an invalid pattern.
@@ -329,6 +356,14 @@ def generate(
     check_prefix(prefix)
     check_max_dfa_states(max_dfa_states)
     check_choice("syntax", syntax, SYNTAXES)
+    check_choice("unit", unit, UNITS)
+    if unit == "codepoint":
+        if encoding == "bytes":
+            raise ValueError("unit 'codepoint' requires encoding='utf8'")
+        if scan:
+            raise ValueError("unit 'codepoint' does not support scan yet")
+        if engine == "bitnfa":
+            raise ValueError("unit 'codepoint' requires engine 'dfa' or 'auto'")
     if unicode_classes and encoding == "bytes":
         raise ValueError("unicode_classes requires encoding='utf8'")
     if syntax == "oniguruma":
@@ -398,15 +433,13 @@ def generate(
             syntax=syntax,
         )
     except DFAStateLimitExceeded:
-        if engine != "auto":
+        if engine != "auto" or unit == "codepoint":
             raise
         return bitnfa()
-    return generate_c_code(
-        dfa,
+    options = dict(
         prefix=prefix,
         emit_main=emit_main,
         row_dedup=row_dedup,
-        alphabet_compression=alphabet_compression,
         size_threshold=size_threshold,
         pattern=pattern,
         flags=flags,
@@ -415,3 +448,44 @@ def generate(
         unicode_classes=unicode_classes,
         syntax=syntax,
     )
+    # An explicit alphabet_compression="yes" asks for the byte unit.
+    if unit == "codepoint" or (
+        unit == "auto" and encoding == "utf8" and alphabet_compression != "yes"
+    ):
+        code = _codepoint_code(dfa, unit, alphabet_compression, options)
+        if code is not None:
+            return code
+    return generate_c_code(dfa, alphabet_compression=alphabet_compression, **options)
+
+
+def _codepoint_code(
+    dfa: dict, unit: str, alphabet_compression: str, options: dict
+) -> GeneratedCode | None:
+    """The code-point matcher of *dfa*; ``None`` when *unit* is ``"auto"``
+    and its tables are not smaller than the byte matcher's."""
+    from .codegen_codepoint import codepoint_tables, generate_codepoint_c_code
+    from .codepoint import class_map, codepoint_dfa
+
+    cdfa = codepoint_dfa(dfa)
+    if cdfa is None:
+        if unit == "codepoint":
+            raise ValueError(
+                "unit 'codepoint' needs a pattern that matches only well-formed UTF-8"
+            )
+        return None
+    cmap = class_map(cdfa)
+    if unit == "auto":
+        tables = dict(
+            prefix=options["prefix"],
+            row_dedup=options["row_dedup"],
+            size_threshold=options["size_threshold"],
+        )
+        byte_bytes = _transition_tables(
+            dfa["num_states"],
+            dfa["transitions"],
+            alphabet_compression=alphabet_compression,
+            **tables,
+        ).nbytes
+        if codepoint_tables(cdfa, cmap, **tables).nbytes >= byte_bytes:
+            return None
+    return generate_codepoint_c_code(cdfa, cmap, **options)

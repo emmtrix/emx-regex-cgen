@@ -7,7 +7,9 @@ Run from the repository root::
 *Size*: for every DFA pattern of the fullmatch suites (``tests/suites.py``)
 and the scan DFA of every pattern in ``tokenizer_scan_results.json``, the
 bytes of the tables (alphabet map, transitions, row map) for each setting
-of ``alphabet_compression`` / ``row_dedup``.
+of ``alphabet_compression`` / ``row_dedup``, and with ``unit="codepoint"``
+(``cp``: class map, transitions, row map; fullmatch DFAs that admit it,
+the others count with their ``auto`` size).
 
 *Speed* (``--speed N``, needs ``gcc``): ns per input byte of
 ``regex_match`` for N patterns spread over the suites, each run on its
@@ -31,17 +33,20 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 
 from emx_regex_cgen import DFAStateLimitExceeded, PatternError, generate  # noqa: E402
 from emx_regex_cgen.codegen import _transition_tables  # noqa: E402
+from emx_regex_cgen.codegen_codepoint import codepoint_tables  # noqa: E402
+from emx_regex_cgen.codepoint import class_map, codepoint_dfa  # noqa: E402
 from emx_regex_cgen.compiler import compile_regex  # noqa: E402
 from emx_regex_cgen.scan import compile_scan  # noqa: E402
 from tests.suites import CODEGEN_SUITES, DATA  # noqa: E402
 
-# (label, alphabet_compression, row_dedup)
+# (label, alphabet_compression, row_dedup, unit)
 MODES = [
-    ("auto", "auto", "auto"),
-    ("none", "no", "no"),
-    ("alpha", "yes", "no"),
-    ("dedup", "no", "yes"),
-    ("both", "yes", "yes"),
+    ("auto", "auto", "auto", "byte"),
+    ("none", "no", "no", "byte"),
+    ("alpha", "yes", "no", "byte"),
+    ("dedup", "no", "yes", "byte"),
+    ("both", "yes", "yes", "byte"),
+    ("cp", "no", "auto", "codepoint"),
 ]
 
 
@@ -72,14 +77,23 @@ def sizes(case) -> dict[str, int] | None:
     except (PatternError, DFAStateLimitExceeded, ValueError, NotImplementedError):
         return None
     out = {"states": dfa["num_states"]}
-    for label, alpha, dedup in MODES:
-        out[label] = _transition_tables(
-            dfa["num_states"],
-            dfa["transitions"],
-            prefix="regex",
-            row_dedup=dedup,
-            alphabet_compression=alpha,
-            size_threshold=8192,
+    for label, alpha, dedup, unit in MODES:
+        if unit == "byte":
+            out[label] = _transition_tables(
+                dfa["num_states"],
+                dfa["transitions"],
+                prefix="regex",
+                row_dedup=dedup,
+                alphabet_compression=alpha,
+                size_threshold=8192,
+            ).nbytes
+    # The code-point unit (fullmatch only; else the byte unit's auto size).
+    cdfa = codepoint_dfa(dfa) if kind == "match" and options.get("encoding") != "bytes" else None
+    if cdfa is None:
+        out["cp"] = out["auto"]
+    else:
+        out["cp"] = codepoint_tables(
+            cdfa, class_map(cdfa), prefix="regex", row_dedup="auto", size_threshold=8192
         ).nbytes
     return out
 
@@ -124,10 +138,14 @@ def speed(case, tmp: Path) -> dict[str, float] | None:
         return None
     harness = HARNESS % ", ".join(c_string(s) for s in subjects)
     out = {}
-    for label, alpha, dedup in MODES:
-        code = generate(
-            pattern, flags, engine="dfa", alphabet_compression=alpha, row_dedup=dedup, **options
-        ).render()
+    for label, alpha, dedup, unit in MODES:
+        try:
+            code = generate(
+                pattern, flags, engine="dfa", alphabet_compression=alpha, row_dedup=dedup,
+                unit=unit, **options
+            ).render()
+        except ValueError:  # no code-point unit for this pattern
+            return None
         src, main, exe = tmp / "regex.c", tmp / "main.c", tmp / "bench"
         src.write_text(code, encoding="utf-8")
         main.write_text(harness, encoding="utf-8")

@@ -105,13 +105,13 @@ def test_globals_contains_transition_table_bitnfa() -> None:
 
 def test_globals_contains_alphabet_when_requested() -> None:
     """globals must contain the alphabet map when alphabet compression is on."""
-    result = generate("hello", alphabet_compression="yes")
+    result = generate("hello", alphabet_compression="yes", unit="byte")
     assert "regex_alphabet" in result.globals
 
 
 def test_globals_no_alphabet_when_disabled() -> None:
     """globals must not contain the alphabet map when compression is off."""
-    result = generate("hello", alphabet_compression="no")
+    result = generate("hello", alphabet_compression="no", unit="byte")
     assert "regex_alphabet" not in result.globals
 
 
@@ -316,9 +316,9 @@ def test_engine_auto_is_default() -> None:
 def test_engine_auto_uses_dfa_for_simple_pattern() -> None:
     """engine='auto' must use the DFA backend for a simple pattern (no state limit)."""
     result = generate("hello", engine="auto")
-    # DFA metadata comment includes 'alphabet-compression' and 'row-deduplication'
-    # which are DFA-specific options; bitnfa uses 'engine:   bitnfa' instead.
-    assert "alphabet-compression:" in result.match_function
+    # The DFA metadata comment includes 'row-deduplication', a DFA-specific
+    # option; bitnfa uses 'engine:   bitnfa' instead.
+    assert "row-deduplication:" in result.match_function
     assert "engine:   bitnfa" not in result.match_function
 
 
