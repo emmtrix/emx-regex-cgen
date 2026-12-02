@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 95 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 102 | 119 |
 
 ## re2/PCRE2
 
@@ -84,7 +84,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **34 of 55**.
+Models with all their regexes supported: **40 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -124,12 +124,12 @@ Models with all their regexes supported: **34 of 55**.
 | Gen-Verse/MMaDA-8B-Base | 0 of 1 | ❌ |
 | lewtun/riemann-nano | 0 of 1 | ❌ |
 | avey-ai/avey-b1-base-exp | 0 of 1 | ❌ |
-| pysentimiento/robertuito-base-uncased | 0 of 2 | ❌ |
-| Sefaria/BeRTevot | 1 of 2 | ❌ |
-| dicta-il/dictabert | 1 of 2 | ❌ |
-| sivan22/halacha-siman-classifier | 1 of 2 | ❌ |
-| dicta-il/neodictabert-bilingual-embed | 1 of 2 | ❌ |
-| ekwek/Soprano-80M | 1 of 2 | ❌ |
+| pysentimiento/robertuito-base-uncased | 2 of 2 | ✅ |
+| Sefaria/BeRTevot | 2 of 2 | ✅ |
+| dicta-il/dictabert | 2 of 2 | ✅ |
+| sivan22/halacha-siman-classifier | 2 of 2 | ✅ |
+| dicta-il/neodictabert-bilingual-embed | 2 of 2 | ✅ |
+| ekwek/Soprano-80M | 2 of 2 | ✅ |
 | almanach/camembertv2-base | 5 of 6 | ❌ |
 | hfmlsoc/ncii-guard-v02 | 29 of 29 | ✅ |
 | IFM/K2-Horizon-7B | 1 of 1 | ✅ |
@@ -144,19 +144,12 @@ Models with all their regexes supported: **34 of 55**.
 | KRAFTON/Raon-1-mini | 0 of 1 | ❌ |
 | openarcane/Volt-TTS | 0 of 1 | ❌ |
 
-### Not supported (24)
+### Not supported (17)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
-| 21 | `error: \W is not supported with syntax 'oniguruma' (Unicode meaning)` | pysentimiento/robertuito-base-uncased | `(\W)?@usuario(\W)` |
-| 22 | `error: \W is not supported with syntax 'oniguruma' (Unicode meaning)` | pysentimiento/robertuito-base-uncased | `(\W)url(\W)` |
 | 31 | `error: \b is not supported with syntax 'oniguruma' (Unicode meaning)` | CohereLabs/North-Mini-Code-1.0 | `\d{1,3}(?=(?:\d{3})*\b)` |
 | 36 | `error: \b is not supported with syntax 'oniguruma' (Unicode meaning)` | almanach/camembertv2-base | `(?i:\b[cmnjstdl]\|qu\|puisqu\|lorsqu\|quelqu\|presqu\|quoiqu\|jusqu)['´’]\|['´’](?i:[sdmt]\|ll\|ve\|r…` |
-| 24 | `error: \w is not supported with syntax 'oniguruma' (Unicode meaning)` | dicta-il/dictabert | `(שכשה\|ולמ\|שמ\|ולמש\|ו\|כשל\|למב\|ולכשה\|ומש\|ושב\|שה\|כ\|בשה\|מבש\|כש\|לשל\|ומה\|ושל\|וכשמ\|משה\|ומלש\|ובשל\|ו…` |
-| 26 | `error: \w is not supported with syntax 'oniguruma' (Unicode meaning)` | dicta-il/neodictabert-bilingual-embed | `\[UNK\]\|(ושמש\|מבש\|שב\|ומה\|ולמב\|לשל\|שמ\|כב\|כשל\|בש\|ומכש\|ושלש\|ולכש\|לכ\|ושכש\|ושכ\|שמב\|ובכ\|מכש\|לכשה…` |
-| 28 | `error: \w is not supported with syntax 'oniguruma' (Unicode meaning)` | ekwek/Soprano-80M | `\s+\|\w+\|[^\w\s]+` |
-| 29 | `error: \w is not supported with syntax 'oniguruma' (Unicode meaning)` | Sefaria/BeRTevot | `\[UNK\]\|\w*[א-ת](['\"][א-ת]\w*)?'?\|\w+\|\p{P}\|[^\w\s]+` |
-| 30 | `error: \w is not supported with syntax 'oniguruma' (Unicode meaning)` | sivan22/halacha-siman-classifier | `\w*[א-ת](['\"][א-ת]\w*)?'?\|\w+\|\p{P}\|[^\w\s]+` |
 | 112 | `error: anchor or look-around inside look-ahead is not supported` | mistralai/Mistral-Large-4-1T-A52B | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+\|[^\r\n\p{L}\p…` |
 | 113 | `error: anchor or look-around inside look-ahead is not supported` | KRAFTON/Raon-1-mini | ` ?[一-龥<U+3040>-ゟ゠-ヿ]+\| ?(?:(?:(?![一-龥<U+3040>-ゟ゠-ヿ])\p{L})\p{M}*)+(?: (?:(?:(?![一-龥<U+3040>-ゟ゠-ヿ])\p{L})\p{M}*)…` |
 | 114 | `error: anchor or look-around inside look-ahead is not supported` | openarcane/Volt-TTS | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{M}\p{N}]?(?:(?=[\p{L}\p{M}])[ঀ-<U+09FF>ऀ-ॿ꣠-ꣿ᳐-<U+1CFF><U+0A80>-૿ಀ-<U+0CFF>…` |

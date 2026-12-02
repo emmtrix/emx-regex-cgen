@@ -34,7 +34,8 @@ MULTILINE = 2
 DOTALL = 4
 VERBOSE = 8
 # Unicode \d / \s (HF tokenizers, Oniguruma); \w, \b and POSIX classes
-# are rejected under it because their Unicode meaning differs between engines.
+# are rejected under it because their Unicode meaning differs between engines
+# (Oniguruma syntax knows its \w).
 UNICODE_CLASSES = 16
 # (?U): quantifiers are lazy unless followed by "?" (parser only).
 UNGREEDY = 32
@@ -132,6 +133,9 @@ LOOKAHEAD = _Const("LOOKAHEAD")  # (negate, items): (?=items) / (?!items)
 # matches the multi-character case folds of its members ("[ß]" matches
 # "ss"), as an Oniguruma bracket class does.
 FOLD_SEQUENCES = _Const("FOLD_SEQUENCES")
+
+# Word characters of a bare Oniguruma ``\w`` that its Unicode table lacks.
+_ONIG_LATIN1_WORD = ((RANGE, (0xB2, 0xB3)), (LITERAL, 0xB9), (RANGE, (0xBC, 0xBE)))
 
 # -- AT sub-types -----------------------------------------------------------
 
@@ -800,7 +804,8 @@ class _Parser:
         if ch == "D":
             return (CATEGORY, CATEGORY_NOT_DIGIT)
         if ch in "wW":
-            self._check_ascii_only(f"\\{ch}", esc_pos)
+            if not self._onig:  # Oniguruma: Unicode \w
+                self._check_ascii_only(f"\\{ch}", esc_pos)
             return (CATEGORY, CATEGORY_WORD if ch == "w" else CATEGORY_NOT_WORD)
         if ch == "s":
             return (CATEGORY, CATEGORY_SPACE)
@@ -927,6 +932,11 @@ class _Parser:
         if ch == "D":
             return (IN, [(CATEGORY, CATEGORY_NOT_DIGIT)])
         if ch in "wW":
+            if self._onig:
+                # A bare \w also matches "²³¹¼½¾" (Oniguruma's Latin-1
+                # table), the \w of a bracket class does not.
+                items = [(CATEGORY, CATEGORY_WORD), *_ONIG_LATIN1_WORD]
+                return (IN, items if ch == "w" else [(NEGATE, None), *items])
             self._check_ascii_only(f"\\{ch}", esc_pos)
             return (IN, [(CATEGORY, CATEGORY_WORD if ch == "w" else CATEGORY_NOT_WORD)])
         if ch == "s":

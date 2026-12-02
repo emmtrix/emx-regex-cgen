@@ -55,6 +55,7 @@ from .parser import (
 )
 from .unicode_data import DEFAULT_VERSION, UNICODE_VERSIONS, full_folds, simple_folds
 from .unicode_data import WHITE_SPACE as _WHITE_SPACE
+from .unicode_data import onig_word as _onig_word
 from .unicode_data import resolve_property as _resolve_property
 
 # Default limit to prevent runaway DFA construction (``max_dfa_states``).
@@ -907,6 +908,8 @@ class NFABuilder:
                 return list(_resolve_property("Nd", self.unicode_version))
             if cat == CATEGORY_SPACE:
                 return list(_WHITE_SPACE)
+            if cat == CATEGORY_WORD and self.onig_fold:
+                return list(_onig_word(self.unicode_version))
         return _set_to_intervals(_category_bytes(cat))
 
     def _class_intervals(self, items: list, fold: bool | None = None) -> list[tuple[int, int]]:
@@ -1621,9 +1624,9 @@ def compile_regex(
         (``TypeError`` / ``ValueError`` otherwise).
     syntax:
         ``"re2"`` (default) or ``"oniguruma"``: the dialect of Hugging Face
-        tokenizers (Ruby syntax).  It implies *unicode_classes*, makes
-        ``^``/``$`` line anchors, and rejects flag ``m`` and
-        ``encoding="bytes"``.
+        tokenizers (Ruby syntax).  It implies *unicode_classes*, gives
+        ``\\w`` its Unicode meaning, makes ``^``/``$`` line anchors, and
+        rejects flag ``m`` and ``encoding="bytes"``.
     """
     check_max_dfa_states(max_dfa_states)
     builder, start, accept = _build_nfa(
