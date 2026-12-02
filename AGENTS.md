@@ -148,10 +148,12 @@ report, `tests/data/support_status.md`, fed by the test providers above:
    python tests/data/hf_scan_cases.py > tests/data/tokenizer_scan_results.json
    python tools/support_status.py
    ```
-2. **Support is tracked in the report, not in pytest.**  pytest does not
-   run the corpora, neither as expected failures nor as regression tests:
-   a change for better or worse shows in the report's diff.  Unit tests of
-   a feature (`tests/test_oniguruma.py`, ...) stay in pytest.
+2. **Pattern support is tracked in the report, not in pytest.**  The
+   corpora are not pytest cases (no expected failures, no per-pattern
+   regression tests): a change for better or worse shows in the report's
+   diff.  Regression tests for *features* do belong in pytest: a new
+   feature or a bug fix gets focused tests of its semantics
+   (`tests/test_oniguruma.py`, `tests/test_re2_compat_features.py`, ...).
 3. **CI reports, never fails.**  The `support-status` job regenerates the
    report, puts it into the job summary and as an artifact, and warns when
    the committed report is stale.
@@ -174,7 +176,7 @@ report, `tests/data/support_status.md`, fed by the test providers above:
    `tests/test_re2_compat_features.py`; for `syntax="oniguruma"` the
    `tokenizers` library, see `tests/test_oniguruma.py`) and, for new
    syntax, a golden file.
-4. Run `pytest -n auto -q` and `ruff check src/ tests/`.
+4. Run `pytest -n auto -q` and `ruff check src/ tests/ tools/`.
 5. Regenerate `tests/data/support_status.md` and check its diff (see
    [Test first: support status](#test-first-support-status), step 4).
 
@@ -184,6 +186,6 @@ report, `tests/data/support_status.md`, fed by the test providers above:
 |------|---------|
 | Install (dev) | `pip install -e ".[dev]"` |
 | Run tests | `pytest -n auto -q` |
-| Lint | `ruff check src/ tests/` |
+| Lint | `ruff check src/ tests/ tools/` |
 | Support report | `python tools/support_status.py` |
 | Generate C | `emx-regex-cgen 'a[bc]+d' --emit-main -o out.c` |

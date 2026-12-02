@@ -680,7 +680,7 @@ test provider, how many patterns are supported and why the others are not
 pytest -n auto -q
 
 # Run linter
-ruff check src/ tests/
+ruff check src/ tests/ tools/
 
 # Regenerate the support report
 python tools/support_status.py
