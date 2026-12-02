@@ -371,3 +371,17 @@ def test_no_bitnfa_fallback() -> None:
     with pytest.raises(DFAStateLimitExceeded):
         generate(r"(a|b)*a(a|b)(a|b)(a|b)", unit="codepoint", max_dfa_states=8)
     assert "engine:   bitnfa" in generate(r"(a|b)*a(a|b)(a|b)(a|b)", max_dfa_states=8).render()
+
+
+def test_classes_fail_too() -> None:
+    """Where the construction over code-point classes fails as well (\\C
+    reads bytes), the byte construction's limit stands, with the reason
+    as its cause: engine auto falls back to bitnfa, dfa raises."""
+    pattern = r"(a|b)*a(a|b){3}\C"
+    assert "engine:   bitnfa" in generate(pattern, max_dfa_states=8).render()
+    with pytest.raises(DFAStateLimitExceeded) as info:
+        generate(pattern, engine="dfa", max_dfa_states=8)
+    assert "\\C needs the byte construction" in str(info.value.__cause__)
+    with pytest.raises(DFAStateLimitExceeded) as info:
+        generate(pattern, scan=True, max_dfa_states=8)
+    assert "\\C needs the byte construction" in str(info.value.__cause__)

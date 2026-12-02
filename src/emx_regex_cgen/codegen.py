@@ -489,7 +489,7 @@ def generate(
     Where the byte construction exceeds a size limit
     (:class:`~emx_regex_cgen.SizeLimitExceeded`: the NFA's, *max_dfa_states*
     or a look-ahead's), ``"auto"`` and ``"codepoint"`` build the automaton
-    over code-point classes instead (see :class:`~.compiler._Atoms`); only
+    over code-point classes instead (README: *Code-point classes*); only
     if that fails too does ``engine="auto"`` fall back to bitnfa.
 
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
@@ -556,8 +556,8 @@ def generate(
 
             try:
                 sdfa = compile_scan(pattern, flags, encoding, codepoint=True, **scan_args)
-            except ValueError:
-                raise exc from None  # the byte construction's limit
+            except ValueError as err:
+                raise exc from err  # the byte construction's limit
             cdfa = atoms_codepoint_scan_dfa(sdfa)
             return generate_scan_c_code(cdfa, class_map(cdfa), **scan_options)
         return _scan_code(sdfa, unit, scan_options)
@@ -608,6 +608,7 @@ def generate(
     try:
         dfa = compile_regex(pattern, flags, **regex_args)
     except SizeLimitExceeded as exc:
+        class_err = None
         if by_classes:
             from .codegen_codepoint import generate_codepoint_c_code
             from .codepoint import atoms_codepoint_dfa, class_map
@@ -616,12 +617,12 @@ def generate(
                 cdfa = atoms_codepoint_dfa(
                     compile_regex(pattern, flags, codepoint=True, **regex_args)
                 )
-            except ValueError:
-                cdfa = None  # report the byte construction's limit
+            except ValueError as err:
+                cdfa, class_err = None, err  # report the byte construction's limit
             if cdfa is not None:
                 return generate_codepoint_c_code(cdfa, class_map(cdfa), **options)
         if not isinstance(exc, DFAStateLimitExceeded) or engine != "auto" or unit == "codepoint":
-            raise
+            raise exc from class_err
         return bitnfa()
     # An explicit alphabet_compression="yes" asks for the byte unit.
     if unit == "codepoint" or (

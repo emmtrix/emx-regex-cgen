@@ -467,7 +467,7 @@ def _merge_columns(
     class_of: dict[int, int] = {}
     for sym in symbols:
         col = tuple(trans.get((s, sym), 0) for s in range(n))
-        key = (col, *(tuple(t[(s, sym)] for s in st) for t, st in zip(more, states)))
+        key = (col, *(tuple(t.get((s, sym), 0) for s in st) for t, st in zip(more, states)))
         if key not in index:
             index[key] = len(columns)
             columns.append(col)

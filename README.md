@@ -145,7 +145,7 @@ Library arguments map directly to the generator settings:
 | `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup`, `comb_compression` and, with `scan=True`, for `unit`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
-| `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it (or beyond the NFA's limit) `unit` `"auto"` and `"codepoint"` build the DFA over code-point classes (see [Code-point classes](#code-point-classes)), then `engine="auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`; other size limits raise `SizeLimitExceeded`, its base class. |
+| `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it (or beyond the NFA's limit) `unit` `"auto"` (unless `alphabet_compression="yes"`) and `"codepoint"` build the DFA over code-point classes in UTF-8 mode (see [Code-point classes](#code-point-classes)), then `engine="auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`; other size limits raise `SizeLimitExceeded`, its base class. |
 | `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; it always stops early, so `early_exit=True` raises `ValueError`. |
 | `syntax` | `str` | `"re2"` | Pattern syntax: `"re2"` or `"oniguruma"` (Hugging Face tokenizers, see [Oniguruma syntax](#oniguruma-syntax)). `"oniguruma"` implies `unicode_classes=True`; flag `m` and `encoding="bytes"` raise `ValueError`. |
 
@@ -249,8 +249,8 @@ options:
                         (utf8 only)
   --max-dfa-states MAX_DFA_STATES
                         DFA state limit; beyond it unit auto and codepoint
-                        build the DFA over code-point classes, then engine
-                        auto falls back to bitnfa and engine dfa fails
+                        (utf8) build the DFA over code-point classes, then
+                        engine auto falls back to bitnfa and engine dfa fails
                         (default: 10000)
   --unit {auto,byte,codepoint}
                         What a DFA transition reads: byte, codepoint (decodes
