@@ -95,6 +95,14 @@ HF_CASES = [
     ("\\w+|[^\\w\\s]+", "a²b ½é·ç_Ⓐ!", [(0, 3), (3, 4), (4, 6), (6, 7), (7, 10), (10, 11)]),
     ("[\\w]+", "a²b ½é·ç_Ⓐ!", [(0, 1), (1, 2), (2, 3), (3, 5), (5, 6), (6, 7), (7, 10), (10, 11)]),
     ("(\\W)url(\\W)", " url!xurl ", [(0, 5), (5, 10)]),
+    # Look-aheads may nest and contain end anchors, also \Z (itself a
+    # look-ahead) and possessive quantifiers.
+    ("a(?=b(?!c))", "abcab", [(0, 3), (3, 4), (4, 5)]),
+    ("a(?!(?=b)[bc])", "abacad", [(0, 2), (2, 3), (3, 4), (4, 5), (5, 6)]),
+    ("a(?=b\\z)|b", "abab", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    ("a(?=b\\Z)", "ab\nab", [(0, 3), (3, 4), (4, 5)]),
+    ("a(?=b$)", "abcab\n", [(0, 3), (3, 4), (4, 6)]),
+    ("a(?=a?+b)", "aaba", [(0, 1), (1, 2), (2, 4)]),
 ]
 
 # Full matches under (?i), from tokenizers: "ss" matches "ß"; a run of
@@ -192,6 +200,14 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("[\\w]", "\u00b2", False),
         ("\\W", "\u00bd", False),
         ("[\\W]", "\u00bd", True),
+        # Nested look-aheads and end anchors in a look-ahead.
+        ("[0-9]{1,3}(?=(?:[0-9]{3})*(?![0-9]))[0-9]*", "1234", True),
+        ("[0-9]{2}(?=(?:[0-9]{3})*(?![0-9]))[0-9]*", "1234", False),
+        ("a(?=b\\z)b", "ab", True),
+        ("a(?=b\\z)b+", "abb", False),
+        ("a(?!b\\Z)b\\n", "ab\n", False),
+        ("a(?!b\\Z)b\\n\\n", "ab\n\n", True),
+        ("a(?=(?!b)|b$)b?", "ab", True),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
@@ -224,7 +240,6 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         (r"\R", r"bad escape \\R"),
         (r"\p{IsLatin}", "unknown Unicode property name"),
         ("(?:ab)*+", "possessive quantifier is only supported on one character or class"),
-        ("(?=a*+)", "inside look-ahead is not supported"),
         ("(?s)a", "unknown extension"),
         ("(?U)a", "unknown extension"),
         ("(?P<n>a)", "unknown extension"),
@@ -232,7 +247,7 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         ("[a-[x]]", "bad character class range"),
         ("[a[]", "unterminated character set"),
         (r"[\d-z]", "bad character class range"),
-        (r"(?=a\Z)", "inside look-ahead is not supported"),
+        ("(?=^a)", "start anchor or word boundary inside look-ahead is not supported"),
         ("^*", "target of repeat operator is invalid"),
         (r"(?:\Z)+", "target of repeat operator is invalid"),
         ("(?=a)*", "target of repeat operator is invalid"),

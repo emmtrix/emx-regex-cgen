@@ -122,14 +122,7 @@ class _ScanBuilder:
         else:
             self.groups = [(_CTX_EDGE, list(range(256)))]  # context unused
         # Look-ahead decided on entry: True / False, None when pending.
-        self.la_entry: list[bool | None] = []
-        for la in self.las:
-            if la.initial in la.accept:
-                self.la_entry.append(not la.negate)
-            elif la.initial == la.dead:
-                self.la_entry.append(la.negate)
-            else:
-                self.la_entry.append(None)
+        self.la_entry = [la.entry() for la in self.las]
 
     # -- closure ---------------------------------------------------------
 
@@ -201,11 +194,11 @@ class _ScanBuilder:
 
     def eoi_back(self, kernel: tuple, prev: int) -> int:
         """The ``eoi_back`` label: the best match at the end of the input,
-        where a pending ``(?!R)`` holds and a pending ``(?=R)`` fails."""
+        where a pending check holds when R matches there."""
         for item in self.closure(kernel, prev, _CTX_EDGE):
             if item is _MATCH:
                 return 1
-            if item[0] == _TENTATIVE and all(self.las[i].negate for i, _ in item[2]):
+            if item[0] == _TENTATIVE and all(self.las[i].at_end(st) for i, st in item[2]):
                 return item[1] + 1
         return 0
 
