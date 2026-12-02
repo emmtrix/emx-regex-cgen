@@ -137,7 +137,7 @@ Library arguments map directly to the generator settings:
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
 | `unit` | `str` | `"auto"` | DFA fullmatch only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it, unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `scan=True`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
-| `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for transition-row deduplication. |
+| `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (above `size_threshold`, when it saves at least 25 % of the table bytes: it costs ~70 % speed) for transition-row deduplication. |
 | `alphabet_compression` | `str` | `"auto"` | DFA, byte unit only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression; `"yes"` also makes `unit="auto"` take the byte unit. |
 | `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
@@ -254,7 +254,8 @@ options:
                         default)
   --row-dedup {auto,yes,no}
                         Transition-row deduplication: yes (always), no
-                        (never), auto (when table exceeds --size-threshold;
+                        (never), auto (when the table exceeds --size-threshold
+                        and it saves at least 25 % of the table bytes;
                         default)
   --alphabet-compression {auto,yes,no}
                         Alphabet compression of the byte unit into equivalence

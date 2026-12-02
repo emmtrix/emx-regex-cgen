@@ -184,9 +184,9 @@ def test_row_dedup_auto_below_threshold() -> None:
 
 
 def test_row_dedup_auto_above_threshold() -> None:
-    """Auto mode must deduplicate when the table exceeds the threshold."""
+    """Above the threshold auto mode still needs a 25 % saving: "hello"
+    has one duplicate row (dead + accept) of 7, which is not enough."""
     dfa = compile_regex("hello")
     n = dfa["num_states"]
     code = generate_c_code(dfa, row_dedup="auto", size_threshold=n * 256 - 1).render()
-    # The hello pattern has duplicate rows (dead + accept), so row_map should appear
-    assert "regex_row_map" in code
+    assert "regex_row_map" not in code
