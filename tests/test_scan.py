@@ -4,8 +4,8 @@ The generated ``main()`` prints every match the way Oniguruma's iterator
 finds them; the tests turn the matches into the pieces of Hugging Face's
 ``Split(pattern, behavior="isolated")`` and compare them with pieces
 recorded from the ``tokenizers`` library.  The regexes of real
-``tokenizer.json`` files are not tested here: ``tools/hf_support_status.py``
-reports them in ``data/hf_support_status.md``.
+``tokenizer.json`` files are not tested here: ``tools/support_status.py``
+reports them in ``data/support_status.md``.
 """
 
 from __future__ import annotations

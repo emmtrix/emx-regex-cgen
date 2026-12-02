@@ -9,10 +9,9 @@ Usage:
 Needs the ``tokenizers`` package (not a test dependency).  For every pattern
 and subject the output holds the pieces of ``Split(Regex(pattern),
 "isolated")`` as UTF-8 byte offsets: the matches of the pattern and the text
-between them, empty pieces dropped.  ``tests/test_scan.py`` compares the
-generated ``<prefix>_find`` of the supported patterns against them,
-compiled with ``syntax="oniguruma"``; ``tools/hf_support_status.py``
-reports the status of every pattern in ``hf_support_status.md``.
+between them, empty pieces dropped.  ``tools/support_status.py`` compares
+the generated ``<prefix>_find`` (``syntax="oniguruma"``) against them and
+reports the status of every pattern in ``support_status.md``.
 """
 
 import json

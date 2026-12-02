@@ -31,10 +31,10 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -n auto -q --tb=short --maxfail=1
 
-  # Which Hugging Face tokenizer regexes are supported.  Never fails the
+  # Which patterns of the test corpora are supported.  Never fails the
   # run: the report goes to the job summary (and an artifact); a warning
-  # says when the committed tests/data/hf_support_status.md is stale.
-  hf-support-status:
+  # says when the committed tests/data/support_status.md is stale.
+  support-status:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -43,16 +43,16 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e .
-      - run: python tools/hf_support_status.py --out "$RUNNER_TEMP/hf"
-      - run: cat "$RUNNER_TEMP/hf/hf_support_status.md" >> "$GITHUB_STEP_SUMMARY"
+      - run: python tools/support_status.py --out "$RUNNER_TEMP/status"
+      - run: cat "$RUNNER_TEMP/status/support_status.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Compare with the committed status
         run: |
-          f=hf_support_status.md
-          if ! diff -q "tests/data/$f" "$RUNNER_TEMP/hf/$f" > /dev/null; then
-            echo "::warning file=tests/data/$f::tests/data/$f is out of date; run python tools/hf_support_status.py"
-            diff -u "tests/data/$f" "$RUNNER_TEMP/hf/$f" || true
+          f=support_status.md
+          if ! diff -q "tests/data/$f" "$RUNNER_TEMP/status/$f" > /dev/null; then
+            echo "::warning file=tests/data/$f::tests/data/$f is out of date; run python tools/support_status.py"
+            diff -u "tests/data/$f" "$RUNNER_TEMP/status/$f" || true
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: hf-support-status
-          path: ${{ runner.temp }}/hf
+          name: support-status
+          path: ${{ runner.temp }}/status
