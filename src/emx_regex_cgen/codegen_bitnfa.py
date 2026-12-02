@@ -41,6 +41,69 @@ def _classify_positions(nfa: dict) -> tuple[list[int], dict[int, tuple[int, int]
     return active, inline
 
 
+class _Reader:
+    """How the matcher reads its symbols: bytes, or with *cmap* the
+    code-point classes of a bit-parallel NFA over classes
+    (:func:`~.codepoint.atoms_bitnfa`; ill-formed UTF-8 does not match)."""
+
+    def __init__(self, nfa: dict, prefix: str) -> None:
+        self.classes = nfa.get("classes")
+        self.prefix = prefix
+        if self.classes is None:
+            self.num_symbols, self.var = 256, "b"
+            self.cmap = None
+        else:
+            from .codepoint import class_map
+
+            self.num_symbols, self.var = self.classes.num_classes, "cls"
+            self.cmap = class_map(self.classes)
+
+    def designator(self, sym: int) -> str:
+        return byte_designator(sym) if self.cmap is None else f"[{sym}]"
+
+    def literal(self, sym: int) -> str:
+        return byte_literal(sym) if self.cmap is None else str(sym)
+
+    def globals(self) -> list[str]:
+        """The class map (none for bytes)."""
+        if self.cmap is None:
+            return []
+        from .codegen_codepoint import _class_legend, class_map_lines
+
+        return _class_legend(self.classes) + class_map_lines(
+            self.cmap, self.classes.num_classes, self.prefix
+        )
+
+    def loop(self, reads: bool) -> list[str]:
+        """The head of the loop over the input; it reads the next symbol
+        into :attr:`var` (*reads*: some position uses it)."""
+        if self.cmap is None:
+            return [
+                "    for (size_t i = 0; i < len; i++) {",
+                "        unsigned char b = (unsigned char)input[i];"
+                if reads  # else -Wunused-variable, -Wunused-parameter
+                else "        (void)input;",
+            ]
+        from .codegen_codepoint import ascii_class_expr, class_expr, decode_lines
+
+        return [
+            "    const unsigned char *p = (const unsigned char *)input, *end = p + len;",
+            "    while (p < end) {",
+            "        uint32_t cp = *p++;",
+            "        unsigned cls;",
+            "        if (cp < 0x80) {",
+            f"            cls = {ascii_class_expr(self.cmap, self.prefix, 'cp')};",
+            "        } else {",
+            *decode_lines("            ", "p", "end", "return false;"),
+            f"            cls = {class_expr(self.cmap, self.prefix, 'cp')};",
+            "        }",
+            *([] if reads else ["        (void)cls;"]),
+        ]
+
+    def fields(self) -> list[tuple[str, str]]:
+        return [] if self.cmap is None else [("unit", "codepoint")]
+
+
 def _metadata(
     pattern: str | None,
     flags: str,
@@ -48,12 +111,13 @@ def _metadata(
     unicode_classes: bool,
     syntax: str,
     engine: str,
+    reader: _Reader,
 ) -> list[str]:
+    fields = [("engine", engine), *reader.fields()]
     if pattern is None:
-        return metadata_comment([("engine", engine)])
+        return metadata_comment(fields)
     return metadata_comment(
-        pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
-        + [("engine", engine)]
+        pattern_fields(pattern, flags, encoding, unicode_classes, syntax) + fields
     )
 
 
@@ -75,8 +139,10 @@ def _emit_single_word(
     trans_masks = nfa["trans_masks"]
 
     active_positions, inline = _classify_positions(nfa)
+    reader = _Reader(nfa, prefix)
+    n_sym = reader.num_symbols
 
-    global_lines: list[str] = []
+    global_lines: list[str] = reader.globals()
     for p in active_positions:
         if p in inline:
             continue  # replaced by inline expression; no table needed
@@ -88,33 +154,31 @@ def _emit_single_word(
             row_str = "{ 0 }"
         else:
             entries = [
-                f"{byte_designator(b)} = {_mask_lit(v, pos_bits)}"
+                f"{reader.designator(b)} = {_mask_lit(v, pos_bits)}"
                 for b, v in non_zero
             ]
             row_str = "{ " + ", ".join(entries) + " }"
-        global_lines.append(f"static const {pos_type} {prefix}_trans_{p}[256] = {row_str};")
+        global_lines.append(
+            f"static const {pos_type} {prefix}_trans_{p}[{n_sym}] = {row_str};"
+        )
     globals_str = "\n".join(global_lines)
 
     match_lines = _metadata(
-        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa ({state_t})"
+        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa ({state_t})", reader
     )
 
     func_name = f"{prefix}_match"
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
     match_lines.append(f"    {state_t} state = {_mask_lit(initial, bits)};")
-    match_lines.append("    for (size_t i = 0; i < len; i++) {")
-    if active_positions:
-        match_lines.append("        unsigned char b = (unsigned char)input[i];")
-    else:  # no position reads a byte (-Wunused-variable, -Wunused-parameter)
-        match_lines.append("        (void)input;")
+    match_lines += reader.loop(bool(active_positions))
     match_lines.append(f"        {state_t} next = 0;")
     for p in active_positions:
         state_check = f"state & {_mask_lit(1 << p, bits)}"
         if p in inline:
             b_val, v = inline[p]
-            rhs = f"((b == {byte_literal(b_val)}) ? {_mask_lit(v, bits)} : 0u)"
+            rhs = f"(({reader.var} == {reader.literal(b_val)}) ? {_mask_lit(v, bits)} : 0u)"
         else:
-            rhs = f"{prefix}_trans_{p}[b]"
+            rhs = f"{prefix}_trans_{p}[{reader.var}]"
         match_lines.append(f"        if ({state_check}) next |= {rhs};")
     match_lines.append("        state = next;")
     match_lines.append("    }")
@@ -152,8 +216,10 @@ def _emit_array_variant(
     init_words = to_words(initial)
     accept_words = to_words(accept)
     active_positions, inline = _classify_positions(nfa)
+    reader = _Reader(nfa, prefix)
+    n_sym = reader.num_symbols
 
-    global_lines: list[str] = []
+    global_lines: list[str] = reader.globals()
     for p in active_positions:
         if p in inline:
             continue  # replaced by inline expression; no table needed
@@ -161,7 +227,7 @@ def _emit_array_variant(
         non_zero = sorted((b, v) for b, v in masks.items() if v != 0)
         if not non_zero:
             global_lines.append(
-                f"static const uint32_t {prefix}_trans_{p}[256][{num_words}] = {{ 0 }};"
+                f"static const uint32_t {prefix}_trans_{p}[{n_sym}][{num_words}] = {{ 0 }};"
             )
             continue
 
@@ -169,26 +235,23 @@ def _emit_array_variant(
         for b, v in non_zero:
             words = to_words(v)
             word_str = ", ".join(f"0x{w:08x}u" for w in words)
-            entries.append(f"{byte_designator(b)} = {{ {word_str} }}")
+            entries.append(f"{reader.designator(b)} = {{ {word_str} }}")
         row_str = "{ " + ", ".join(entries) + " }"
         global_lines.append(
-            f"static const uint32_t {prefix}_trans_{p}[256][{num_words}] = {row_str};"
+            f"static const uint32_t {prefix}_trans_{p}[{n_sym}][{num_words}] = {row_str};"
         )
     globals_str = "\n".join(global_lines)
 
     match_lines = _metadata(
-        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa (uint32_t[{num_words}])"
+        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa (uint32_t[{num_words}])",
+        reader,
     )
 
     func_name = f"{prefix}_match"
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
     for w in range(num_words):
         match_lines.append(f"    uint32_t s{w} = 0x{init_words[w]:08x}u;")
-    match_lines.append("    for (size_t i = 0; i < len; i++) {")
-    if active_positions:
-        match_lines.append("        unsigned char b = (unsigned char)input[i];")
-    else:  # no position reads a byte (-Wunused-variable, -Wunused-parameter)
-        match_lines.append("        (void)input;")
+    match_lines += reader.loop(bool(active_positions))
     for w in range(num_words):
         match_lines.append(f"        uint32_t n{w} = 0;")
     for p in active_positions:
@@ -199,13 +262,13 @@ def _emit_array_variant(
             b_val, v = inline[p]
             words = to_words(v)
             assigns = " ".join(
-                f"n{w} |= ((b == {byte_literal(b_val)}) ? 0x{words[w]:08x}u : 0u);"
+                f"n{w} |= (({reader.var} == {reader.literal(b_val)}) ? 0x{words[w]:08x}u : 0u);"
                 for w in range(num_words)
                 if words[w] != 0
             )
         else:
             assigns = " ".join(
-                f"n{w} |= {prefix}_trans_{p}[b][{w}];" for w in range(num_words)
+                f"n{w} |= {prefix}_trans_{p}[{reader.var}][{w}];" for w in range(num_words)
             )
         match_lines.append(f"        if (s{word_idx} & {bit_mask}) {{ {assigns} }}")
     for w in range(num_words):
@@ -230,6 +293,24 @@ def _emit_array_variant(
     )
 
 
+def table_bytes(nfa: dict) -> int:
+    """The bytes of the transition tables (and class map) the matcher of
+    *nfa* emits."""
+    reader = _Reader(nfa, "regex")
+    active, inline = _classify_positions(nfa)
+    num_pos = nfa["num_positions"]
+    nbytes = 0 if reader.cmap is None else reader.cmap.nbytes
+    for p in active:
+        if p in inline:
+            continue
+        if num_pos > 32:
+            nbytes += reader.num_symbols * 4 * ((num_pos + 31) // 32)
+        else:
+            width = uint_type(max(nfa["trans_masks"][p].values(), default=0))[1]
+            nbytes += reader.num_symbols * width // 8
+    return nbytes
+
+
 def generate_bitnfa_c_code(
     nfa: dict,
     *,
@@ -241,7 +322,8 @@ def generate_bitnfa_c_code(
     unicode_classes: bool = False,
     syntax: str = "re2",
 ) -> GeneratedCode:
-    """Emit C code for a bit-parallel NFA matcher."""
+    """Emit C code for a bit-parallel NFA matcher; over code-point classes
+    for an NFA of :func:`~.codepoint.atoms_bitnfa`."""
     check_prefix(prefix)
     num_pos = nfa["num_positions"]
 

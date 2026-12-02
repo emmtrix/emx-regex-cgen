@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> None:
         choices=UNITS,
         default=_DEFAULTS["unit"],
         help=(
-            "What a DFA transition reads: byte, codepoint (decodes UTF-8 and "
+            "What a DFA transition or bitnfa step reads: byte, codepoint (decodes UTF-8 and "
             "looks up the code point's class; rejects ill-formed UTF-8), or "
             "auto (codepoint when its tables are smaller, with --scan when "
             "the byte table also exceeds --size-threshold, and "

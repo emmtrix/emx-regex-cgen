@@ -4,32 +4,84 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-static const uint16_t regex_trans_1[256] = { [9] = 0x0003u, [10] = 0x0003u, [11] = 0x0003u, [12] = 0x0003u, [13] = 0x0003u, [' '] = 0x0003u, [194] = 0x0004u, [225] = 0x0008u, [226] = 0x0020u, [227] = 0x0100u };
-static const uint8_t regex_trans_2[256] = { [133] = 0x03u, [160] = 0x03u };
-static const uint8_t regex_trans_5[256] = { [128] = 0x40u, [129] = 0x80u };
-static const uint8_t regex_trans_6[256] = { [128] = 0x03u, [129] = 0x03u, [130] = 0x03u, [131] = 0x03u, [132] = 0x03u, [133] = 0x03u, [134] = 0x03u, [135] = 0x03u, [136] = 0x03u, [137] = 0x03u, [138] = 0x03u, [168] = 0x03u, [169] = 0x03u, [175] = 0x03u };
+/* code point classes:
+ *   0: 0-8, 14-31, '!'-U+0084, U+0086-U+009F, ...
+ *   1: 9-13, ' ', U+0085, U+00A0, ...
+ */
+static const uint8_t regex_ascii_class[128] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
+static const uint8_t regex_cp_stage1[97] = {
+    0, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    5
+};
+
+static const uint8_t regex_cp_stage2[96] = {
+    0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    3, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    4, 5, 0, 0, 0, 6, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0,
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+};
+
+static const uint8_t regex_cp_class[64] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0,
+    1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1
+};
+
 
 /* regex:           "\s+"
  * flags:           ""
  * encoding:        utf8
  * unicode-classes: yes
- * engine:          bitnfa (uint16_t)
+ * engine:          bitnfa (uint8_t)
+ * unit:            codepoint
  */
 bool regex_match(const char *input, size_t len) {
-    uint16_t state = 0x0002u;
-    for (size_t i = 0; i < len; i++) {
-        unsigned char b = (unsigned char)input[i];
-        uint16_t next = 0;
-        if (state & 0x0002u) next |= regex_trans_1[b];
-        if (state & 0x0004u) next |= regex_trans_2[b];
-        if (state & 0x0008u) next |= ((b == 154) ? 0x0010u : 0u);
-        if (state & 0x0010u) next |= ((b == 128) ? 0x0003u : 0u);
-        if (state & 0x0020u) next |= regex_trans_5[b];
-        if (state & 0x0040u) next |= regex_trans_6[b];
-        if (state & 0x0080u) next |= ((b == 159) ? 0x0003u : 0u);
-        if (state & 0x0100u) next |= ((b == 128) ? 0x0200u : 0u);
-        if (state & 0x0200u) next |= ((b == 128) ? 0x0003u : 0u);
+    uint8_t state = 0x02u;
+    const unsigned char *p = (const unsigned char *)input, *end = p + len;
+    while (p < end) {
+        uint32_t cp = *p++;
+        unsigned cls;
+        if (cp < 0x80) {
+            cls = regex_ascii_class[cp];
+        } else {
+            if (cp < 0xC2 || cp > 0xF4)
+                return false;
+            int n = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : 1;
+            if (end - p < n)
+                return false;
+            cp &= 0x3Fu >> n;
+            for (int k = 0; k < n; k++) {
+                if ((p[k] & 0xC0) != 0x80)
+                    return false;
+                cp = (cp << 6) | (p[k] & 0x3F);
+            }
+            p += n;
+            if (n > 1 && (cp < (n == 2 ? 0x800u : 0x10000u) || cp > 0x10FFFF
+                          || (cp >= 0xD800 && cp <= 0xDFFF)))
+                return false;
+            cls = cp < 12289 ? regex_cp_class[(regex_cp_stage2[(regex_cp_stage1[cp >> 7] << 4) | ((cp >> 3) & 15)] << 3) | (cp & 7)] : 0;
+        }
+        uint8_t next = 0;
+        if (state & 0x02u) next |= ((cls == 1) ? 0x03u : 0u);
         state = next;
     }
-    return (state & 0x0001u) != 0;
+    return (state & 0x01u) != 0;
 }

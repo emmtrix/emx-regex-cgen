@@ -18,12 +18,13 @@ static C code for embedded and performance-critical applications.
   with no loops over words. The variant (`uint8`, `uint16`, `uint32`,
   or `uint32_t[N]`) is selected automatically based on the number of
   NFA positions.
-- **Code-point classes** — in UTF-8 mode the DFA can read whole code
-  points instead of bytes (`unit`, default `"auto"`: whenever its tables
-  are smaller).  Code points that the pattern does not tell apart share a
+- **Code-point classes** — in UTF-8 mode the DFA and the bit-parallel
+  NFA can read whole code points instead of bytes (`unit`, default
+  `"auto"`: whenever its tables are smaller).  Code points that the pattern does not tell apart share a
   class, so `\p{L}` is one column instead of hundreds of UTF-8 byte
   states: the GPT-2 pre-tokenizer DFA shrinks from 277 KB to 6.5 KB, its
-  scan DFA from 382 KB to 6.7 KB.
+  scan DFA from 382 KB to 6.7 KB, its bit-parallel NFA from 878 positions
+  (over the limit of 256) to 26.
 - **No dynamic memory allocation** — all data is `static const`; no
   `malloc`, no `free`.
 - **Simple inner loop** — the matching loop performs a single table
@@ -138,7 +139,7 @@ Library arguments map directly to the generator settings:
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
-| `unit` | `str` | `"auto"` | DFA only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it (with `scan=True` only when the byte table has more than `size_threshold` cells), unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
+| `unit` | `str` | `"auto"` | What a DFA transition or a bitnfa step reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit) and [bitnfa over code-point classes](#over-code-point-classes)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it (with `scan=True` only when the byte table has more than `size_threshold` cells), unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"` or a pattern that matches ill-formed UTF-8 (`\C`). |
 | `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (above `size_threshold`, when it saves at least 25 % of the table bytes: it costs ~70 % speed) for transition-row deduplication. |
 | `comb_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (above `size_threshold`, when it saves at least 25 % of the table bytes; in place of row deduplication) for comb compression of the transition rows (see [Comb compression](#comb-compression)); `"yes"` with `row_dedup="yes"` raises `ValueError`. |
 | `alphabet_compression` | `str` | `"auto"` | DFA, byte unit only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression; `"yes"` also makes `unit="auto"` take the byte unit. |
@@ -253,12 +254,12 @@ options:
                         engine auto falls back to bitnfa and engine dfa fails
                         (default: 10000)
   --unit {auto,byte,codepoint}
-                        What a DFA transition reads: byte, codepoint (decodes
-                        UTF-8 and looks up the code point's class; rejects
-                        ill-formed UTF-8), or auto (codepoint when its tables
-                        are smaller, with --scan when the byte table also
-                        exceeds --size-threshold, and --alphabet-compression
-                        is not yes; default)
+                        What a DFA transition or bitnfa step reads: byte,
+                        codepoint (decodes UTF-8 and looks up the code point's
+                        class; rejects ill-formed UTF-8), or auto (codepoint
+                        when its tables are smaller, with --scan when the byte
+                        table also exceeds --size-threshold, and --alphabet-
+                        compression is not yes; default)
   --row-dedup {auto,yes,no}
                         Transition-row deduplication: yes (always), no
                         (never), auto (when the table exceeds --size-threshold
@@ -457,8 +458,8 @@ It differs from re2 in:
   and the code points that share one (`(?i)[ﬅ]` matches `ﬆ`), and
   complements a negated item before it folds it; a bare `\p{…}` is not
   folded (`(?i)\p{Lu}` does not match `a`).  A class with many such
-  members (`(?i)[\p{L}]`) exceeds the `bitnfa` position limit; the DFA
-  engine is not affected.
+  members (`(?i)[\p{L}]`) exceeds the `bitnfa` position limit over UTF-8
+  bytes; over code-point classes it is one position.
 
 ### Scan mode
 
@@ -543,6 +544,11 @@ that can hold all NFA positions:
 | `uint16_t` | ≤ 16 | [bitnfa\_uint16.c](tests/golden/bitnfa_uint16.c) |
 | `uint32_t` | ≤ 32 | [bitnfa\_uint32.c](tests/golden/bitnfa_uint32.c) |
 | `uint32_t[N]` | > 32 | [bitnfa\_uint32\_array.c](tests/golden/bitnfa_uint32_array.c) |
+
+Over UTF-8 bytes or over code-point classes (`unit`, see
+[Over code-point classes](#over-code-point-classes)):
+[bitnfa\_unit\_byte.c](tests/golden/bitnfa_unit_byte.c) ·
+[bitnfa\_codepoint\_classes.c](tests/golden/bitnfa_codepoint_classes.c).
 
 ## Generated Code Structure
 
@@ -757,6 +763,20 @@ bool regex_match(const char *input, size_t len) {
     return (state & 0x20u) != 0;
 }
 ```
+
+#### Over code-point classes
+
+Over UTF-8 bytes a class costs a position for every byte position of its
+characters: GPT-2's pre-tokenizer regex needs 878 positions (26 over classes), more
+than the limit of 256.  With `unit="codepoint"`, or `"auto"` when the
+tables are smaller or the byte NFA exceeds its positions, the NFA reads
+the *code-point classes* of the [DFA construction](#code-point-classes)
+instead: a class of any size is one position (` ?\p{L}+| ?\p{N}+`: 5),
+the tables `regex_trans_P[C]` have a column per class, and the match
+function decodes UTF-8 and looks the class up as the
+[code-point unit](#code-point-unit) does (ill-formed input does not
+match).  Oniguruma's look-behinds and `\b` and `\C` need the bytes.  See
+[bitnfa\_codepoint\_classes.c](tests/golden/bitnfa_codepoint_classes.c).
 
 ## Testing
 

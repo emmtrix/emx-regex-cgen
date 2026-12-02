@@ -548,6 +548,36 @@ def atoms_codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA:
     )
 
 
+class ClassRuns(NamedTuple):
+    """The code-point classes of a bit-parallel NFA over classes:
+    ``(first code point, class)`` runs, as :attr:`CodepointDFA.runs`."""
+
+    num_classes: int
+    runs: list[tuple[int, int]]
+
+
+def atoms_bitnfa(nfa: dict) -> dict:
+    """The bit-parallel NFA of *nfa* over code-point classes
+    (``compile_nfa(..., codepoint=True)``): the same positions, atoms with
+    equal masks at every position share a class.  ``"trans_masks"`` maps
+    classes, ``"classes"`` is the :class:`ClassRuns`; an ill-formed
+    character (symbol 0xFF) has no class, it never matches."""
+    runs = nfa["atoms"].runs()
+    masks = nfa["trans_masks"]
+    positions = [p for p, m in enumerate(masks) if m]
+    index: dict[tuple[int, ...], int] = {}
+    class_of: dict[int, int] = {}
+    for sym in sorted({sym for _, sym in runs}):
+        key = tuple(masks[p].get(sym, 0) for p in positions)
+        class_of[sym] = index.setdefault(key, len(index))
+    out = {k: v for k, v in nfa.items() if k != "atoms"}
+    out["trans_masks"] = [
+        {class_of[sym]: v for sym, v in m.items() if v and sym in class_of} for m in masks
+    ]
+    out["classes"] = ClassRuns(len(index), _relabel(runs, class_of))
+    return out
+
+
 class ClassMap(NamedTuple):
     """The code point → class table.
 

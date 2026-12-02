@@ -4,27 +4,69 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-static const uint8_t regex_trans_1[256] = { ['a'] = 0x07u, ['b'] = 0x07u, ['c'] = 0x07u, ['d'] = 0x07u, ['e'] = 0x07u, ['f'] = 0x07u, ['g'] = 0x07u, ['h'] = 0x07u, ['i'] = 0x07u, ['j'] = 0x07u, ['k'] = 0x07u, ['l'] = 0x07u, ['m'] = 0x07u, ['n'] = 0x07u, ['o'] = 0x07u, ['p'] = 0x07u, ['q'] = 0x07u, ['r'] = 0x07u, ['s'] = 0x07u, ['t'] = 0x07u, ['u'] = 0x07u, ['v'] = 0x07u, ['w'] = 0x07u, ['x'] = 0x07u, ['y'] = 0x07u, ['z'] = 0x07u };
-static const uint8_t regex_trans_2[256] = { ['0'] = 0x09u, ['1'] = 0x09u, ['2'] = 0x09u, ['3'] = 0x09u, ['4'] = 0x09u, ['5'] = 0x09u, ['6'] = 0x09u, ['7'] = 0x09u, ['8'] = 0x09u, ['9'] = 0x09u, ['A'] = 0x09u, ['B'] = 0x09u, ['C'] = 0x09u, ['D'] = 0x09u, ['E'] = 0x09u, ['F'] = 0x09u, ['G'] = 0x09u, ['H'] = 0x09u, ['I'] = 0x09u, ['J'] = 0x09u, ['K'] = 0x09u, ['L'] = 0x09u, ['M'] = 0x09u, ['N'] = 0x09u, ['O'] = 0x09u, ['P'] = 0x09u, ['Q'] = 0x09u, ['R'] = 0x09u, ['S'] = 0x09u, ['T'] = 0x09u, ['U'] = 0x09u, ['V'] = 0x09u, ['W'] = 0x09u, ['X'] = 0x09u, ['Y'] = 0x09u, ['Z'] = 0x09u, ['_'] = 0x09u, ['a'] = 0x09u, ['b'] = 0x09u, ['c'] = 0x09u, ['d'] = 0x09u, ['e'] = 0x09u, ['f'] = 0x09u, ['g'] = 0x09u, ['h'] = 0x09u, ['i'] = 0x11u, ['j'] = 0x09u, ['k'] = 0x09u, ['l'] = 0x09u, ['m'] = 0x09u, ['n'] = 0x09u, ['o'] = 0x09u, ['p'] = 0x09u, ['q'] = 0x09u, ['r'] = 0x09u, ['s'] = 0x09u, ['t'] = 0x09u, ['u'] = 0x09u, ['v'] = 0x09u, ['w'] = 0x09u, ['x'] = 0x09u, ['y'] = 0x09u, ['z'] = 0x09u };
-static const uint8_t regex_trans_3[256] = { ['0'] = 0x09u, ['1'] = 0x09u, ['2'] = 0x09u, ['3'] = 0x09u, ['4'] = 0x09u, ['5'] = 0x09u, ['6'] = 0x09u, ['7'] = 0x09u, ['8'] = 0x09u, ['9'] = 0x09u, ['A'] = 0x09u, ['B'] = 0x09u, ['C'] = 0x09u, ['D'] = 0x09u, ['E'] = 0x09u, ['F'] = 0x09u, ['G'] = 0x09u, ['H'] = 0x09u, ['I'] = 0x09u, ['J'] = 0x09u, ['K'] = 0x09u, ['L'] = 0x09u, ['M'] = 0x09u, ['N'] = 0x09u, ['O'] = 0x09u, ['P'] = 0x09u, ['Q'] = 0x09u, ['R'] = 0x09u, ['S'] = 0x09u, ['T'] = 0x09u, ['U'] = 0x09u, ['V'] = 0x09u, ['W'] = 0x09u, ['X'] = 0x09u, ['Y'] = 0x09u, ['Z'] = 0x09u, ['_'] = 0x09u, ['a'] = 0x09u, ['b'] = 0x09u, ['c'] = 0x09u, ['d'] = 0x09u, ['e'] = 0x09u, ['f'] = 0x09u, ['g'] = 0x09u, ['h'] = 0x09u, ['i'] = 0x09u, ['j'] = 0x09u, ['k'] = 0x09u, ['l'] = 0x09u, ['m'] = 0x09u, ['n'] = 0x09u, ['o'] = 0x09u, ['p'] = 0x09u, ['q'] = 0x09u, ['r'] = 0x09u, ['s'] = 0x09u, ['t'] = 0x09u, ['u'] = 0x09u, ['v'] = 0x09u, ['w'] = 0x09u, ['x'] = 0x09u, ['y'] = 0x09u, ['z'] = 0x09u };
-static const uint8_t regex_trans_4[256] = { ['0'] = 0x09u, ['1'] = 0x09u, ['2'] = 0x09u, ['3'] = 0x09u, ['4'] = 0x09u, ['5'] = 0x09u, ['6'] = 0x09u, ['7'] = 0x09u, ['8'] = 0x09u, ['9'] = 0x09u, ['A'] = 0x09u, ['B'] = 0x09u, ['C'] = 0x09u, ['D'] = 0x09u, ['E'] = 0x09u, ['F'] = 0x09u, ['G'] = 0x09u, ['H'] = 0x09u, ['I'] = 0x09u, ['J'] = 0x09u, ['K'] = 0x09u, ['L'] = 0x09u, ['M'] = 0x09u, ['N'] = 0x09u, ['O'] = 0x09u, ['P'] = 0x09u, ['Q'] = 0x09u, ['R'] = 0x09u, ['S'] = 0x09u, ['T'] = 0x09u, ['U'] = 0x09u, ['V'] = 0x09u, ['W'] = 0x09u, ['X'] = 0x09u, ['Y'] = 0x09u, ['Z'] = 0x09u, ['_'] = 0x09u, ['a'] = 0x09u, ['b'] = 0x09u, ['c'] = 0x09u, ['d'] = 0x09u, ['e'] = 0x09u, ['f'] = 0x09u, ['g'] = 0x09u, ['h'] = 0x09u, ['i'] = 0x09u, ['j'] = 0x09u, ['k'] = 0x09u, ['l'] = 0x09u, ['m'] = 0x09u, ['n'] = 0x21u, ['o'] = 0x09u, ['p'] = 0x09u, ['q'] = 0x09u, ['r'] = 0x09u, ['s'] = 0x09u, ['t'] = 0x09u, ['u'] = 0x09u, ['v'] = 0x09u, ['w'] = 0x09u, ['x'] = 0x09u, ['y'] = 0x09u, ['z'] = 0x09u };
-static const uint8_t regex_trans_5[256] = { ['0'] = 0x09u, ['1'] = 0x09u, ['2'] = 0x09u, ['3'] = 0x09u, ['4'] = 0x09u, ['5'] = 0x09u, ['6'] = 0x09u, ['7'] = 0x09u, ['8'] = 0x09u, ['9'] = 0x09u, ['A'] = 0x09u, ['B'] = 0x09u, ['C'] = 0x09u, ['D'] = 0x09u, ['E'] = 0x09u, ['F'] = 0x09u, ['G'] = 0x09u, ['H'] = 0x09u, ['I'] = 0x09u, ['J'] = 0x09u, ['K'] = 0x09u, ['L'] = 0x09u, ['M'] = 0x09u, ['N'] = 0x09u, ['O'] = 0x09u, ['P'] = 0x09u, ['Q'] = 0x09u, ['R'] = 0x09u, ['S'] = 0x09u, ['T'] = 0x09u, ['U'] = 0x09u, ['V'] = 0x09u, ['W'] = 0x09u, ['X'] = 0x09u, ['Y'] = 0x09u, ['Z'] = 0x09u, ['_'] = 0x09u, ['a'] = 0x09u, ['b'] = 0x09u, ['c'] = 0x09u, ['d'] = 0x09u, ['e'] = 0x09u, ['f'] = 0x09u, ['h'] = 0x09u, ['i'] = 0x09u, ['j'] = 0x09u, ['k'] = 0x09u, ['l'] = 0x09u, ['m'] = 0x09u, ['n'] = 0x09u, ['o'] = 0x09u, ['p'] = 0x09u, ['q'] = 0x09u, ['r'] = 0x09u, ['s'] = 0x09u, ['t'] = 0x09u, ['u'] = 0x09u, ['v'] = 0x09u, ['w'] = 0x09u, ['x'] = 0x09u, ['y'] = 0x09u, ['z'] = 0x09u };
+/* code point classes:
+ *   0: 0-'/', ':'-'@', '['-'^', '`', ...
+ *   1: '0'-'9', 'A'-'Z', '_'
+ *   2: 'a'-'f', 'h', 'j'-'m', 'o'-'z'
+ *   3: 'g'
+ *   4: 'i'
+ *   5: 'n'
+ */
+static const uint8_t regex_cp_class[128] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1,
+    0, 2, 2, 2, 2, 2, 2, 3, 2, 4, 2, 2, 2, 2, 5, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0
+};
+
+static const uint8_t regex_trans_1[6] = { [2] = 0x07u, [3] = 0x07u, [4] = 0x07u, [5] = 0x07u };
+static const uint8_t regex_trans_2[6] = { [1] = 0x09u, [2] = 0x09u, [3] = 0x09u, [4] = 0x11u, [5] = 0x09u };
+static const uint8_t regex_trans_3[6] = { [1] = 0x09u, [2] = 0x09u, [3] = 0x09u, [4] = 0x09u, [5] = 0x09u };
+static const uint8_t regex_trans_4[6] = { [1] = 0x09u, [2] = 0x09u, [3] = 0x09u, [4] = 0x09u, [5] = 0x21u };
+static const uint8_t regex_trans_5[6] = { [1] = 0x09u, [2] = 0x09u, [4] = 0x09u, [5] = 0x09u };
 
 /* regex:    "[a-z]+(?!ing)\w*"
  * flags:    ""
  * encoding: utf8
  * engine:   bitnfa (uint8_t)
+ * unit:     codepoint
  */
 bool regex_match(const char *input, size_t len) {
     uint8_t state = 0x02u;
-    for (size_t i = 0; i < len; i++) {
-        unsigned char b = (unsigned char)input[i];
+    const unsigned char *p = (const unsigned char *)input, *end = p + len;
+    while (p < end) {
+        uint32_t cp = *p++;
+        unsigned cls;
+        if (cp < 0x80) {
+            cls = regex_cp_class[cp];
+        } else {
+            if (cp < 0xC2 || cp > 0xF4)
+                return false;
+            int n = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : 1;
+            if (end - p < n)
+                return false;
+            cp &= 0x3Fu >> n;
+            for (int k = 0; k < n; k++) {
+                if ((p[k] & 0xC0) != 0x80)
+                    return false;
+                cp = (cp << 6) | (p[k] & 0x3F);
+            }
+            p += n;
+            if (n > 1 && (cp < (n == 2 ? 0x800u : 0x10000u) || cp > 0x10FFFF
+                          || (cp >= 0xD800 && cp <= 0xDFFF)))
+                return false;
+            cls = 0;
+        }
         uint8_t next = 0;
-        if (state & 0x02u) next |= regex_trans_1[b];
-        if (state & 0x04u) next |= regex_trans_2[b];
-        if (state & 0x08u) next |= regex_trans_3[b];
-        if (state & 0x10u) next |= regex_trans_4[b];
-        if (state & 0x20u) next |= regex_trans_5[b];
+        if (state & 0x02u) next |= regex_trans_1[cls];
+        if (state & 0x04u) next |= regex_trans_2[cls];
+        if (state & 0x08u) next |= regex_trans_3[cls];
+        if (state & 0x10u) next |= regex_trans_4[cls];
+        if (state & 0x20u) next |= regex_trans_5[cls];
         state = next;
     }
     return (state & 0x01u) != 0;

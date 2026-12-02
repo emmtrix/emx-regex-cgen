@@ -88,8 +88,9 @@ def check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
 
 
 class SizeLimitExceeded(ValueError):
-    """A construction would exceed a size limit: the NFA's states, or a
-    DFA's (``max_dfa_states``), also a look-ahead's.
+    """A construction would exceed a size limit: the NFA's states, the
+    bit-parallel NFA's positions, or a DFA's (``max_dfa_states``), also a
+    look-ahead's.
 
     Over UTF-8 bytes a large code-point class costs a state per byte of
     its characters; :func:`~emx_regex_cgen.generate` then builds the
@@ -2540,6 +2541,7 @@ def compile_nfa(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     syntax: str = "re2",
+    codepoint: bool = False,
 ) -> dict:
     """Compile *pattern* to NFA data for bit-parallel simulation.
 
@@ -2556,13 +2558,18 @@ def compile_nfa(
     * ``trans_masks`` – list of length *num_positions*; each entry is a
       ``dict[int, int]`` mapping byte values to destination bitsets.
 
-    *encoding*, *unicode_classes* and *syntax* are as for :func:`compile_regex`;
-    *max_dfa_states* limits the DFA of each look-ahead body.
+    *encoding*, *unicode_classes*, *syntax* and *codepoint* are as for
+    :func:`compile_regex` (with *codepoint* the masks map code-point
+    classes, ``"atoms"``, instead of bytes); *max_dfa_states* limits the
+    DFA of each look-ahead body.
     """
     check_max_dfa_states(max_dfa_states)
-    builder, start, accept = _build_nfa(
-        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax
+    builder, start, accept = parse_to_nfa(
+        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax=syntax,
+        codepoint=codepoint,
     )
+    atoms = builder.atoms
+    builder, start, accept = _resolve_lookaheads(builder, start, accept)
 
     if builder.has_assertions:
         nfa = _reduce_to_position_nfa_assertions(builder, start, accept)
@@ -2570,10 +2577,11 @@ def compile_nfa(
         nfa = _reduce_to_position_nfa(builder, start, accept)
 
     if nfa["num_positions"] > _MAX_BITNFA_POSITIONS:
-        raise ValueError(
+        raise SizeLimitExceeded(
             f"NFA has {nfa['num_positions']} positions "
             f"(limit: {_MAX_BITNFA_POSITIONS}); "
             "use the DFA engine for this pattern"
         )
-
+    if atoms is not None:
+        nfa["atoms"] = atoms
     return nfa

@@ -13,76 +13,34 @@ passes.
 
 | Provider | Patterns | Oracle | Check | Supported | Total |
 |---|---|---|---|---:|---:|
-| re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
-| HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
+| re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2582 | 2594 |
+| HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 |
 
 ## re2/PCRE2
 
-### Not supported (32)
+### Not supported (12)
 
 | # | Reason | Pattern |
 |---:|---|---|
-| 442 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$)…` |
-| 719 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `abc#abcdef#defghi#ghijkl#<U+000A>  abc#abcdef#defghi#ghijkl#jklmno#<U+000A>  abc#abcdef#defghi#ghijkl#jk…` |
-| 1619 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `    \x{34e}\x{34e}X<U+000A>    \x04X<U+000A>    \x{1100}X<U+000A>    \x{1100}\x{34e}X<U+000A>    \x{1b04}\x{1b04}X<U+000A>   …` |
-| 1694 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\x{1d172}\x{1d17b}<U+000A>    Number:9\x{660}<U+000A>    Punctuation:\x{66a},;<U+000A>    Symbol:\x{6de}<>\x{ff…` |
-| 1697 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `65}<U+000A>    \x{e0002}\x{e001f}\x{e0080}<U+000A>\= Expect no match<U+000A>    Space: \x{a0}<U+000A>    \x{1680}\x{20…` |
-| 1708 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `ul<U+000A>    \x{2e80}\x{3105}\x{2e80}\x{3105}   Han Bopomofo Han Bopomofo<U+000A>    \x{02ea}\x{2e80}\x…` |
-| 1807 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[\p{L}]` |
-| 1886 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `  AB <U+000A>    <U+000A># This tests Unicode Pattern White Space characters in verb names when they<U+000A># a…` |
-| 1888 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `  \x{0980}12\x{0993}     Bengali Common-digits Bengali<U+000A>    \x{0780}12\x{07b1}     Thaana C…` |
-| 1927 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `x{660}456<U+000A><U+000A>` |
-| 1958 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `   0<U+000A>    C<U+000A>\= Expect no match<U+000A>    [<U+000A>    a<U+000A><U+000A>/[[\pL][\p{Nd}]]` |
-| 1963 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[\pL[]]]` |
-| 2313 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\pL\P{Nd}` |
-| 2314 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\pL+` |
-| 2315 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\PL+` |
-| 2316 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\pL?=.` |
-| 2317 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\pL*=.` |
-| 2318 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\pC\pL\pM\pN\pP\pS\pZ<` |
-| 2319 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\PC` |
-| 2320 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\PL` |
-| 2332 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\p{Lo}` |
-| 2376 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\pL` |
-| 2377 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\pL` |
-| 2389 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `^\pN{2,3}X` |
-| 2418 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\p{L}{4}` |
-| 2572 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\p{Lu}\p{Ll}\P{Lu}\P{Ll}` |
-| 2573 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\p{Lu}\p{Ll}\P{Lu}\P{Ll}` |
-| 2574 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[.\p{Lu}][.\p{Ll}][.\P{Lu}][.\P{Ll}]` |
-| 2589 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
-| 2590 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
+| 442 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$)…` |
+| 719 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `abc#abcdef#defghi#ghijkl#<U+000A>  abc#abcdef#defghi#ghijkl#jklmno#<U+000A>  abc#abcdef#defghi#ghijkl#jk…` |
+| 1619 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `    \x{34e}\x{34e}X<U+000A>    \x04X<U+000A>    \x{1100}X<U+000A>    \x{1100}\x{34e}X<U+000A>    \x{1b04}\x{1b04}X<U+000A>   …` |
+| 1694 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\x{1d172}\x{1d17b}<U+000A>    Number:9\x{660}<U+000A>    Punctuation:\x{66a},;<U+000A>    Symbol:\x{6de}<>\x{ff…` |
+| 1697 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `65}<U+000A>    \x{e0002}\x{e001f}\x{e0080}<U+000A>\= Expect no match<U+000A>    Space: \x{a0}<U+000A>    \x{1680}\x{20…` |
+| 1708 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `ul<U+000A>    \x{2e80}\x{3105}\x{2e80}\x{3105}   Han Bopomofo Han Bopomofo<U+000A>    \x{02ea}\x{2e80}\x…` |
+| 1888 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `  \x{0980}12\x{0993}     Bengali Common-digits Bengali<U+000A>    \x{0780}12\x{07b1}     Thaana C…` |
+| 1927 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `x{660}456<U+000A><U+000A>` |
+| 2589 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
+| 2590 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
 | 2007 | `dfa: SizeLimitExceeded: NFA state limit exceeded (50000); bitnfa: SizeLimitExceeded: NFA state limit exceeded (50000)` | `&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]…` |
 | 492 | `error: the repetition number is too large` | `(){2,4294967295}` |
 
 ## HF full match
 
-### Not supported (21)
+### Not supported (0)
 
-| # | Reason | Pattern |
-|---:|---|---|
-| 0 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `'s\|'t\|'re\|'ve\|'m\|'ll\|'d\| ?\p{L}+\| ?\p{N}+\| ?[^\s\p{L}\p{N}]+\|\s+(?!\S)\|\s+` |
-| 8 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | ` ?\p{L}+` |
-| 10 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | ` ?[^\s\p{L}\p{N}]+` |
-| 13 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{N}]?\p{L}+\|\p{N}{1,3}\| ?[^\s\p{L}\p{N}]+[\r\n]*…` |
-| 15 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^\r\n\p{L}\p{N}]?\p{L}+` |
-| 16 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\p{N}{1,3}` |
-| 17 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | ` ?[^\s\p{L}\p{N}]+[\r\n]*` |
-| 19 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{N}]?\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]+[\r\n]*\|\s*[…` |
-| 21 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+\|[^\r\n\p{L}\p…` |
-| 22 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+` |
-| 23 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*` |
-| 24 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | ` ?[^\s\p{L}\p{N}]+[\r\n/]*` |
-| 26 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | ``[!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{\|}~][A-Za-z]+\|[^<U+000D><U+000A>\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+\| ?[\p{P…`` |
-| 28 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^<U+000D><U+000A>\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+` |
-| 32 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\s?\p{L}+` |
-| 39 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s\|'t\|'re\|…` |
-| 40 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s\|'t\|'re\|…` |
-| 41 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*(?i:'s\|'t\|'re\|…` |
-| 42 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^<U+000D><U+000A>\p{L}\p{N}]?\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]+[<U+000D><U+000A>]*\|\s*[<U+000D><U+000A>]+…` |
-| 43 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[^<U+000D><U+000A>\p{L}\p{N}]?\p{L}+` |
-| 44 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | ` ?[^\s\p{L}\p{N}]+[<U+000D><U+000A>]*` |
+None.
 
 ## HF scan
 
