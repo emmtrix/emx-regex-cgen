@@ -11,13 +11,13 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 | Provider | Patterns | Oracle | Check | Supported | Total |
 |---|---|---|---|---:|---:|
-| re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2509 | 2594 |
+| re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 94 | 119 |
 
 ## re2/PCRE2
 
-### Not supported (85)
+### Not supported (32)
 
 | # | Reason | Pattern |
 |---:|---|---|
@@ -52,59 +52,6 @@ every subject into the oracle's pieces.  Generated code is compiled with
 | 2574 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[.\p{Lu}][.\p{Ll}][.\P{Lu}][.\P{Ll}]` |
 | 2589 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
 | 2590 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
-| 26 | `bitnfa: gcc: -Wunused-variable` | `^$` |
-| 131 | `bitnfa: gcc: -Wunused-variable` | `ment<U+000A>  + b $ ` |
-| 214 | `bitnfa: gcc: -Wunused-variable` | `\BX` |
-| 250 | `bitnfa: gcc: -Wunused-variable` | `a\x{d800}b` |
-| 371 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 392 | `bitnfa: gcc: -Wunused-variable` | `\Biss\B` |
-| 394 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 399 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 426 | `bitnfa: gcc: -Wunused-variable` | `\Biss\B` |
-| 428 | `bitnfa: gcc: -Wunused-variable` | `\Biss\B` |
-| 429 | `bitnfa: gcc: -Wunused-variable` | `\Biss\B` |
-| 436 | `bitnfa: gcc: -Wunused-variable` | `^` |
-| 460 | `bitnfa: gcc: -Wunused-variable` | `\Q\E` |
-| 537 | `bitnfa: gcc: -Wunused-variable` | `^$` |
-| 538 | `bitnfa: gcc: -Wunused-variable` | `(?m)^$` |
-| 540 | `bitnfa: gcc: -Wunused-variable` | `(?m)$` |
-| 582 | `bitnfa: gcc: -Wunused-variable` | `abc\B` |
-| 652 | `bitnfa: gcc: -Wunused-variable` | `^` |
-| 653 | `bitnfa: gcc: -Wunused-variable` | `^` |
-| 698 | `bitnfa: gcc: -Wunused-variable` | `^$` |
-| 699 | `bitnfa: gcc: -Wunused-variable` | `^$` |
-| 700 | `bitnfa: gcc: -Wunused-variable` | `^$` |
-| 732 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1459 | `bitnfa: gcc: -Wunused-variable` | `\x{100}{0,0}` |
-| 1703 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1792 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1796 | `bitnfa: gcc: -Wunused-variable` | `\x{d800}` |
-| 1808 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1817 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1823 | `bitnfa: gcc: -Wunused-variable` | `{^Xwd}]+` |
-| 1827 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1828 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1834 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1845 | `bitnfa: gcc: -Wunused-variable` | ``  $abc<U+000A>    @abc<U+000A>    `abc<U+000A>    \x{1234}abc<U+000A>\= Expect no match<U+000A>    abc<U+000A><U+000A>`` |
-| 1846 | `bitnfa: gcc: -Wunused-variable` | ``pect no match<U+000A>    $abc<U+000A>    @abc<U+000A>    `abc<U+000A>    \x{1234}abc<U+000A><U+000A>`` |
-| 1849 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1852 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1881 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1882 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1890 | `bitnfa: gcc: -Wunused-variable` | `` |
-| 1951 | `bitnfa: gcc: -Wunused-variable` | `  abc\=replace=>${nÃ¤medverylongbutperfectlylegalsoyoushouldnthaveaproblem_Ù¢}<<U+000A><U+000A># python_…` |
-| 1975 | `bitnfa: gcc: -Wunused-variable` | `t no match<U+000A>    1<U+000A>    ^<U+000A><U+000A>` |
-| 2095 | `bitnfa: gcc: -Wunused-variable` | `^$` |
-| 2206 | `bitnfa: gcc: -Wunused-variable` | `\BX` |
-| 2208 | `bitnfa: gcc: -Wunused-variable` | `X\B` |
-| 2239 | `bitnfa: gcc: -Wunused-variable` | `\x{100}{0,0}` |
-| 2329 | `bitnfa: gcc: -Wunused-variable` | `^\p{Cs}` |
-| 2396 | `bitnfa: gcc: -Wunused-variable` | `^\P{Any}X` |
-| 2400 | `bitnfa: gcc: -Wunused-variable` | `^\P{Any}+X` |
-| 2404 | `bitnfa: gcc: -Wunused-variable` | `^[\P{Any}]X` |
-| 2408 | `bitnfa: gcc: -Wunused-variable` | `^[\P{Any}]+X` |
-| 2413 | `bitnfa: gcc: -Wunused-variable` | `^\P{Any}{3,5}?` |
-| 2587 | `bitnfa: gcc: -Wunused-variable` | `(((((((((((((((((((((((((((((( (^abc\|xyz){1,20}$  ))))))))))))))))))))))))))))))` |
 | 492 | `error: the repetition number is too large` | `(){2,4294967295}` |
 
 ## HF full match

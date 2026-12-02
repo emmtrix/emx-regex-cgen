@@ -103,7 +103,10 @@ def _emit_single_word(
     match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
     match_lines.append(f"    {state_t} state = {_mask_lit(initial, bits)};")
     match_lines.append("    for (size_t i = 0; i < len; i++) {")
-    match_lines.append("        unsigned char b = (unsigned char)input[i];")
+    if active_positions:
+        match_lines.append("        unsigned char b = (unsigned char)input[i];")
+    else:  # no position reads a byte (-Wunused-variable, -Wunused-parameter)
+        match_lines.append("        (void)input;")
     match_lines.append(f"        {state_t} next = 0;")
     for p in active_positions:
         state_check = f"state & {_mask_lit(1 << p, bits)}"
@@ -182,7 +185,10 @@ def _emit_array_variant(
     for w in range(num_words):
         match_lines.append(f"    uint32_t s{w} = 0x{init_words[w]:08x}u;")
     match_lines.append("    for (size_t i = 0; i < len; i++) {")
-    match_lines.append("        unsigned char b = (unsigned char)input[i];")
+    if active_positions:
+        match_lines.append("        unsigned char b = (unsigned char)input[i];")
+    else:  # no position reads a byte (-Wunused-variable, -Wunused-parameter)
+        match_lines.append("        (void)input;")
     for w in range(num_words):
         match_lines.append(f"        uint32_t n{w} = 0;")
     for p in active_positions:
