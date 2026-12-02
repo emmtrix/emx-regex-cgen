@@ -175,10 +175,14 @@ SCAN_PATTERNS = [
 ]
 
 
+@pytest.mark.parametrize("row_dedup", ["auto", "yes"])
 @pytest.mark.parametrize(("pattern", "options"), SCAN_PATTERNS)
-def test_scan_byte_vs_codepoint(pattern: str, options: dict, tmp_path: Path) -> None:
+def test_scan_byte_vs_codepoint(pattern: str, options: dict, row_dedup: str,
+                                tmp_path: Path) -> None:
     for prefix, unit in (("byte", "byte"), ("cp", "codepoint")):
-        code = generate(pattern, scan=True, prefix=prefix, unit=unit, **options)
+        code = generate(
+            pattern, scan=True, prefix=prefix, unit=unit, row_dedup=row_dedup, **options
+        )
         (tmp_path / f"{prefix}.c").write_text(code.render(), encoding="utf-8")
     (tmp_path / "main.c").write_text(SCAN_HARNESS, encoding="utf-8")
     exe = tmp_path / "fuzz"

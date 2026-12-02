@@ -103,22 +103,64 @@ def rejects_ill_formed_utf8(dfa: dict) -> bool:
 
 
 def scan_rejects_ill_formed_utf8(sdfa: dict) -> bool:
-    """Whether scan DFA *sdfa* reads no byte that makes the input
-    ill-formed: after such a byte it is dead or terminal (the byte only
-    decides look-aheads and ends the match attempt)."""
+    """Whether scan DFA *sdfa* treats every ill-formed character as byte
+    0xFF does, as the code-point unit reads it (``fail_back``).
+
+    From each boundary state it follows every ill-formed character up to
+    the byte that breaks it (or the end of the input, or a dead or
+    terminal state of the byte DFA, after which a well-formed character
+    could not follow either): the match the byte DFA then has seen in the
+    character must end where 0xFF puts it, and after the breaking byte the
+    byte DFA must be dead or terminal (nothing reads the byte, as ``\\C``
+    does).
+    """
     trans, first_terminal = sdfa["transitions"], sdfa["first_terminal"]
-    seen = {(s, _V_START) for s in sdfa["initial"]}
-    todo = list(seen)
-    while todo:
-        s, v = todo.pop()
-        for b in range(256):
-            t, w = trans.get((s, b), 0), _validate(v, b)
-            if w == _V_ERR:
-                if 0 < t < first_terminal:
+    match_back, eoi_back = sdfa["match_back"], sdfa["eoi_back"]
+
+    def end(j: int, back: int, prev: int | None) -> int | None:
+        """The end of the last match, relative to the start of the
+        character, after an event *back* at its *j*-th byte."""
+        return j - back if back else prev
+
+    boundary = set(sdfa["initial"])
+    todo_b = list(boundary)
+    # Partial characters (state, validator, last match end, bytes read,
+    # 0xFF's match end); equal ones from different boundary states are
+    # followed once.
+    seen: set[tuple] = set()
+    todo: list[tuple] = []
+    while todo_b or todo:
+        if todo_b:
+            s0 = todo_b.pop()
+            want = end(1, match_back[trans.get((s0, 0xFF), 0)], None)
+            items = [(s0, _V_START, None, 0, want)]
+        else:
+            items = [todo.pop()]
+        for s, v, last, j, want in items:
+            for b in range(256):
+                t, w = trans.get((s, b), 0), _validate(v, b)
+                got = end(j + 1, match_back[t], last)
+                if w == _V_START:
+                    if t and t not in boundary:
+                        boundary.add(t)
+                        todo_b.append(t)
+                    continue
+                if w == _V_ERR:
+                    if got != want or 0 < t < first_terminal:
+                        return False
+                    continue
+                # In the middle of a character: the byte DFA stops here
+                # (dead or terminal), or the input ends, or it goes on.
+                if not t or t >= first_terminal:
+                    if got != want:
+                        return False
+                    continue
+                if end(j + 2, eoi_back[t], got) != want:
                     return False
-            elif t and (t, w) not in seen:
-                seen.add((t, w))
-                todo.append((t, w))
+                key = (t, w, got, j + 1, want)
+                if key not in seen:
+                    seen.add(key)
+                    todo.append(key)
     return True
 
 
@@ -206,6 +248,17 @@ def _char_dfa(
         still to read."""
         return after + match_back[t] if match_back and match_back[t] else 0
 
+    def back(ev: int, k: int) -> int:
+        """Event *ev* (counted from the end) of a k + 1 byte character,
+        counted from its start."""
+        if not ev:
+            return 0
+        if ev <= k:
+            # Only \C ends a match inside a character, and
+            # scan_rejects_ill_formed_utf8 excludes it.
+            raise ValueError("a match ends inside a character")
+        return ev - k
+
     # suffix[(s, k)]: runs (offset, (state, event)) over the 64**k values of
     # k continuation bytes read from state s; the event counts back from
     # the end of the k bytes.
@@ -239,14 +292,6 @@ def _char_dfa(
         for b in range(0x80):
             t = step(s, b)
             _append(runs, b, (t, event(t, 0)))
-
-        def back(ev: int, k: int) -> int:
-            """Event *ev* of a k + 1 byte character, from its start."""
-            if not ev:
-                return 0
-            # A match ends at a character boundary (\C is excluded).
-            assert ev > k
-            return ev - k
 
         for lead_range, base, shift, k in _LEADS:
             for lead in lead_range:

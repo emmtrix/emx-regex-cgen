@@ -347,7 +347,8 @@ def generate(
     when its tables are smaller than the byte DFA's (with *scan* only when
     the byte table has more than *size_threshold* cells: a search decodes
     a character at every start), unless *alphabet_compression* is
-    ``"yes"`` (a byte-unit option); ``"byte"`` never does.
+    ``"yes"`` (a byte-unit option); ``"byte"`` never does.  So with *scan*,
+    *size_threshold* steers both ``row_dedup="auto"`` and ``unit="auto"``.
 
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
     a *max_dfa_states* that is not an int) and
