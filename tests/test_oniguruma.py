@@ -256,6 +256,7 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("(?>a{1,3})a", "aaa", False),
         ("(?>(?:ab){1,2}?)ab", "abab", True),
         ("(?>(?:ab){1,2}?)", "abab", False),
+        ("(?>(?:a|bc)*?)a", "a", True),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:

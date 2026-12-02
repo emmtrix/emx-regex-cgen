@@ -590,7 +590,8 @@ class _Parser:
         of X have the same number of characters, the one end it can have
         is the end of any match, so it is ``(?:X)``; a greedy repeat of
         one character takes all it can (``(?>X*)`` is ``X*+``); and a lazy
-        repeat of a group of one length stops after ``X{n}``.
+        repeat of a group of one length stops after ``X{n}`` (any group
+        with n = 0: the empty string).
         """
         ignorecase = bool(self.flags & IGNORECASE)
         items = self._regex()
@@ -605,9 +606,9 @@ class _Parser:
         if len(one) == 1 and one[0][0] is REPEAT:
             lo, hi, body, lazy = one[0][1]
             width = _char_width(body, ignorecase)
-            if lazy and width is not None:
-                # Its first match: X{lo}, of one length.
-                return [(REPEAT, (lo, lo, body, False))]
+            if lazy and (width is not None or lo == 0):
+                # Its first match: X{lo}, of one length (none for lo 0).
+                return [(REPEAT, (lo, lo, body, False))] if lo else []
             if not lazy and width == 1:
                 # As many as there are, up to hi: X{lo,} is X*+ (then no X
                 # follows), X{lo,hi} is hi of them or fewer and then no X.

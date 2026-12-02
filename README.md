@@ -428,7 +428,8 @@ It differs from re2 in:
   `(?>ab|cd)`); a greedy repeat of one character or class takes all it
   can, as a possessive one (`(?>x*)` is `x*+`, `(?>x{1,3})` is
   `(?:x{3}|x{1,2}(?!x))`); a lazy repeat of a group of one length stops
-  after its minimum (`(?>x{2,5}?)` is `x{2}`).  Others (`(?>a|ab)`,
+  after its minimum (`(?>x{2,5}?)` is `x{2}`; with minimum 0 any group
+  matches the empty string).  Others (`(?>a|ab)`,
   `(?>(?:ab)*)`, and under `(?i)` literals and bracket classes, which may
   fold to several characters) raise `PatternError`
   ([syntax\_atomic.c](tests/golden/syntax_atomic.c)).
