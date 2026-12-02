@@ -8,8 +8,8 @@ Run from the repository root::
 and the scan DFA of every pattern in ``tokenizer_scan_results.json``, the
 bytes of the tables (alphabet map, transitions, row map) for each setting
 of ``alphabet_compression`` / ``row_dedup``, and with ``unit="codepoint"``
-(``cp``: class map, transitions, row map; fullmatch DFAs that admit it,
-the others count with their ``auto`` size).
+(``cp``: class map, transitions, row map; DFAs that admit it, the
+others count with their ``auto`` size).
 
 *Speed* (``--speed N``, needs ``gcc``): ns per input byte of
 ``regex_match`` for N patterns spread over the suites, each run on its
@@ -34,7 +34,11 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 from emx_regex_cgen import DFAStateLimitExceeded, PatternError, generate  # noqa: E402
 from emx_regex_cgen.codegen import _transition_tables  # noqa: E402
 from emx_regex_cgen.codegen_codepoint import codepoint_tables  # noqa: E402
-from emx_regex_cgen.codepoint import class_map, codepoint_dfa  # noqa: E402
+from emx_regex_cgen.codepoint import (  # noqa: E402
+    class_map,
+    codepoint_dfa,
+    codepoint_scan_dfa,
+)
 from emx_regex_cgen.compiler import compile_regex  # noqa: E402
 from emx_regex_cgen.scan import compile_scan  # noqa: E402
 from tests.suites import CODEGEN_SUITES, DATA  # noqa: E402
@@ -87,8 +91,11 @@ def sizes(case) -> dict[str, int] | None:
                 alphabet_compression=alpha,
                 size_threshold=8192,
             ).nbytes
-    # The code-point unit (fullmatch only; else the byte unit's auto size).
-    cdfa = codepoint_dfa(dfa) if kind == "match" and options.get("encoding") != "bytes" else None
+    # The code-point unit (where the pattern admits it; else the byte
+    # unit's auto size).
+    cdfa = None
+    if options.get("encoding") != "bytes":
+        cdfa = codepoint_scan_dfa(dfa) if kind == "scan" else codepoint_dfa(dfa)
     if cdfa is None:
         out["cp"] = out["auto"]
     else:

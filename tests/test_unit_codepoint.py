@@ -15,8 +15,9 @@ from pathlib import Path
 import pytest
 
 from emx_regex_cgen import DFAStateLimitExceeded, generate
-from emx_regex_cgen.codepoint import MAX_CP, class_map, codepoint_dfa
+from emx_regex_cgen.codepoint import MAX_CP, class_map, codepoint_dfa, codepoint_scan_dfa
 from emx_regex_cgen.compiler import compile_regex
+from emx_regex_cgen.scan import compile_scan
 from tests._support import build_matcher, run_matcher
 
 ILL_FORMED = [
@@ -134,6 +135,105 @@ def test_fuzz_byte_vs_codepoint(pattern, options, early_exit, row_dedup, tmp_pat
 
 
 # ---------------------------------------------------------------------------
+# Scan: byte unit vs code-point unit, <prefix>_find from every start, on
+# random (also ill-formed) inputs.
+# ---------------------------------------------------------------------------
+
+SCAN_HARNESS = r"""
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+bool byte_find(const char *input, size_t len, size_t from, size_t *start, size_t *end);
+bool cp_find(const char *input, size_t len, size_t from, size_t *start, size_t *end);
+int main(int argc, char *argv[]) {
+    FILE *fp = fopen(argv[1], "rb");
+    uint32_t len;
+    char *buf = malloc(1 << 16);
+    while (fread(&len, 4, 1, fp) == 1) {
+        if (fread(buf, 1, len, fp) != len) return 2;
+        for (size_t from = 0; from <= len; from++) {
+            size_t s1 = 0, e1 = 0, s2 = 0, e2 = 0;
+            bool f1 = byte_find(buf, len, from, &s1, &e1);
+            bool f2 = cp_find(buf, len, from, &s2, &e2);
+            printf("%d %zu %zu %d %zu %zu\n", f1, s1, e1, f2, s2, e2);
+        }
+    }
+    return 0;
+}
+"""
+
+SCAN_PATTERNS = [
+    (r"(?i)straße|ǅ+|σ", {}),
+    (r"a(?!é)|a(?![a-z])|é(?=\x{10000})", {}),
+    (r"\b\w+\b|\B.", {}),
+    (r"(?m)^.{2}|.$|\s+(?!\S)", {}),
+    (r" ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+", {"syntax": "oniguruma"}),
+    (r"[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)",
+     {"syntax": "oniguruma"}),
+]
+
+
+@pytest.mark.parametrize("row_dedup", ["auto", "yes"])
+@pytest.mark.parametrize(("pattern", "options"), SCAN_PATTERNS)
+def test_scan_byte_vs_codepoint(pattern: str, options: dict, row_dedup: str,
+                                tmp_path: Path) -> None:
+    for prefix, unit in (("byte", "byte"), ("cp", "codepoint")):
+        code = generate(
+            pattern, scan=True, prefix=prefix, unit=unit, row_dedup=row_dedup, **options
+        )
+        (tmp_path / f"{prefix}.c").write_text(code.render(), encoding="utf-8")
+    (tmp_path / "main.c").write_text(SCAN_HARNESS, encoding="utf-8")
+    exe = tmp_path / "fuzz"
+    subprocess.run(
+        ["gcc", "-O1", "-Wall", "-Werror", "-o", str(exe),
+         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "main.c"))],
+        check=True,
+    )
+    rng = random.Random(pattern)
+    inputs = [_random_input(rng) for _ in range(1500)] + [s.encode() for s in WELL_FORMED]
+    data = tmp_path / "inputs.bin"
+    data.write_bytes(b"".join(struct.pack("<I", len(i)) + i for i in inputs))
+    out = subprocess.run([str(exe), str(data)], capture_output=True, check=True).stdout
+    lines = out.decode().splitlines()
+    assert len(lines) == sum(len(i) + 1 for i in inputs)
+    diffs = [line for line in lines if line.split()[:3] != line.split()[3:]]
+    assert not diffs, diffs[:5]
+    assert sum(line.startswith("1") for line in lines) > len(lines) // 20
+
+
+def test_scan_ill_formed_utf8(tmp_path: Path) -> None:
+    """An ill-formed character ends a match attempt; the match before it
+    (decided by it) stands."""
+    code = generate(r"[^x]+", scan=True, unit="codepoint", emit_main=True)
+    assert "regex_fail_back" in code.globals
+    (tmp_path / "scan.c").write_text(code.render(), encoding="utf-8")
+    exe = tmp_path / "scan"
+    subprocess.run(["gcc", "-O1", "-Wall", "-Werror", "-o", str(exe), str(tmp_path / "scan.c")],
+                   check=True)
+    out = subprocess.run([str(exe), b"ab\xffcd\xc3"], capture_output=True, check=True).stdout
+    assert out.decode().split("\n") == ["0 2", "3 5", ""]
+
+
+def test_scan_any_byte_needs_byte_unit() -> None:
+    with pytest.raises(ValueError, match="well-formed UTF-8"):
+        generate(r"\C\C?|é", scan=True, unit="codepoint")
+    assert "unit:" not in generate(r"\C\C?|é", scan=True).match_function
+    assert codepoint_scan_dfa(compile_scan(r"a\C")) is None
+
+
+def test_scan_dfa_mid_character_event() -> None:
+    r"""``a(?![a-z])`` is decided by the lead byte of "é": the match event
+    of a code-point state counts back from the start of the character."""
+    cdfa = codepoint_scan_dfa(compile_scan(r"a(?![a-z])"))
+    state = cdfa.transitions[cdfa.initial[0]][cdfa.class_of()[ord("a")]]
+    state = cdfa.transitions[state][cdfa.class_of()[0xE9]]
+    assert cdfa.match_back[state] == 1  # "a" ends where "é" starts
+    assert state >= cdfa.first_terminal
+
+
+# ---------------------------------------------------------------------------
 # The class map
 # ---------------------------------------------------------------------------
 
@@ -191,6 +291,10 @@ def test_more_than_256_classes(tmp_path: Path) -> None:
 def test_metadata() -> None:
     assert "unit:              codepoint" in generate("é", unit="codepoint").match_function
     assert "unit:" not in generate("é", unit="byte").match_function
+    code = generate("é", unit="codepoint", scan=True).match_function
+    assert "unit:              codepoint" in code
+    assert "alphabet-compression" not in code
+    assert "unit:" not in generate("é", unit="byte", scan=True).match_function
 
 
 def test_any_byte_needs_byte_unit() -> None:
@@ -209,13 +313,16 @@ def test_auto_takes_the_smaller_tables() -> None:
     assert "unit:" not in generate(r"[a-z]+", "i").match_function
     # alphabet_compression="yes" is a byte-unit option.
     assert "unit:" not in generate(r"\p{L}+", alphabet_compression="yes").match_function
+    # Scan too.
+    assert "unit:" in generate(r"\p{L}+", scan=True).match_function
+    assert "unit:" not in generate(r"[a-z]+", "i", scan=True).match_function
+    assert "unit:" not in generate(r"\p{L}+", scan=True, alphabet_compression="yes").match_function
 
 
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
         ({"encoding": "bytes"}, "requires encoding='utf8'"),
-        ({"scan": True}, "does not support scan"),
         ({"engine": "bitnfa"}, "requires engine 'dfa' or 'auto'"),
         ({"unit": "word"}, "unit"),
     ],
@@ -224,6 +331,12 @@ def test_invalid_options(kwargs: dict, message: str) -> None:
     kwargs = {"unit": "codepoint", **kwargs}
     with pytest.raises(ValueError, match=message):
         generate("a", **kwargs)
+
+
+def test_scan_codepoint_options() -> None:
+    with pytest.raises(ValueError, match="requires encoding='utf8'"):
+        generate("a", scan=True, unit="codepoint", encoding="bytes")
+    assert "unit:" not in generate("é", scan=True, encoding="bytes").match_function
 
 
 def test_no_bitnfa_fallback() -> None:

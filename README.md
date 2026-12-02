@@ -22,7 +22,8 @@ static C code for embedded and performance-critical applications.
   points instead of bytes (`unit`, default `"auto"`: whenever its tables
   are smaller).  Code points that the pattern does not tell apart share a
   class, so `\p{L}` is one column instead of hundreds of UTF-8 byte
-  states: the GPT-2 pre-tokenizer DFA shrinks from 277 KB to 6.5 KB.
+  states: the GPT-2 pre-tokenizer DFA shrinks from 277 KB to 6.5 KB, its
+  scan DFA from 382 KB to 6.7 KB.
 - **No dynamic memory allocation** — all data is `static const`; no
   `malloc`, no `free`.
 - **Simple inner loop** — the matching loop performs a single table
@@ -136,10 +137,10 @@ Library arguments map directly to the generator settings:
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
-| `unit` | `str` | `"auto"` | DFA fullmatch only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it, unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `scan=True`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
+| `unit` | `str` | `"auto"` | DFA only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it (with `scan=True` only when the byte table has more than `size_threshold` cells), unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
 | `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (above `size_threshold`, when it saves at least 25 % of the table bytes: it costs ~70 % speed) for transition-row deduplication. |
 | `alphabet_compression` | `str` | `"auto"` | DFA, byte unit only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression; `"yes"` also makes `unit="auto"` take the byte unit. |
-| `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup`. |
+| `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup` and, with `scan=True`, for `unit`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
@@ -250,8 +251,9 @@ options:
                         What a DFA transition reads: byte, codepoint (decodes
                         UTF-8 and looks up the code point's class; rejects
                         ill-formed UTF-8), or auto (codepoint when its tables
-                        are smaller and --alphabet-compression is not yes;
-                        default)
+                        are smaller, with --scan when the byte table also
+                        exceeds --size-threshold, and --alphabet-compression
+                        is not yes; default)
   --row-dedup {auto,yes,no}
                         Transition-row deduplication: yes (always), no
                         (never), auto (when the table exceeds --size-threshold
@@ -264,7 +266,8 @@ options:
                         default)
   --size-threshold SIZE_THRESHOLD
                         Table-size threshold (cells = states × columns) for
-                        --row-dedup auto (default: 8192)
+                        --row-dedup auto and, with --scan, --unit auto
+                        (default: 8192)
   --early-exit {yes,no}
                         Emit early-exit check inside the DFA loop: yes (break
                         when dead state is reached), no (always process full
@@ -444,7 +447,7 @@ match is decided.
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
-| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) |
+| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) |
 
 ### Bit-NFA Variants
@@ -536,6 +539,20 @@ the byte unit, on other text faster (one transition per character).  See
 [unicode.c](tests/golden/unicode.c) (`\x{00e9}+`; the byte unit:
 [unit\_byte.c](tests/golden/unit_byte.c)).
 
+In scan mode the code-point DFA is derived from the scan DFA in the same
+way.  A look-ahead can confirm a match in the middle of a character (`a(?![a-z])`
+is decided by the first byte of `é`); the code-point state records that
+match, and its `regex_match_back` counts back from the *start* of the
+character that led to it, so that characters of any length lead to the
+same state.  An ill-formed character ends the match attempt the way the
+byte DFA ends it: it reads as byte 0xFF (`regex_fail_back`), which
+decides the pending look-aheads, so both units report the same matches
+on any input.  A search decodes a character at every start position,
+which on small tables costs up to ~60 % speed, so `"auto"` takes the
+code-point unit only when the byte table has more than `size_threshold`
+cells; on the large tokenizer DFAs it is ~8 % faster.  See
+[scan\_unit\_codepoint.c](tests/golden/scan_unit_codepoint.c).
+
 ### Scan Mode (`--scan`)
 
 The transition table is emitted as for the DFA engine (state 0 is the
@@ -558,7 +575,8 @@ dead state), followed by
 5. **`regex_find()`** tries the start positions from `from` on.
 6. Optionally a **`main()`** that prints every match of `argv[1]`.
 
-See [scan.c](tests/golden/scan.c) for the complete output for `a|ab`.
+See [scan.c](tests/golden/scan.c) for the complete output for `a|ab`,
+and [Code-point unit](#code-point-unit) for the scan over code points.
 
 ### Bit-NFA Engine (`--engine bitnfa`)
 

@@ -338,14 +338,17 @@ def generate(
     is rejected; ``emit_main`` prints every match of ``argv[1]``.
 
     *unit* ``"codepoint"`` makes the DFA read whole code points: the C code
-    decodes UTF-8 (ill-formed input does not match) and looks up the class
-    of each code point, so the transition table needs one column per class
-    instead of one row per UTF-8 byte position.  It needs a DFA (``"auto"``
-    does not fall back to bitnfa), ``encoding="utf8"``, no *scan*, and a
-    pattern that matches only well-formed UTF-8 (not ``\\C``).  ``"auto"``
-    (default) takes it when its tables are smaller than the byte DFA's,
-    unless *alphabet_compression* is ``"yes"`` (a byte-unit option);
-    ``"byte"`` never does.
+    decodes UTF-8 (ill-formed input does not match; a search reports the
+    same matches as the byte unit) and looks up the class of each code
+    point, so the transition table needs one column per class instead of
+    one row per UTF-8 byte position.  It needs a DFA (``"auto"`` does not
+    fall back to bitnfa), ``encoding="utf8"`` and a pattern that matches
+    only well-formed UTF-8 (not ``\\C``).  ``"auto"`` (default) takes it
+    when its tables are smaller than the byte DFA's (with *scan* only when
+    the byte table has more than *size_threshold* cells: a search decodes
+    a character at every start), unless *alphabet_compression* is
+    ``"yes"`` (a byte-unit option); ``"byte"`` never does.  So with *scan*,
+    *size_threshold* steers both ``row_dedup="auto"`` and ``unit="auto"``.
 
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
     a *max_dfa_states* that is not an int) and
@@ -360,8 +363,6 @@ def generate(
     if unit == "codepoint":
         if encoding == "bytes":
             raise ValueError("unit 'codepoint' requires encoding='utf8'")
-        if scan:
-            raise ValueError("unit 'codepoint' does not support scan yet")
         if engine == "bitnfa":
             raise ValueError("unit 'codepoint' requires engine 'dfa' or 'auto'")
     if unicode_classes and encoding == "bytes":
@@ -375,28 +376,31 @@ def generate(
             raise ValueError("scan requires engine 'dfa' or 'auto'")
         if early_exit:
             raise ValueError("early_exit does not apply to scan (it always stops early)")
-        from .codegen_scan import generate_scan_c_code
         from .scan import compile_scan
 
-        return generate_scan_c_code(
-            compile_scan(
-                pattern,
-                flags,
-                encoding,
+        sdfa = compile_scan(
+            pattern,
+            flags,
+            encoding,
+            unicode_classes=unicode_classes,
+            max_dfa_states=max_dfa_states,
+            syntax=syntax,
+        )
+        return _scan_code(
+            sdfa,
+            unit,
+            dict(
+                prefix=prefix,
+                emit_main=emit_main,
+                row_dedup=row_dedup,
+                alphabet_compression=alphabet_compression,
+                size_threshold=size_threshold,
+                pattern=pattern,
+                flags=flags,
+                encoding=encoding,
                 unicode_classes=unicode_classes,
-                max_dfa_states=max_dfa_states,
                 syntax=syntax,
             ),
-            prefix=prefix,
-            emit_main=emit_main,
-            row_dedup=row_dedup,
-            alphabet_compression=alphabet_compression,
-            size_threshold=size_threshold,
-            pattern=pattern,
-            flags=flags,
-            encoding=encoding,
-            unicode_classes=unicode_classes,
-            syntax=syntax,
         )
 
     def bitnfa() -> GeneratedCode:
@@ -458,6 +462,9 @@ def generate(
     return generate_c_code(dfa, alphabet_compression=alphabet_compression, **options)
 
 
+_NEEDS_WELL_FORMED = "unit 'codepoint' needs a pattern that matches only well-formed UTF-8"
+
+
 def _codepoint_code(
     dfa: dict, unit: str, alphabet_compression: str, options: dict
 ) -> GeneratedCode | None:
@@ -469,9 +476,7 @@ def _codepoint_code(
     cdfa = codepoint_dfa(dfa)
     if cdfa is None:
         if unit == "codepoint":
-            raise ValueError(
-                "unit 'codepoint' needs a pattern that matches only well-formed UTF-8"
-            )
+            raise ValueError(_NEEDS_WELL_FORMED)
         return None
     cmap = class_map(cdfa)
     if unit == "auto":
@@ -489,3 +494,39 @@ def _codepoint_code(
         if codepoint_tables(cdfa, cmap, **tables).nbytes >= byte_bytes:
             return None
     return generate_codepoint_c_code(cdfa, cmap, **options)
+
+
+def _scan_code(sdfa: dict, unit: str, options: dict) -> GeneratedCode:
+    """The search function of scan DFA *sdfa*: over code points if *unit*
+    asks for it, or if it is ``"auto"``, the byte table has more than
+    *size_threshold* cells and the code-point tables are smaller.  (A
+    search decodes a character at every start; on small tables that costs
+    up to ~60 % speed.)"""
+    from .codegen_scan import generate_scan_c_code, scan_tables
+
+    if unit == "codepoint" or (
+        unit == "auto"
+        and options["encoding"] == "utf8"
+        and options["alphabet_compression"] != "yes"
+        and sdfa["num_states"] * 256 > options["size_threshold"]
+    ):
+        from .codepoint import class_map, codepoint_scan_dfa
+
+        cdfa = codepoint_scan_dfa(sdfa)
+        if cdfa is None:
+            if unit == "codepoint":
+                raise ValueError(_NEEDS_WELL_FORMED)
+        else:
+            cmap = class_map(cdfa)
+            sizes = dict(
+                prefix=options["prefix"],
+                row_dedup=options["row_dedup"],
+                alphabet_compression=options["alphabet_compression"],
+                size_threshold=options["size_threshold"],
+            )
+            if (
+                unit == "codepoint"
+                or scan_tables(cdfa, cmap, **sizes)[1] < scan_tables(sdfa, None, **sizes)[1]
+            ):
+                return generate_scan_c_code(cdfa, cmap, **options)
+    return generate_scan_c_code(sdfa, **options)
