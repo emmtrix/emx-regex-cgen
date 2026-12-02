@@ -23,12 +23,14 @@ state records how many bytes back the confirmed match ended.
 
 A look-ahead that may stay undecided for longer than ``MAX_SCAN_DELAY``
 bytes (``\\d{1,3}(?=(?:\\d{3})*(?!\\d))``: up to the end of a run of
-digits) cannot be tracked that way.  Then the DFA is built again with
+digits) cannot be tracked that way, nor one whose tracking exceeds the
+state limit.  Then the DFA is built again with
 *checked* look-aheads: a state whose closure enters look-aheads is a
 *check state*, which reads no byte.  The search evaluates the look-aheads
 at the current position (running each one's DFA over the input that
 follows, as a backtracking engine does) and goes on in the successor for
-the results.  A match is then never tentative.
+the results.  A match is then never tentative, but a check can read up
+to the end of the input: a search costs O(n**3) in the worst case.
 """
 
 from __future__ import annotations

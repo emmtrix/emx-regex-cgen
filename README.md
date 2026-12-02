@@ -431,9 +431,11 @@ allows, and a repeat whose iteration matched the empty string stops.
 The DFA follows RE2's leftmost-first construction; a match whose
 look-ahead is still undecided is confirmed later, so `\s+(?!\S)`
 works.  A look-ahead that can stay undecided for more than 254 bytes
-(`\d{1,3}(?=(?:\d{3})*(?!\d))`, up to the end of a run of digits) is
-instead evaluated where it is entered, by running its own DFA over the
-input that follows, as a backtracking engine does.  `<prefix>_find` tries each start position in turn (in UTF-8 mode
+(`\d{1,3}(?=(?:\d{3})*(?!\d))`, up to the end of a run of digits), or
+whose tracking exceeds the DFA state limit, is instead evaluated where
+it is entered, by running its own DFA over the input that follows, as a
+backtracking engine does ([scan\_lookahead\_checked.c](tests/golden/scan_lookahead_checked.c)).
+`<prefix>_find` tries each start position in turn (in UTF-8 mode
 only character boundaries, so the input must be valid UTF-8: a stray
 continuation byte never starts a match), so a search costs O(n²) in the
 worst case, typically far less because the DFA stops as soon as the
@@ -454,8 +456,9 @@ match is decided.
   the `tokenizers` library for the pre-tokenizer regexes of
   `tests/data/tokenizer_compat_results.json`.
 - **Limits** — at most 6 look-aheads evaluated that way may be entered
-  at one position.  A counted
-  repeat `{m,n}` whose body can match the empty string may stop
+  at one position; each evaluation can read up to the end of the input,
+  so with such look-aheads a search costs O(n³) in the worst case (e.g.
+  `(?:a(?=a*b))+` on a long run of `a`).  A counted repeat `{m,n}` whose body can match the empty string may stop
   differently from Oniguruma, whose empty-iteration check depends on how
   it expands the repeat (e.g. `(?:^.?){3}`); the result is that of the
   Python `regex` module.
@@ -478,7 +481,7 @@ match is decided.
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
-| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) |
+| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) |
 
 ### Bit-NFA Variants

@@ -142,6 +142,9 @@ def scan_tables(
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
         nbytes += _lookahead_lines(checks, lookaheads, prefix, sizes)[1]
+        # The next[] arrays of <prefix>_resolve (one look-ahead: a ternary).
+        state_bits = uint_type(len(match_back) - 1)[1]
+        nbytes += sum(len(t) for las, t in checks.values() if len(las) > 1) * state_bits // 8
     if len(set(initial)) > 1:
         nbytes += 257 * uint_type(len(match_back) - 1)[1] // 8
     return tables, nbytes
