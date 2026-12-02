@@ -370,9 +370,14 @@ It differs from re2 in:
   rejected.
 - **Escapes** — `\h` / `\H` are (non-)hex digits, `\N` is any character
   but `\n` and `\O` any character.  Further character escapes are `\e`,
-  `\cX`, `\C-X`, `\o{…}` and `\xN` with one digit; `\xHH` and octal
-  escapes above 0x7F are raw bytes in Oniguruma and rejected (use
-  `\x{…}`).  Anchors and look-aheads cannot be repeated (`^*`).  `\p{…}` property
+  `\cX`, `\C-X`, `\o{…}`, `\xN` with one digit and `\uHHHH` (exactly
+  four digits).  `\xHH` and octal escapes above 0x7F are bytes of the
+  UTF-8 pattern: `\xc3\xa9` is `é` (use `\x{…}` for a code point).
+  A byte from 0xF5 or a byte sequence that is no character (overlong, a
+  surrogate) never matches; a continuation byte does not either in a
+  class (`[a\x80]` is `a`) and is rejected outside one.  A range of
+  bytes ends at 0x7F (`[\x00-\xff]` is ASCII).
+  Anchors and look-aheads cannot be repeated (`^*`).  `\p{…}` property
   names ignore case, spaces, `_` and `-` (`\p{lowercase letter}`); the
   short form `\pL` is rejected.
 - **Groups** — `(?<name>…)`, `(?'name'…)` and comments `(?#…)` (`\)`

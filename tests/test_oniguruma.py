@@ -52,6 +52,20 @@ HF_CASES = [
     # Character escapes.
     ("\\e|\\cA|\\C-b|\\c?", "a\x1b\x01\x02\x7f", [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]),
     ("\\o{141}|\\x4|\\101", "aA\x04b", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    # \uHHHH; unbraced \xHH and octal escapes are bytes of the UTF-8
+    # pattern: a sequence of them is one character, a byte that starts
+    # none adds nothing to a class (and ends a range of bytes at 0x7F).
+    ("\\u00e9+|\\u4e00", "aééb一", [(0, 1), (1, 3), (3, 4), (4, 5)]),
+    ("\\xc3\\xa9|\\344\\270\\200", "aé一b", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    ("[\\xc3\\xa9-\\xc3\\xbf]+", "aéÿb", [(0, 1), (1, 3), (3, 4)]),
+    ("[a\\x80]+", "a\x80ab", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    ("[\\x7f-\\x9f]+", "\x7f\x80\x9fa", [(0, 1), (1, 4)]),
+    ("[^\\x80-\\x9f]+", "a\x80\x9fb", [(0, 4)]),
+    ("[\\x80-\\u00ff]+", "a\x80ÿĀ", [(0, 1), (1, 3), (3, 4)]),
+    # Bytes 0xF5 to 0xFF and byte sequences that are no character (overlong,
+    # a surrogate) never match, in a class or not.
+    ("\\xff|\\377|\\xc0\\x80|\\xed\\xa0\\x80|a", "ba\xffÿ", [(0, 1), (1, 2), (2, 4)]),
+    ("[\\xf5-\\xff\\xc0\\x80b]+", "ab\xffb", [(0, 1), (1, 2), (2, 3), (3, 4)]),
     # Property names: case, spaces, "_" and "-" do not count.
     ("\\p{lowercase letter}+", "aBcd", [(0, 1), (1, 2), (2, 4)]),
     ("\\p{^L}+", "ab12 c", [(0, 2), (2, 5), (5, 6)]),
@@ -180,11 +194,16 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         ("^*", "target of repeat operator is invalid"),
         (r"(?:\Z)+", "target of repeat operator is invalid"),
         ("(?=a)*", "target of repeat operator is invalid"),
-        # \xHH and octal escapes are raw bytes in Oniguruma.
-        (r"\xff", r"bad escape \\xff: a byte >= 0x80"),
-        (r"[\x80]", r"bad escape \\x80: a byte >= 0x80"),
-        (r"\377", r"bad escape \\377: a byte >= 0x80"),
-        (r"\400", r"bad escape \\400: a byte >= 0x80"),
+        # A continuation byte outside a class, a lead byte without its
+        # continuation bytes, a lead byte followed by no continuation byte.
+        (r"\x80", r"bad escape \\x80: invalid code point value"),
+        (r"\x9f", r"invalid code point value \(a byte >= 0x80"),
+        (r"\xc0", r"bad escape \\xc0: too short multibyte code string"),
+        (r"\400", r"bad escape \\400: octal value above 0377"),
+        (r"\xc3", r"bad escape \\xc3: too short multibyte code string"),
+        (r"[\xc3\x41]", r"bad escape \\xc3\\x41: invalid code point value"),
+        (r"\u12", r"bad escape \\u12: invalid code point value"),
+        (r"\u{41}", r"bad escape \\u\{41\}: invalid code point value"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:
@@ -203,7 +222,7 @@ def test_option_errors() -> None:
 
 def test_re2_unchanged() -> None:
     """The Oniguruma readings do not leak into the default syntax."""
-    for pattern in [r"\h", "(?'n'a)", "a**", r"\e"]:
+    for pattern in [r"\h", "(?'n'a)", "a**", r"\e", r"\u0041"]:
         with pytest.raises(PatternError):
             generate(pattern)
     generate(r"(?s)\w\C(?P<n>a)")

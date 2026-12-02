@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2509 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 88 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 94 | 119 |
 
 ## re2/PCRE2
 
@@ -137,7 +137,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **28 of 55**.
+Models with all their regexes supported: **33 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -183,12 +183,12 @@ Models with all their regexes supported: **28 of 55**.
 | sivan22/halacha-siman-classifier | 1 of 2 | ❌ |
 | dicta-il/neodictabert-bilingual-embed | 1 of 2 | ❌ |
 | ekwek/Soprano-80M | 1 of 2 | ❌ |
-| almanach/camembertv2-base | 4 of 6 | ❌ |
-| hfmlsoc/ncii-guard-v02 | 28 of 29 | ❌ |
-| IFM/K2-Horizon-7B | 0 of 1 | ❌ |
-| maxwell-model/Maxwell-V1-Flash | 3 of 4 | ❌ |
-| Horizon-Labs/prompt-injection-guard-small | 4 of 5 | ❌ |
-| PartAI/TookaBERT-Base | 20 of 21 | ❌ |
+| almanach/camembertv2-base | 5 of 6 | ❌ |
+| hfmlsoc/ncii-guard-v02 | 29 of 29 | ✅ |
+| IFM/K2-Horizon-7B | 1 of 1 | ✅ |
+| maxwell-model/Maxwell-V1-Flash | 4 of 4 | ✅ |
+| Horizon-Labs/prompt-injection-guard-small | 5 of 5 | ✅ |
+| PartAI/TookaBERT-Base | 21 of 21 | ✅ |
 | llm-jp/llm-jp-modernbert-base | 1 of 2 | ❌ |
 | Xenova/mms-tts-eng | 2 of 3 | ❌ |
 | neuropark/sahajBERT | 1 of 2 | ❌ |
@@ -197,7 +197,7 @@ Models with all their regexes supported: **28 of 55**.
 | KRAFTON/Raon-1-mini | 0 of 1 | ❌ |
 | openarcane/Volt-TTS | 0 of 1 | ❌ |
 
-### Not supported (31)
+### Not supported (25)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
@@ -216,10 +216,6 @@ Models with all their regexes supported: **28 of 55**.
 | 116 | `error: anchor or look-around inside look-ahead is not supported` | baidu/ERNIE-5.5-Flash-Base | `\A\p{Nd}{1,2}(?=\p{Nd}{3}+\z)` |
 | 118 | `error: bad escape \1` | nvidia/NVIDIA-Nemotron-Parse-v1.1 | ``[\(\)\[\]\{\}]\|([!"\#\$%\&'\*\+,\-\./:;<=>\?\\\^_`\\|\~])\1*`` |
 | 117 | `error: bad escape \G` | baidu/ERNIE-5.5-Flash-Base | `\A\p{Nd}{3}\|\G\p{Nd}{3}` |
-| 38 | `error: bad escape \u` | hfmlsoc/ncii-guard-v02 | `[\u00ad\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff]` |
-| 67 | `error: bad escape \u` | IFM/K2-Horizon-7B | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{N}]?(?:\p{L}\|\p{M}\|\u200C\|\u200D)+\|\p{N}{1,3}\| …` |
-| 70 | `error: bad escape \u` | maxwell-model/Maxwell-V1-Flash | `[\u0E00-\u0E7F\u0E80-\u0EFF\u1000-\u109F\u1780-\u17FF]+` |
-| 33 | `error: bad escape \x9f: a byte >= 0x80 in syntax 'oniguruma' (use \x{...} for a code point)` | almanach/camembertv2-base | `[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]\|\p{Cf}\|\p{Co}\|\p{Cs}\|[\uFE0F]` |
 | 98 | `error: look-behind is not supported` | llm-jp/llm-jp-modernbert-base | `(?<!\n)^` |
 | 101 | `error: look-behind is not supported` | Xenova/mms-tts-eng | `(?=.)\|(?<!^)$` |
 | 104 | `error: look-behind is not supported` | neuropark/sahajBERT | `(?<=[\u0980-\u09ff]):` |
@@ -230,5 +226,3 @@ Models with all their regexes supported: **28 of 55**.
 | 19 | `error: possessive quantifier is not supported` | lewtun/riemann-nano | `'(?i:[sdmt]\|ll\|ve\|re)\|[^\r\n\p{L}\p{N}]?+\p{L}+\|\p{N}{1,2}\| ?[^\s\p{L}\p{N}]++[\r\n]*\|\s*[…` |
 | 20 | `error: possessive quantifier is not supported` | avey-ai/avey-b1-base-exp | `'(?:[sdmt]\|ll\|ve\|re)\| ?\p{L}++\| ?\p{N}++\| ?[^\s\p{L}\p{N}]++\|\s++$\|\s+(?!\S)\|\s` |
 | 115 | `error: unknown extension ?>` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |
-| 76 | `gcc: -Wbidi-chars` | Horizon-Labs/prompt-injection-guard-small | `[<U+00AD><U+180E><U+200B>-<U+200F><U+202A>-<U+202E><U+2060>-<U+2064><U+2066>-<U+2069><U+FEFF>︀-️<U+E0000>-<U+E007F>󠄀-󠇯̱̅-̸⃐-<U+20FF>]` |
-| 96 | `gcc: -Wbidi-chars` | PartAI/TookaBERT-Base | `[<U+0001><U+202A><U+202B><U+202C><U+202D><U+200E><U+200F><U+202E><U+206F><U+007F><U+0086><U+0093><U+0094><U+0095><U+0096><U+0097><U+009E><U+0084><U+0088><U+0089><U+0098><U+008B><U+008C>️<U+F0FC><U+F0A7>⃣]` |

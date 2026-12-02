@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -99,6 +100,23 @@ def test_re2_compat_features(
 ) -> None:
     exe = build_matcher(pattern, tmp_path, flags=flags, engine=engine)
     assert run_matcher(exe, input_data, tmp_path) is expected
+
+
+def test_comment_escapes_invisible_controls(tmp_path: Path) -> None:
+    """Bidirectional controls, C1 controls and line separators in the
+    pattern are escaped in the comment: gcc rejects the first with
+    -Werror=bidi-chars, and all of them garble the comment in an editor."""
+    pattern = "a\u202eb\u2066c\u2069\x85\u2028d"
+    code = generate(pattern).render()
+    assert r'"a\u202eb\u2066c\u2069\x85\u2028d"' in code
+    assert not any(ch in code for ch in pattern if ch not in "abcd")
+    src = tmp_path / "bidi.c"
+    src.write_text(code, encoding="utf-8")
+    subprocess.run(
+        ["gcc", "-c", "-Wall", "-Werror", "-Werror=bidi-chars=any", "-o", str(tmp_path / "bidi.o"),
+         str(src)],
+        check=True,
+    )
 
 
 def test_pcaret_unicode_property_compiles() -> None:

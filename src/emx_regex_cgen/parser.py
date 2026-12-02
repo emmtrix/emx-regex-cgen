@@ -162,6 +162,14 @@ class _Quoted(list):
     last character only, as in re2."""
 
 
+class _RawByte(int):
+    """An Oniguruma byte escape >= 0x80 that starts no UTF-8 character
+    (``\\x80``, ``\\xff``); only lives inside the parser.  Oniguruma reads
+    the escapes as bytes of the UTF-8 pattern, so such a byte never matches
+    a character: in a class it adds nothing, as the end of a range of bytes
+    it stops at 0x7F."""
+
+
 class _FlagDirective:
     """A parsed ``(?flags)`` directive; only lives inside the parser."""
 
@@ -708,16 +716,25 @@ class _Parser:
                     # class ("[\d-z]") the "-" is a literal.
                     raise self._error("bad character class range", range_pos)
                 if atom[0] is LITERAL:
-                    if hi_atom[1] < atom[1]:
+                    lo, hi = atom[1], hi_atom[1]
+                    if hi < lo:
                         raise self._error("bad character class range", range_pos)
-                    items.append((RANGE, (atom[1], hi_atom[1])))
+                    if isinstance(hi, _RawByte) and all(
+                        isinstance(x, _RawByte) or x <= 0x7F for x in (lo, hi)
+                    ):
+                        # A range of bytes: only its ASCII part matches.
+                        # (With a character beyond ASCII at the other end,
+                        # Oniguruma reads the byte as a code point.)
+                        hi = min(hi, 0x7F)
+                    if lo <= hi:
+                        items.append((RANGE, (int(lo), int(hi))))
                 elif self._onig:
                     raise self._error("bad character class range", range_pos)
                 else:
                     items.append(atom)
                     items.append((LITERAL, ord("-")))
                     items.append(hi_atom)
-            else:
+            elif not (atom[0] is LITERAL and isinstance(atom[1], _RawByte)):
                 items.append(atom)
 
         if self._at_end:
@@ -799,17 +816,26 @@ class _Parser:
                 value = self._hex_escape(esc_pos)
             else:
                 value = self._octal_escape(ch, esc_pos)
-            if self._onig and not braced and value >= 0x80:
-                # Oniguruma reads "\xHH" and "\OOO" as raw bytes, not
-                # code points: "\xff" never matches UTF-8 text.
+            if self._onig and not braced and value > 0xFF:
+                # Oniguruma keeps the low byte ("\\400" matches "\\0").
                 raise self._error(
-                    f"bad escape {self.source[esc_pos : self.pos]}: a byte >= 0x80 "
-                    "in syntax 'oniguruma' (use \\x{...} for a code point)",
+                    f"bad escape {self.source[esc_pos : self.pos]}: octal value above 0377",
                     esc_pos,
                 )
+            if self._onig and not braced and value >= 0x80:
+                # Oniguruma reads "\xHH" and "\OOO" as bytes of the UTF-8
+                # pattern, not code points: "\xc3\xa9" is "é".
+                return self._utf8_escape(value, esc_pos)
             return value
         if not self._onig:
             return None
+        if ch == "u":
+            # Exactly four hex digits ("\u00e9"); no braces.
+            digits = self.source[self.pos : self.pos + 4]
+            if len(digits) < 4 or not _is_hex(digits):
+                raise self._error(f"bad escape \\u{digits}: invalid code point value", esc_pos)
+            self.pos += 4
+            return int(digits, 16)
         if ch == "o" and self._peek() == "{":
             return self._braced_number(8, "o", esc_pos)
         if ch == "c" or (ch == "C" and self._peek() == "-"):
@@ -820,6 +846,50 @@ class _Parser:
                 raise self._error(f"bad escape \\{ch}", esc_pos)
             c = self._advance()
             return 0x7F if c == "?" else ord(c) & 0x1F
+        return None
+
+    def _utf8_escape(self, lead: int, esc_pos: int) -> int:
+        """The character whose UTF-8 bytes are byte escapes, from *lead* (a
+        byte >= 0x80, consumed) on.  A :class:`_RawByte` when they make no
+        character: *lead* is a continuation byte or 0xF5 to 0xFF, or the
+        sequence is overlong, a surrogate or beyond U+10FFFF (Oniguruma
+        takes 0xC0 and 0xC1 as two-byte leads)."""
+        n = 1 if 0xC0 <= lead <= 0xDF else 2 if 0xE0 <= lead <= 0xEF else 3 if lead <= 0xF4 else 0
+        if lead < 0xC0 or n == 0:
+            return _RawByte(lead)
+        data = bytearray([lead])
+        for _ in range(n):
+            byte = self._byte_escape()
+            if byte is None:
+                raise self._error(
+                    f"bad escape {self.source[esc_pos : self.pos]}: too short multibyte "
+                    "code string",
+                    esc_pos,
+                )
+            data.append(byte)
+        if any(b & 0xC0 != 0x80 for b in data[1:]):
+            raise self._error(
+                f"bad escape {self.source[esc_pos : self.pos]}: invalid code point value",
+                esc_pos,
+            )
+        try:
+            return ord(bytes(data).decode("utf-8"))
+        except UnicodeDecodeError:
+            # Overlong, a surrogate or beyond U+10FFFF: never matches.
+            return _RawByte(lead)
+
+    def _byte_escape(self) -> int | None:
+        """The value of an unbraced ``\\xHH`` or octal escape at the current
+        position (consumed), or ``None`` (nothing consumed)."""
+        src, pos = self.source, self.pos
+        if src.startswith("\\x", pos) and _is_hex(src[pos + 2 : pos + 3]):
+            self.pos += 2
+            return self._hex_escape(pos)
+        if src.startswith("\\", pos) and "0" <= src[pos + 1 : pos + 2] <= "7":
+            first = src[pos + 1]
+            if first == "0" or "0" <= src[pos + 2 : pos + 3] <= "7":
+                self.pos += 2
+                return self._octal_escape(first, pos)
         return None
 
     # -- escape outside character class --------------------------------------
@@ -878,6 +948,16 @@ class _Parser:
         # Character escapes: "\n", "\x41", octal "\101" (a single "\1" to
         # "\9" would be a back-reference), ...
         literal = self._char_escape(ch, esc_pos)
+        if isinstance(literal, _RawByte):
+            if literal <= 0xBF:
+                raise self._error(
+                    f"bad escape {self.source[esc_pos : self.pos]}: invalid code point value "
+                    "(a byte >= 0x80 in syntax 'oniguruma'; use \\x{...} for a code point)",
+                    esc_pos,
+                )
+            # 0xF5 to 0xFF, or bytes that decode to no character: Oniguruma
+            # accepts them and they never match.
+            return (IN, [])
         if literal is not None:
             return (LITERAL, literal)
 

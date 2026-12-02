@@ -17,12 +17,24 @@ def check_prefix(prefix: str) -> None:
         raise ValueError(f"prefix must be a C identifier, got {prefix!r}")
 
 
+# Invisible characters that change the layout or the display order of the
+# text: the bidirectional controls (ALM, LRM, RLM, LRE..RLO, LRI..PDI) and
+# the line and paragraph separators.  A fixed list, so the output does not
+# depend on the Unicode version of the Python running the generator.
+_FORMAT_CONTROLS = frozenset(
+    chr(c) for c in (0x061C, 0x200E, 0x200F, *range(0x2028, 0x202F), *range(0x2066, 0x206A))
+)
+
+
 def comment_text(text: str) -> str:
     r"""Make *text* safe to embed inside a C block comment.
 
     ``*/`` would end the comment early and ``/*`` triggers ``-Wcomment``;
     both are broken up with a backslash.  Line breaks and other control
-    characters are written as escapes so the comment keeps its layout.
+    characters are written as escapes so the comment keeps its layout;
+    so are the C1 controls, the line/paragraph separators and the
+    bidirectional controls (gcc's ``-Wbidi-chars`` warns about these in
+    a comment, and they would reorder the text in an editor).
     """
     out: list[str] = []
     for ch in text:
@@ -32,8 +44,10 @@ def comment_text(text: str) -> str:
             out.append("\\r")
         elif ch == "\t":
             out.append("\\t")
-        elif ord(ch) < 0x20 or ch == "\x7f":
+        elif ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F:
             out.append(f"\\x{ord(ch):02x}")
+        elif ch in _FORMAT_CONTROLS:
+            out.append(f"\\u{ord(ch):04x}")
         else:
             out.append(ch)
     return "".join(out).replace("*/", "*\\/").replace("/*", "/\\*")

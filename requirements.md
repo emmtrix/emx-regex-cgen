@@ -12,7 +12,7 @@
 | FR-06 | Usable as a **Python library** (`from emx_regex_cgen import generate`). | ✅ |
 | FR-07 | Usable as a **CLI tool** (`emx-regex-cgen <pattern> [options]`). | ✅ |
 | FR-08 | **Scan mode**: generate `bool regex_find(input, len, from, *start, *end)`, which finds the leftmost match a backtracking engine (Oniguruma, as used by Hugging Face tokenizers) reports. | ✅ |
-| FR-09 | **Oniguruma syntax** (`syntax="oniguruma"`): read patterns as Hugging Face tokenizers' Oniguruma (Ruby syntax) does: line anchors `^`/`$`, `\Z`, `(?m)` = dot-all, `x{n}?` = optional, `\h`, `\N`, `\O`, `(?'name'…)`, `(?#…)`, loose `\p{…}` names; Unicode `\d`/`\s`; Oniguruma case folding (`(?i)ß` matches `ss`). | ✅ |
+| FR-09 | **Oniguruma syntax** (`syntax="oniguruma"`): read patterns as Hugging Face tokenizers' Oniguruma (Ruby syntax) does: line anchors `^`/`$`, `\Z`, `(?m)` = dot-all, `x{n}?` = optional, `\h`, `\N`, `\O`, `\uHHHH`, `\xHH` as UTF-8 bytes (`\xc3\xa9` = `é`), `(?'name'…)`, `(?#…)`, loose `\p{…}` names; Unicode `\d`/`\s`; Oniguruma case folding (`(?i)ß` matches `ss`). | ✅ |
 | FR-10 | **Unicode version per syntax**: properties, Unicode `\d` and case folding use the Unicode version of the imitated engine (re2: 15.1, Oniguruma of tokenizers 0.23: 16.0), independent of the Python running the generator. | ✅ |
 | FR-11 | **Code-point unit** (`unit="codepoint"`, `"auto"` when smaller): the fullmatch DFA reads code points through a code point → class map; the generated code decodes UTF-8 and rejects ill-formed input, so it matches the same strings as the byte DFA.  In scan mode (`"auto"`: when the byte table also exceeds `size_threshold` cells) the search reports the same matches as the byte unit on any input. | ✅ |
 
