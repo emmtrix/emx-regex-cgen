@@ -824,6 +824,7 @@ class NFABuilder:
                 unicode_classes=self.unicode_classes,
                 onig_fold=self.onig_fold,
                 unicode_version=self.unicode_version,
+                max_dfa_states=self.max_dfa_states,  # for nested look-aheads
             )
             start, accept = sub._seq(items)
             # R·Σ*: a match of the DFA ends at the end of the input, so a
@@ -1088,14 +1089,19 @@ class _Lookahead(NamedTuple):
             ),
             None,
         )
-        sure = set(accept)  # greatest set of accepting states closed under bytes
-        changed = True
-        while changed:
-            changed = False
-            for s in list(sure):
-                if any(trans[(s, b)] not in sure for b in range(256)):
-                    sure.discard(s)
-                    changed = True
+        # The greatest set of accepting states closed under every byte:
+        # drop a state with a byte leading out, then recheck its predecessors.
+        preds: dict[int, set[int]] = {}
+        for (s, _), t in trans.items():
+            preds.setdefault(t, set()).add(s)
+        sure = set(accept)
+        work = [s for s in sure if any(trans[(s, b)] not in sure for b in range(256))]
+        while work:
+            s = work.pop()
+            if s not in sure:
+                continue
+            sure.discard(s)
+            work.extend(p for p in preds.get(s, ()) if p in sure)
         return cls(negate, dfa["initial"], accept, frozenset(sure), dead, trans)
 
     def decided(self, state: int) -> bool | int:

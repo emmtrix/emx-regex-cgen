@@ -103,6 +103,9 @@ HF_CASES = [
     ("a(?=b\\Z)", "ab\nab", [(0, 3), (3, 4), (4, 5)]),
     ("a(?=b$)", "abcab\n", [(0, 3), (3, 4), (4, 6)]),
     ("a(?=a?+b)", "aaba", [(0, 1), (1, 2), (2, 4)]),
+    # The check is open from its start: R matches only at the end.
+    ("a(?!\\z)", "aa\na", [(0, 1), (1, 2), (2, 4)]),
+    ("a(?=$)", "aa\na", [(0, 1), (1, 2), (2, 3), (3, 4)]),
 ]
 
 # Full matches under (?i), from tokenizers: "ss" matches "ß"; a run of

@@ -371,7 +371,8 @@ It differs from re2 in:
   give back what they matched (`a*+a` matches nothing); they are
   supported on one character or class (`[^\s\p{L}]++`, also in a
   group: `(\s)++`), as a greedy repeat followed by a negative look-ahead
-  (`x*+` is `x*(?!x)`, `x?+` is `(?:x|(?!x))`); on a longer group (`(?:ab)*+`) they raise `PatternError`.
+  (`x*+` is `x*(?!x)`, `x?+` is `(?:x|(?!x))`); on a longer group
+  (`(?:ab)*+`) they raise `PatternError`.
 - **Escapes** — `\h` / `\H` are (non-)hex digits, `\N` is any character
   but `\n` and `\O` any character.  Further character escapes are `\e`,
   `\cX`, `\C-X`, `\o{…}`, `\xN` with one digit and `\uHHHH` (exactly
