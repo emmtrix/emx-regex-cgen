@@ -430,7 +430,10 @@ take as much and lazy repeats as little as the rest of the pattern
 allows, and a repeat whose iteration matched the empty string stops.
 The DFA follows RE2's leftmost-first construction; a match whose
 look-ahead is still undecided is confirmed later, so `\s+(?!\S)`
-works.  `<prefix>_find` tries each start position in turn (in UTF-8 mode
+works.  A look-ahead that can stay undecided for more than 254 bytes
+(`\d{1,3}(?=(?:\d{3})*(?!\d))`, up to the end of a run of digits) is
+instead evaluated where it is entered, by running its own DFA over the
+input that follows, as a backtracking engine does.  `<prefix>_find` tries each start position in turn (in UTF-8 mode
 only character boundaries, so the input must be valid UTF-8: a stray
 continuation byte never starts a match), so a search costs O(n²) in the
 worst case, typically far less because the DFA stops as soon as the
@@ -450,8 +453,8 @@ match is decided.
   are the matches and the text between them; they are checked against
   the `tokenizers` library for the pre-tokenizer regexes of
   `tests/data/tokenizer_compat_results.json`.
-- **Limits** — a look-ahead must be decided within 254 bytes after the
-  end of a match (`a(?=b*c)` is rejected with `ValueError`).  A counted
+- **Limits** — at most 6 look-aheads evaluated that way may be entered
+  at one position.  A counted
   repeat `{m,n}` whose body can match the empty string may stop
   differently from Oniguruma, whose empty-iteration check depends on how
   it expands the repeat (e.g. `(?:^.?){3}`); the result is that of the

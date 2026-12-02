@@ -122,7 +122,11 @@ def scan_rejects_ill_formed_utf8(sdfa: dict) -> bool:
         character, after an event *back* at its *j*-th byte."""
         return j - back if back else prev
 
+    # Boundary states: the start states and the successors of check states
+    # (a check state reads no byte).
     boundary = set(sdfa["initial"])
+    for _, targets in sdfa.get("checks", {}).values():
+        boundary.update(targets)
     todo_b = list(boundary)
     # Partial characters (state, validator, last match end, bytes read,
     # 0xFF's match end); equal ones from different boundary states are
@@ -212,6 +216,9 @@ class CodepointScanDFA(NamedTuple):
     match_back: list[int]
     eoi_back: list[int]
     fail_back: list[int]
+    # The check states and look-aheads of the byte scan DFA (compile_scan).
+    checks: dict | None = None
+    lookaheads: list | None = None
 
     def class_of(self) -> list[int]:
         """The class of every code point 0 .. MAX_CP."""
@@ -386,9 +393,9 @@ def codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA | None:
 
     if not scan_rejects_ill_formed_utf8(sdfa):
         return None
-    order, transitions, runs = _char_dfa(
-        sdfa["transitions"], sorted({*sdfa["initial"], 0}), sdfa["match_back"]
-    )
+    checks = sdfa.get("checks", {})
+    roots = {*sdfa["initial"], 0, *(t for _, targets in checks.values() for t in targets)}
+    order, transitions, runs = _char_dfa(sdfa["transitions"], sorted(roots), sdfa["match_back"])
     index = {key: i for i, key in enumerate(order)}
     mdfa = _minimize({
         "num_states": len(order),
@@ -401,6 +408,11 @@ def codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA | None:
         "fail_back": [
             sdfa["match_back"][sdfa["transitions"].get((s, 0xFF), 0)] for s, _ in order
         ],
+        "checks": {
+            i: (checks[s][0], [index[(t, 0)] for t in checks[s][1]])
+            for i, (s, _) in enumerate(order)
+            if s in checks
+        },
     })
     # Merged states can make classes equal: merge them too.
     n = mdfa["num_states"]
@@ -425,6 +437,8 @@ def codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA | None:
         match_back=mdfa["match_back"],
         eoi_back=mdfa["eoi_back"],
         fail_back=mdfa["fail_back"],
+        checks=mdfa["checks"],
+        lookaheads=sdfa.get("lookaheads", []),
     )
 
 

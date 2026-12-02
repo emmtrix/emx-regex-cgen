@@ -41,6 +41,15 @@ HF_CASES = [
     ("(?=b)", "abab", [(0, 1), (1, 3), (3, 4)]),
     ("a(?=bc)|ab", "abcabd", [(0, 1), (1, 3), (3, 5), (5, 6)]),
     ("a+(?!b)", "aaab aa", [(0, 2), (2, 5), (5, 7)]),
+    # Look-aheads decided only far after the match: evaluated where they
+    # are entered (check states).
+    ("a(?=b*c)|b", "abbcab abbbb",
+     [(0, 1), (1, 2), (2, 3), (3, 5), (5, 6), (6, 8), (8, 9), (9, 10), (10, 11), (11, 12)]),
+    (r"\d{1,3}(?=(?:\d{3})*(?!\d))", "1234567 12 12345",
+     [(0, 1), (1, 4), (4, 7), (7, 8), (8, 10), (10, 11), (11, 13), (13, 16)]),
+    (r"\A\d{1,2}(?=(?:\d{3})+\z)|\d+", "12345", [(0, 2), (2, 5)]),
+    (r"\A\d{1,2}(?=(?:\d{3})+\z)|\d+", "123456", [(0, 6)]),
+    ("x(?!y*z)", "xyyz xyy x", [(0, 5), (5, 6), (6, 9), (9, 10)]),
     # An iteration that matched the empty string leaves the loop.
     ("(?:b?|a)+", "ba", [(0, 1), (1, 2)]),
     ("(?:b*|a)+", "bba", [(0, 2), (2, 3)]),
@@ -188,9 +197,24 @@ def test_errors() -> None:
     # No bitnfa fallback in scan mode.
     with pytest.raises(DFAStateLimitExceeded):
         generate("(a|b)*a(a|b)(a|b)(a|b)", scan=True, max_dfa_states=8)
-    # A look-ahead that is only decided long after the match ended.
-    with pytest.raises(ValueError, match="still undecided 254 bytes after the end of a match"):
-        compile_scan("a(?=b*c)")
+    # More look-aheads at one position than a check state evaluates.
+    many = "|".join(f"(?=x*{c})" for c in "abcdefg")
+    with pytest.raises(ValueError, match="more than 6 look-aheads to check at one position"):
+        compile_scan(f"(?:{many})x")
+
+
+def test_check_states() -> None:
+    # Decided within a byte: a tentative match, no check state.
+    dfa = compile_scan(r"\s+(?!\S)|\s+")
+    assert dfa["checks"] == {} and dfa["lookaheads"] == []
+    # Decided only at the "c": the look-ahead is checked where it is
+    # entered, by check states 1 .. len(checks), which read no byte.
+    dfa = compile_scan("a(?=b*c)|b")
+    assert len(dfa["lookaheads"]) == 1 and dfa["checks"]
+    assert sorted(dfa["checks"]) == list(range(1, len(dfa["checks"]) + 1))
+    for s, (las, targets) in dfa["checks"].items():
+        assert las == (0,) and len(targets) == 2
+        assert not any(src == s for src, _ in dfa["transitions"])
 
 
 def test_cli(capsys: pytest.CaptureFixture[str]) -> None:
