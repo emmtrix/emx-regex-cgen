@@ -69,6 +69,41 @@ MODELS = [
     "google-bert/bert-base-uncased",
 ]
 
+# One model per regex that emx-regex-cgen did not support yet (from a crawl
+# of 6308 Hugging Face tokenizer.json files, 2026-12-02), with the feature
+# it needs.  Only ``hf_scan_cases.py`` reads them: their regexes are
+# Oniguruma, the ``regex`` oracle of this script reads some differently.
+# ``tools/hf_support_status.py`` reports which of them work.
+SUPPORT_MODELS = [
+    "bigscience/bloom",  # nested character class
+    "Gen-Verse/MMaDA-8B-Base",  # possessive quantifier
+    "lewtun/riemann-nano",  # possessive quantifier
+    "avey-ai/avey-b1-base-exp",  # possessive quantifier
+    "pysentimiento/robertuito-base-uncased",  # \W
+    "dicta-il/dictabert",  # \w
+    "dicta-il/neodictabert-bilingual-embed",  # \w
+    "ekwek/Soprano-80M",  # \w
+    "Sefaria/BeRTevot",  # \w
+    "sivan22/halacha-siman-classifier",  # \w
+    "CohereLabs/North-Mini-Code-1.0",  # \b
+    "almanach/camembertv2-base",  # \b, byte escapes \x7f-\x9f
+    "hfmlsoc/ncii-guard-v02",  # \uHHHH
+    "IFM/K2-Horizon-7B",  # \uHHHH
+    "maxwell-model/Maxwell-V1-Flash",  # \uHHHH
+    "Horizon-Labs/prompt-injection-guard-small",  # bidi controls in the C comment
+    "PartAI/TookaBERT-Base",  # bidi and C1 controls in the C comment
+    "llm-jp/llm-jp-modernbert-base",  # look-behind
+    "Xenova/mms-tts-eng",  # look-behind
+    "neuropark/sahajBERT",  # look-behind
+    "tahrirchi/tahrirchi-bert-base",  # look-behind
+    "knowledgator/gliformer-0.4b-v1.5",  # look-behind
+    "mistralai/Mistral-Large-4-1T-A52B",  # look-around inside look-ahead
+    "KRAFTON/Raon-1-mini",  # look-around inside look-ahead
+    "openarcane/Volt-TTS",  # look-around inside look-ahead
+    "baidu/ERNIE-5.5-Flash-Base",  # atomic group, \G, \z inside look-ahead
+    "nvidia/NVIDIA-Nemotron-Parse-v1.1",  # backreference
+]
+
 # The regex that ``ByteLevel(use_regex=true)`` applies implicitly.
 GPT2_PATTERN = (
     r"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"

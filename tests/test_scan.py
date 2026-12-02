@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from emx_regex_cgen import DFAStateLimitExceeded, generate
+from emx_regex_cgen import DFAStateLimitExceeded, PatternError, generate
 from emx_regex_cgen.cli import main as cli_main
 from emx_regex_cgen.scan import compile_scan
 
@@ -127,9 +127,28 @@ def _tokenizer_cases():
     ]
 
 
+# Pattern -> "ok" or why it fails, from tools/hf_support_status.py.
+with open(DATA / "hf_support_status.json", encoding="utf-8") as _fh:
+    _SUPPORT_STATUS = json.load(_fh)
+
+
 @UNITS
 @pytest.mark.parametrize("case", _tokenizer_cases())
 def test_tokenizer_patterns(case: dict, unit: str, tmp_path: Path) -> None:
+    """The pieces of every HF regex match tokenizers'.  A pattern that
+    hf_support_status.md does not list as supported is an expected failure
+    (test first: the data is there before the feature)."""
+    status = _SUPPORT_STATUS.get(case["pattern"], "ok")
+    if status == "ok":
+        _check_tokenizer_case(case, unit, tmp_path)
+        return
+    try:
+        _check_tokenizer_case(case, unit, tmp_path)
+    except (PatternError, DFAStateLimitExceeded, AssertionError):
+        pytest.xfail(status)
+
+
+def _check_tokenizer_case(case: dict, unit: str, tmp_path: Path) -> None:
     exe = _build(case["pattern"], tmp_path, syntax=case["syntax"], unit=unit)
     for subject in case["subjects"]:
         data = subject["input"].encode()
