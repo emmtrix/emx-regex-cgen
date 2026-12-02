@@ -98,7 +98,7 @@ def test_globals_contains_transition_table_dfa() -> None:
 def test_globals_contains_transition_table_bitnfa() -> None:
     """globals must contain the bitnfa transition table declaration."""
     # Use \d which has multi-entry digit tables that are not inlined.
-    result = generate(r"\d", engine="bitnfa")
+    result = generate(r"\d", engine="bitnfa", unit="byte")
     assert "regex_trans" in result.globals
     assert "static const" in result.globals
 

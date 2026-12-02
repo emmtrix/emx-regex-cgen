@@ -103,4 +103,8 @@ CASES: list[tuple[str, str, dict]] = [
     ("bitnfa_uint16.c",       r"cat|dog|fish",                    {"engine": "bitnfa"}),
     ("bitnfa_uint32.c",       r"abcdefghijklmnopq",               {"engine": "bitnfa"}),
     ("bitnfa_uint32_array.c", r"abcdefghijklmnopqrstuvwxyz012345", {"engine": "bitnfa"}),
+    ("bitnfa_unit_byte.c",    r"[a-z0-9_]+",          {"engine": "bitnfa", "unit": "byte"}),
+    # Over UTF-8 bytes 475 positions: over code-point classes 5.
+    ("bitnfa_codepoint_classes.c", r" ?\p{L}+| ?\p{N}+",
+     {"engine": "bitnfa", "syntax": "oniguruma"}),
 ]

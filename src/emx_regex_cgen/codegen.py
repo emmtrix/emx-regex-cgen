@@ -478,12 +478,13 @@ def generate(
     decodes UTF-8 (ill-formed input does not match; a search reports the
     same matches as the byte unit) and looks up the class of each code
     point, so the transition table needs one column per class instead of
-    one row per UTF-8 byte position.  It needs a DFA (``"auto"`` does not
-    fall back to bitnfa), ``encoding="utf8"`` and a pattern that matches
-    only well-formed UTF-8 (not ``\\C``).  ``"auto"`` (default) takes it
-    when its tables are smaller than the byte DFA's (with *scan* only when
-    the byte table has more than *size_threshold* cells: a search decodes
-    a character at every start), unless *alphabet_compression* is
+    one row per UTF-8 byte position; bitnfa then reads code-point classes
+    (one position per class).  It needs ``encoding="utf8"`` and a pattern
+    that matches only well-formed UTF-8 (not ``\\C``).  ``"auto"``
+    (default) takes it when its tables are smaller than the byte DFA's or
+    bitnfa's (with *scan* only when the byte table has more than
+    *size_threshold* cells: a search decodes a character at every start),
+    unless *alphabet_compression* is
     ``"yes"`` (a byte-unit option); ``"byte"`` never does.  So with *scan*,
     *size_threshold* steers both ``row_dedup="auto"`` and ``unit="auto"``.
     Where the byte construction exceeds a size limit
@@ -510,8 +511,6 @@ def generate(
     if unit == "codepoint":
         if encoding == "bytes":
             raise ValueError("unit 'codepoint' requires encoding='utf8'")
-        if engine == "bitnfa":
-            raise ValueError("unit 'codepoint' requires engine 'dfa' or 'auto'")
     if unicode_classes and encoding == "bytes":
         raise ValueError("unicode_classes requires encoding='utf8'")
     if syntax == "oniguruma":
@@ -563,16 +562,37 @@ def generate(
         return _scan_code(sdfa, unit, scan_options)
 
     def bitnfa() -> GeneratedCode:
-        from .codegen_bitnfa import generate_bitnfa_c_code
+        from .codegen_bitnfa import generate_bitnfa_c_code, table_bytes
+        from .codepoint import atoms_bitnfa
 
-        nfa = compile_nfa(
-            pattern,
-            flags,
+        nfa_args = dict(
             encoding=encoding,
             unicode_classes=unicode_classes,
             max_dfa_states=max_dfa_states,
             syntax=syntax,
         )
+        nfa = limit = None
+        if unit != "codepoint":
+            try:
+                nfa = compile_nfa(pattern, flags, **nfa_args)
+            except SizeLimitExceeded as exc:
+                if not by_classes:
+                    raise
+                limit = exc
+        if by_classes:
+            # Over code-point classes: fewer positions (a class of any size
+            # is one), the C code decodes UTF-8.  "auto" takes it when its
+            # tables are smaller.
+            try:
+                cnfa = atoms_bitnfa(compile_nfa(pattern, flags, codepoint=True, **nfa_args))
+            except ValueError as err:
+                if nfa is None:
+                    if unit == "codepoint":
+                        raise
+                    raise limit from err  # the byte construction's limit
+            else:
+                if nfa is None or table_bytes(cnfa) < table_bytes(nfa):
+                    nfa = cnfa
         return generate_bitnfa_c_code(
             nfa,
             prefix=prefix,
@@ -621,7 +641,7 @@ def generate(
                 cdfa, class_err = None, err  # report the byte construction's limit
             if cdfa is not None:
                 return generate_codepoint_c_code(cdfa, class_map(cdfa), **options)
-        if not isinstance(exc, DFAStateLimitExceeded) or engine != "auto" or unit == "codepoint":
+        if not isinstance(exc, DFAStateLimitExceeded) or engine != "auto":
             raise exc from class_err
         return bitnfa()
     # An explicit alphabet_compression="yes" asks for the byte unit.

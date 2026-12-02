@@ -15,11 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from emx_regex_cgen import DFAStateLimitExceeded, generate
+from emx_regex_cgen import DFAStateLimitExceeded, SizeLimitExceeded, generate
 from emx_regex_cgen.codegen_codepoint import generate_codepoint_c_code
 from emx_regex_cgen.codegen_scan import generate_scan_c_code
 from emx_regex_cgen.codepoint import (
     MAX_CP,
+    atoms_bitnfa,
     atoms_codepoint_dfa,
     atoms_codepoint_scan_dfa,
     class_map,
@@ -350,7 +351,6 @@ def test_auto_takes_the_smaller_tables() -> None:
     ("kwargs", "message"),
     [
         ({"encoding": "bytes"}, "requires encoding='utf8'"),
-        ({"engine": "bitnfa"}, "requires engine 'dfa' or 'auto'"),
         ({"unit": "word"}, "unit"),
     ],
 )
@@ -366,11 +366,67 @@ def test_scan_codepoint_options() -> None:
     assert "unit:" not in generate("é", scan=True, encoding="bytes").match_function
 
 
-def test_no_bitnfa_fallback() -> None:
-    """Like scan, the code-point unit needs the DFA: no fallback to bitnfa."""
+def test_codepoint_bitnfa() -> None:
+    """The code-point unit falls back to bitnfa over code-point classes;
+    engine bitnfa takes the unit too."""
+    pattern = r"(a|b)*a(a|b)(a|b)(a|b)"
+    code = generate(pattern, unit="codepoint", max_dfa_states=8).match_function
+    assert "bitnfa (" in code and "codepoint" in code
     with pytest.raises(DFAStateLimitExceeded):
-        generate(r"(a|b)*a(a|b)(a|b)(a|b)", unit="codepoint", max_dfa_states=8)
-    assert "engine:   bitnfa" in generate(r"(a|b)*a(a|b)(a|b)(a|b)", max_dfa_states=8).render()
+        generate(pattern, engine="dfa", unit="codepoint", max_dfa_states=8)
+    code = generate(r"\p{L}+", engine="bitnfa", unit="codepoint").match_function
+    assert "bitnfa (" in code and "codepoint" in code
+    with pytest.raises(ValueError, match="needs the byte construction"):
+        generate(r"a\C", engine="bitnfa", unit="codepoint")
+    # auto: over classes where the tables are smaller, else bytes.
+    assert "unit:" in generate(r"[α-ωé]+", engine="bitnfa").match_function
+    assert "unit:" not in generate(r"[a-z]+", "i", engine="bitnfa").match_function
+    assert "unit:" not in generate(r"[α-ωé]+", engine="bitnfa", unit="byte").match_function
+
+
+BITNFA_PATTERNS = FUZZ_PATTERNS + [
+    # 475 positions over UTF-8 bytes.
+    (r"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+",
+     {"syntax": "oniguruma"}),
+]
+
+
+@pytest.mark.parametrize(("pattern", "options"), BITNFA_PATTERNS)
+def test_fuzz_bitnfa_classes(pattern, options, tmp_path: Path) -> None:
+    """bitnfa over code-point classes vs the byte DFA and the byte bitnfa
+    (the code-point DFA where that exceeds its positions)."""
+    from emx_regex_cgen.codegen_bitnfa import generate_bitnfa_c_code
+    from emx_regex_cgen.compiler import compile_nfa
+
+    (tmp_path / "byte.c").write_text(
+        generate(pattern, prefix="byte", unit="byte", **options).render(), encoding="utf-8"
+    )
+    try:
+        code = generate(pattern, prefix="cp", engine="bitnfa", unit="byte", **options)
+    except SizeLimitExceeded:
+        code = generate(pattern, prefix="cp", unit="codepoint", **options)
+    (tmp_path / "cp.c").write_text(code.render(), encoding="utf-8")
+    nfa = atoms_bitnfa(compile_nfa(pattern, codepoint=True, **options))
+    code = generate_bitnfa_c_code(nfa, prefix="cls")
+    assert "unit:" in code.match_function
+    (tmp_path / "cls.c").write_text(code.render(), encoding="utf-8")
+    (tmp_path / "main.c").write_text(FUZZ_HARNESS, encoding="utf-8")
+    exe = tmp_path / "fuzz"
+    subprocess.run(
+        ["gcc", "-O1", "-Wall", "-Werror", "-o", str(exe),
+         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "cls.c", "main.c"))],
+        check=True,
+    )
+    rng = random.Random(pattern)
+    inputs = [_random_input(rng) for _ in range(3000)] + [s.encode() for s in WELL_FORMED]
+    data = tmp_path / "inputs.bin"
+    data.write_bytes(b"".join(struct.pack("<I", len(i)) + i for i in inputs))
+    out = subprocess.run([str(exe), str(data)], capture_output=True, check=True).stdout
+    results = [out[i:i + 3] for i in range(0, len(out), 3)]
+    assert len(results) == len(inputs)
+    diffs = [(i, r) for i, r in zip(inputs, results) if len(set(r)) > 1]
+    assert not diffs, diffs[:5]
+    assert any(r == b"111" for r in results)  # the fuzz reaches matches
 
 
 def test_classes_fail_too() -> None:

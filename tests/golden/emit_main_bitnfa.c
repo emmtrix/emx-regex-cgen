@@ -6,19 +6,56 @@
 #include <string.h>
 #include <stdio.h>
 
-static const uint8_t regex_trans_1[256] = { ['0'] = 0x03u, ['1'] = 0x03u, ['2'] = 0x03u, ['3'] = 0x03u, ['4'] = 0x03u, ['5'] = 0x03u, ['6'] = 0x03u, ['7'] = 0x03u, ['8'] = 0x03u, ['9'] = 0x03u };
+/* code point classes:
+ *   0: 0-'/', ':'-U+D7FF, U+E000-U+10FFFF
+ *   1: '0'-'9'
+ */
+static const uint8_t regex_cp_class[128] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
 
 /* regex:    "\d+"
  * flags:    ""
  * encoding: utf8
  * engine:   bitnfa (uint8_t)
+ * unit:     codepoint
  */
 bool regex_match(const char *input, size_t len) {
     uint8_t state = 0x02u;
-    for (size_t i = 0; i < len; i++) {
-        unsigned char b = (unsigned char)input[i];
+    const unsigned char *p = (const unsigned char *)input, *end = p + len;
+    while (p < end) {
+        uint32_t cp = *p++;
+        unsigned cls;
+        if (cp < 0x80) {
+            cls = regex_cp_class[cp];
+        } else {
+            if (cp < 0xC2 || cp > 0xF4)
+                return false;
+            int n = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : 1;
+            if (end - p < n)
+                return false;
+            cp &= 0x3Fu >> n;
+            for (int k = 0; k < n; k++) {
+                if ((p[k] & 0xC0) != 0x80)
+                    return false;
+                cp = (cp << 6) | (p[k] & 0x3F);
+            }
+            p += n;
+            if (n > 1 && (cp < (n == 2 ? 0x800u : 0x10000u) || cp > 0x10FFFF
+                          || (cp >= 0xD800 && cp <= 0xDFFF)))
+                return false;
+            cls = 0;
+        }
         uint8_t next = 0;
-        if (state & 0x02u) next |= regex_trans_1[b];
+        if (state & 0x02u) next |= ((cls == 1) ? 0x03u : 0u);
         state = next;
     }
     return (state & 0x01u) != 0;

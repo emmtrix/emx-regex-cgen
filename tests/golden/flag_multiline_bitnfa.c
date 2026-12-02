@@ -4,19 +4,56 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-static const uint8_t regex_trans_1[256] = { ['a'] = 0x03u, ['b'] = 0x03u, ['c'] = 0x03u, ['d'] = 0x03u, ['e'] = 0x03u, ['f'] = 0x03u, ['g'] = 0x03u, ['h'] = 0x03u, ['i'] = 0x03u, ['j'] = 0x03u, ['k'] = 0x03u, ['l'] = 0x03u, ['m'] = 0x03u, ['n'] = 0x03u, ['o'] = 0x03u, ['p'] = 0x03u, ['q'] = 0x03u, ['r'] = 0x03u, ['s'] = 0x03u, ['t'] = 0x03u, ['u'] = 0x03u, ['v'] = 0x03u, ['w'] = 0x03u, ['x'] = 0x03u, ['y'] = 0x03u, ['z'] = 0x03u };
+/* code point classes:
+ *   0: 0-'`', '{'-U+D7FF, U+E000-U+10FFFF
+ *   1: 'a'-'z'
+ */
+static const uint8_t regex_cp_class[128] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0
+};
+
 
 /* regex:    "[a-z]+"
  * flags:    "m"
  * encoding: utf8
  * engine:   bitnfa (uint8_t)
+ * unit:     codepoint
  */
 bool regex_match(const char *input, size_t len) {
     uint8_t state = 0x02u;
-    for (size_t i = 0; i < len; i++) {
-        unsigned char b = (unsigned char)input[i];
+    const unsigned char *p = (const unsigned char *)input, *end = p + len;
+    while (p < end) {
+        uint32_t cp = *p++;
+        unsigned cls;
+        if (cp < 0x80) {
+            cls = regex_cp_class[cp];
+        } else {
+            if (cp < 0xC2 || cp > 0xF4)
+                return false;
+            int n = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : 1;
+            if (end - p < n)
+                return false;
+            cp &= 0x3Fu >> n;
+            for (int k = 0; k < n; k++) {
+                if ((p[k] & 0xC0) != 0x80)
+                    return false;
+                cp = (cp << 6) | (p[k] & 0x3F);
+            }
+            p += n;
+            if (n > 1 && (cp < (n == 2 ? 0x800u : 0x10000u) || cp > 0x10FFFF
+                          || (cp >= 0xD800 && cp <= 0xDFFF)))
+                return false;
+            cls = 0;
+        }
         uint8_t next = 0;
-        if (state & 0x02u) next |= regex_trans_1[b];
+        if (state & 0x02u) next |= ((cls == 1) ? 0x03u : 0u);
         state = next;
     }
     return (state & 0x01u) != 0;

@@ -111,7 +111,7 @@ def test_prefix() -> None:
     """Custom prefix must be used for table and function names."""
     # Use \d which has a multi-entry table to verify the prefix appears in the
     # table name; "ab" would have no table at all due to the inline optimisation.
-    code = generate(r"\d", engine="bitnfa", prefix="my_re").render()
+    code = generate(r"\d", engine="bitnfa", unit="byte", prefix="my_re").render()
     assert "my_re_trans" in code
     assert "my_re_match" in code
     assert "regex_" not in code
