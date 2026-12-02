@@ -53,10 +53,8 @@ class _Reader:
             self.num_symbols, self.var = 256, "b"
             self.cmap = None
         else:
-            from .codepoint import class_map
-
             self.num_symbols, self.var = self.classes.num_classes, "cls"
-            self.cmap = class_map(self.classes)
+            self.cmap = nfa["cmap"]
 
     def designator(self, sym: int) -> str:
         return byte_designator(sym) if self.cmap is None else f"[{sym}]"

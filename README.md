@@ -20,9 +20,10 @@ static C code for embedded and performance-critical applications.
   NFA positions.
 - **Code-point classes** — in UTF-8 mode the DFA and the bit-parallel
   NFA can read whole code points instead of bytes (`unit`, default
-  `"auto"`: whenever its tables are smaller).  Code points that the pattern does not tell apart share a
-  class, so `\p{L}` is one column instead of hundreds of UTF-8 byte
-  states: the GPT-2 pre-tokenizer DFA shrinks from 277 KB to 6.5 KB, its
+  `"auto"`: whenever its tables are smaller).  Code points that the
+  pattern does not tell apart share a class, so `\p{L}` is one column
+  (one NFA position) instead of hundreds of UTF-8 byte states: the
+  GPT-2 pre-tokenizer DFA shrinks from 277 KB to 6.5 KB, its
   scan DFA from 382 KB to 6.7 KB, its bit-parallel NFA from 878 positions
   (over the limit of 256) to 26.
 - **No dynamic memory allocation** — all data is `static const`; no

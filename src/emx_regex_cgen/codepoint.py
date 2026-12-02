@@ -560,7 +560,8 @@ def atoms_bitnfa(nfa: dict) -> dict:
     """The bit-parallel NFA of *nfa* over code-point classes
     (``compile_nfa(..., codepoint=True)``): the same positions, atoms with
     equal masks at every position share a class.  ``"trans_masks"`` maps
-    classes, ``"classes"`` is the :class:`ClassRuns`; an ill-formed
+    classes, ``"classes"`` is the :class:`ClassRuns`, ``"cmap"`` its
+    :func:`class_map`; an ill-formed
     character (symbol 0xFF) has no class, it never matches."""
     runs = nfa["atoms"].runs()
     masks = nfa["trans_masks"]
@@ -575,6 +576,7 @@ def atoms_bitnfa(nfa: dict) -> dict:
         {class_of[sym]: v for sym, v in m.items() if v and sym in class_of} for m in masks
     ]
     out["classes"] = ClassRuns(len(index), _relabel(runs, class_of))
+    out["cmap"] = class_map(out["classes"])
     return out
 
 

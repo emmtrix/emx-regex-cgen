@@ -478,12 +478,13 @@ def generate(
     decodes UTF-8 (ill-formed input does not match; a search reports the
     same matches as the byte unit) and looks up the class of each code
     point, so the transition table needs one column per class instead of
-    one row per UTF-8 byte position.  It needs a DFA (``"auto"`` does not
-    fall back to bitnfa), ``encoding="utf8"`` and a pattern that matches
-    only well-formed UTF-8 (not ``\\C``).  ``"auto"`` (default) takes it
-    when its tables are smaller than the byte DFA's (with *scan* only when
-    the byte table has more than *size_threshold* cells: a search decodes
-    a character at every start), unless *alphabet_compression* is
+    one row per UTF-8 byte position; bitnfa then reads code-point classes
+    (one position per class).  It needs ``encoding="utf8"`` and a pattern
+    that matches only well-formed UTF-8 (not ``\\C``).  ``"auto"``
+    (default) takes it when its tables are smaller than the byte DFA's or
+    bitnfa's (with *scan* only when the byte table has more than
+    *size_threshold* cells: a search decodes a character at every start),
+    unless *alphabet_compression* is
     ``"yes"`` (a byte-unit option); ``"byte"`` never does.  So with *scan*,
     *size_threshold* steers both ``row_dedup="auto"`` and ``unit="auto"``.
     Where the byte construction exceeds a size limit
