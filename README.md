@@ -372,10 +372,11 @@ It differs from re2 in:
   but `\n` and `\O` any character.  Further character escapes are `\e`,
   `\cX`, `\C-X`, `\o{…}`, `\xN` with one digit and `\uHHHH` (exactly
   four digits).  `\xHH` and octal escapes above 0x7F are bytes of the
-  UTF-8 pattern: `\xc3\xa9` is `é`.  In a class, a byte that starts no
-  character adds nothing (`[a\x80]` is `a`) and a range of bytes ends
-  at 0x7F (`[\x00-\xff]` is ASCII); outside one it is rejected, as is a
-  byte sequence that is no character (use `\x{…}` for a code point).
+  UTF-8 pattern: `\xc3\xa9` is `é` (use `\x{…}` for a code point).
+  A byte from 0xF5 or a byte sequence that is no character (overlong, a
+  surrogate) never matches; a continuation byte does not either in a
+  class (`[a\x80]` is `a`) and is rejected outside one.  A range of
+  bytes ends at 0x7F (`[\x00-\xff]` is ASCII).
   Anchors and look-aheads cannot be repeated (`^*`).  `\p{…}` property
   names ignore case, spaces, `_` and `-` (`\p{lowercase letter}`); the
   short form `\pL` is rejected.
