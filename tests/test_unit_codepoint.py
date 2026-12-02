@@ -1,6 +1,6 @@
 """``unit="codepoint"``: a DFA over code-point classes (``codepoint.py``).
 
-The fullmatch suites run with it in ``test_codegen.py``; here: ill-formed
+``tools/support_status.py`` runs the full-match corpora with it; here: ill-formed
 UTF-8, a differential fuzz against the byte unit, the class map, the
 options.
 """
