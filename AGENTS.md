@@ -155,8 +155,7 @@ report, `tests/data/support_status.md`, fed by the test providers above:
    feature or a bug fix gets focused tests of its semantics
    (`tests/test_oniguruma.py`, `tests/test_re2_compat_features.py`, ...).
 3. **CI keeps the report current.**  The `support-status` job regenerates
-   the report and puts it into the job summary and as an artifact.  In a
-   pull request it commits the regenerated files to the PR branch
+   the report.  In a pull request it commits it to the PR branch
    ("Regenerate support status"), so the PR diff shows the effect: pull
    before pushing again.  On `main` the job fails when regenerating
    changes any file.  An unsupported pattern never fails CI.
