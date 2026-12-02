@@ -100,7 +100,7 @@ int main(int argc, char *argv[]) {
     }
     const char *input = argv[1];
     size_t len = strlen(input);
-    size_t from = 0, start, end;
+    size_t from = 0, start = 0, end = 0;
     bool have_last = false;
     size_t last_end = 0;
     while (from <= len && regex_find(input, len, from, &start, &end)) {
