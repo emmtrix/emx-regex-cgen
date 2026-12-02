@@ -23,6 +23,8 @@ class Suite(NamedTuple):
 
 CODEGEN_SUITES: dict[str, Suite] = {
     "re2/PCRE2": Suite(DATA / "re2_compat_results.json", "re2", {}),
+    # The PCRE2 tests re2 rejects; PCRE2 records the results.
+    "PCRE2 (non-re2)": Suite(DATA / "pcre2_nonre2_results.json", "PCRE2 10.46", {}),
     # HF tokenizers (Oniguruma) use Unicode \s, like the ``regex`` oracle.
     "HF full match": Suite(
         DATA / "tokenizer_compat_results.json",

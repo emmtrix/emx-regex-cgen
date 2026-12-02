@@ -8,8 +8,9 @@ Every *provider* is a corpus of patterns with subjects whose results an
 oracle recorded:
 
 * full match (``tests/suites.py``): the PCRE2 test suite filtered for re2
-  (``re2_compat_results.json``) and the Hugging Face pre-tokenizer regexes
-  (``tokenizer_compat_results.json``).  Each pattern is generated for the
+  (``re2_compat_results.json``), its patterns re2 rejects with PCRE2 as the
+  oracle (``pcre2_nonre2_results.json``) and the Hugging Face pre-tokenizer
+  regexes (``tokenizer_compat_results.json``).  Each pattern is generated for the
   engines ``dfa`` (unit byte and codepoint) and ``bitnfa``, compiled and run
   on its subjects; the match result must equal the recorded one.
 * scan (``tokenizer_scan_results.json``): the ``tokenizer.json`` regexes of
