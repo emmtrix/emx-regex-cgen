@@ -675,13 +675,19 @@ class _Parser:
     # -- character class -----------------------------------------------------
 
     def _char_class(self):
-        """Parse ``[...]`` character class."""
-        self._advance()  # consume '['
-        items: list = []
+        """Parse ``[...]`` character class.
 
-        if self._peek() == "^":
+        In Oniguruma a ``[`` in a class opens a nested class (a union:
+        ``[a[bc]]``) and ``&&`` intersects (``[a-z&&[^aeiou]]``).  An
+        intersection becomes ``¬(¬A ∪ ¬B)`` in a nested ``IN``: the
+        compiler resolves a nested class before case folding, as
+        Oniguruma folds the whole class once."""
+        self._advance()  # consume '['
+        negate = self._peek() == "^"
+        if negate:
             self._advance()
-            items.append((NEGATE, None))
+        operands: list[list] = [[]]  # the operands of "&&"
+        items = operands[0]
 
         # ``]`` immediately after ``[`` or ``[^`` is a literal.
         if self._peek() == "]":
@@ -693,11 +699,14 @@ class _Parser:
             if posix:
                 items.append(self._posix_class(posix))
                 continue
-            if self._onig and (
-                self._peek() == "[" or self.source.startswith("&&", self.pos)
-            ):
-                # "[a[b]]" is a union, "[a-z&&[^b]]" an intersection.
-                raise self._error("nested character class or && is not supported")
+            if self._onig and self.source.startswith("&&", self.pos):
+                self.pos += 2
+                items = []
+                operands.append(items)
+                continue
+            if self._onig and self._peek() == "[":
+                items.append(self._char_class())
+                continue
             range_pos = self.pos
             atom = self._cc_atom()
 
@@ -706,10 +715,14 @@ class _Parser:
                 self._peek() == "-"
                 and self.pos + 1 < len(self.source)
                 and self.source[self.pos + 1] != "]"
+                and not (self._onig and self.source.startswith("&&", self.pos + 1))
             ):
                 self._advance()  # consume '-'
                 if _POSIX_RE.match(self.source, self.pos):
                     raise self._error("bad character class range")
+                if self._onig and self._peek() == "[":
+                    # "[a-[x]]": Oniguruma's reading is not a range either.
+                    raise self._error("bad character class range", range_pos)
                 hi_atom = self._cc_atom()
                 if atom[0] is LITERAL and hi_atom[0] is not LITERAL:
                     # "[a-\d]": a class cannot end a range (re2); after a
@@ -741,7 +754,13 @@ class _Parser:
             raise self._error("unterminated character set")
         self._advance()  # consume ']'
 
-        if self._onig and not (items and items[0][0] is NEGATE):
+        if len(operands) > 1:
+            items = [(IN, [(NEGATE, None), *((IN, [(NEGATE, None), *o]) for o in operands)])]
+        else:
+            items = operands[0]
+        if negate:
+            items.insert(0, (NEGATE, None))
+        if self._onig and not negate:
             items.append((FOLD_SEQUENCES, None))
 
         # A class holding one plain literal is that literal.
