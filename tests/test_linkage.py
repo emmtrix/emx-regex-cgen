@@ -40,6 +40,18 @@ CALLERS = {
     ),
 }
 
+# What each case's metadata shows (the case tests the emitter it is named after).
+VARIANTS = {
+    "dfa_byte": [],
+    "dfa_codepoint": ["unit:              codepoint"],
+    "dfa_classes": ["unit:              codepoint"],
+    "bitnfa_byte": ["bitnfa (uint8_t)"],
+    "bitnfa_array": ["bitnfa (uint32_t[2])"],
+    "bitnfa_classes": ["bitnfa (uint8_t)", "codepoint"],
+    "scan_byte": ["leftmost-first"],
+    "scan_codepoint": ["leftmost-first", "codepoint"],
+}
+
 COMPILERS = [cc for cc in ("gcc", "clang") if shutil.which(cc)]
 
 
@@ -65,6 +77,9 @@ def test_static_defines_no_external_symbol(
     tmp_path: Path, cc: str, name: str, pattern: str, options: dict
 ) -> None:
     code = generate(pattern, linkage="static", **options)
+    meta = code.match_function
+    assert all(marker in meta for marker in VARIANTS[name]), meta
+    assert ("unit:" in meta) == ("codepoint" in "".join(VARIANTS[name]))
     entry = "regex_find" if options.get("scan") else "regex_match"
     assert f"static bool {entry}(" in code.match_function
     caller = CALLERS[bool(options.get("scan"))]
@@ -72,6 +87,16 @@ def test_static_defines_no_external_symbol(
 
     with_main = generate(pattern, linkage="static", emit_main=True, **options)
     assert _external_symbols(tmp_path, cc, with_main.render()) == ["main"]
+
+
+def test_static_matches_like_extern(tmp_path: Path) -> None:
+    """generate -> compile -> execute: the static matcher behind main()."""
+    src = tmp_path / "m.c"
+    exe = tmp_path / "m"
+    src.write_text(generate(r"[a-z]+", linkage="static", emit_main=True).render())
+    subprocess.run(["gcc", "-std=c99", "-Wall", "-Werror", "-o", str(exe), str(src)], check=True)
+    assert subprocess.run([str(exe), "abc"]).returncode == 0
+    assert subprocess.run([str(exe), "ab1"]).returncode == 1
 
 
 @pytest.mark.parametrize(("name", "pattern", "options"), CASES, ids=[c[0] for c in CASES])
