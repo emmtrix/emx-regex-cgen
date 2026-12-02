@@ -118,7 +118,8 @@ included), and with `--speed` the ns per input byte of N of them (gcc).  Run it 
 
   The full-match corpora are registered in `tests/suites.py`.
   `tools/support_status.py` writes `support_status.md`: per provider the
-  number of supported patterns and every unsupported one with its reason.
+  number and share of supported patterns, and the unsupported ones grouped
+  by reason (count and the first 10 patterns of each group).
   A new corpus is a new provider in that tool, not a new pytest suite.
 - Test strategy: **generate → compile → execute → compare**.
 - Run: `pytest -n auto -q`
@@ -168,6 +169,9 @@ report, `tests/data/support_status.md`, fed by the test providers above:
    - no pattern may go from ✅ to ❌ and no reason may get worse; if one
      does, it is a regression: fix it, do not commit the report as is;
    - every ❌ → ✅ must be one the change is meant to fix;
+   - a group lists only its first 10 patterns, so a change beyond them
+     shows only as a changed count: find the patterns behind it before
+     you commit;
    - commit the regenerated report with the change; the PR description
      quotes the before/after numbers and names the patterns that changed.
 

@@ -86,6 +86,8 @@ int main(void) {
 
 FULLMATCH = "full match"
 SCAN = "scan"
+# A failure group of the report lists this many of its patterns.
+GROUP_PATTERNS = 10
 
 
 def _reason(exc: Exception) -> str:
@@ -344,6 +346,14 @@ def _code(text: str, limit: int = 90) -> str:
     return f"{fence}{pad}{body}{pad}{fence}"
 
 
+def _percent(n: int, total: int) -> str:
+    """*n* of *total* in percent, one decimal; never rounded up to 100."""
+    if not total:
+        return "–"
+    tenths = n * 1000 // total
+    return f"{tenths // 10}.{tenths % 10} %"
+
+
 def _models(entries: list[str]) -> list[str]:
     return list(dict.fromkeys(e.split(" ")[0] for e in entries))
 
@@ -416,13 +426,14 @@ def report(providers: list[Provider]) -> str:
         "is compiled with `gcc -Werror`.  A pattern is supported when every check",
         "passes.",
         "",
-        "| Provider | Patterns | Oracle | Check | Supported | Total |",
-        "|---|---|---|---|---:|---:|",
+        "| Provider | Patterns | Oracle | Check | Supported | Total | % |",
+        "|---|---|---|---|---:|---:|---:|",
     ]
     for p in providers:
         lines.append(
             f"| {p.name} | [`{p.source.name}`]({p.source.relative_to(DATA).as_posix()}) "
-            f"| {p.oracle} | {p.kind} | {p.n_ok} | {len(p.status)} |"
+            f"| {p.oracle} | {p.kind} | {p.n_ok} | {len(p.status)} "
+            f"| {_percent(p.n_ok, len(p.status))} |"
         )
     lines.append("")
     for p in providers:
@@ -434,14 +445,20 @@ def report(providers: list[Provider]) -> str:
         if not fails:
             lines += ["None.", ""]
             continue
-        cols = "| # | Reason | Models | Pattern |" if p.kind == SCAN else "| # | Reason | Pattern |"
-        lines += [cols, "|---:|---|" + ("---|" if p.kind == SCAN else "") + "---|"]
-        for i, case, s in sorted(fails, key=lambda f: (f[2], f[0])):
-            row = f"| {i} | {_code(s, 120)} |"
+        groups: dict[str, list[dict]] = {}
+        for _, case, reason in sorted(fails, key=lambda f: f[0]):
+            groups.setdefault(reason, []).append(case)
+        models = " Models |" if p.kind == SCAN else ""
+        sep = "|---|---:|" + ("---|" if models else "") + "---|"
+        lines += [f"| Reason | Count |{models} Patterns |", sep]
+        for reason, cases in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0])):
+            row = f"| {_code(reason, 120)} | {len(cases)} |"
             if p.kind == SCAN:
-                ms = _models(case["models"])
+                ms = _models([m for c in cases for m in c["models"]])
                 row += " " + ", ".join(ms[:3]) + (f" +{len(ms) - 3}" if len(ms) > 3 else "") + " |"
-            lines.append(f"{row} {_code(case['pattern'])} |")
+            pats = list(dict.fromkeys(c["pattern"] for c in cases))
+            cell = ", ".join(_code(pat, 40) for pat in pats[:GROUP_PATTERNS])
+            lines.append(f"{row} {cell}{', …' if len(pats) > GROUP_PATTERNS else ''} |")
         lines.append("")
     return "\n".join(lines)
 
