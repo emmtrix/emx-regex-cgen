@@ -88,7 +88,7 @@ class _Tables(NamedTuple):
     alphabet: bool
     row_dedup: bool
     row_map: bool
-    nbytes: int  # size of the tables (alphabet or class map, transitions, row map)
+    nbytes: int  # size of the tables (alphabet or class map, transitions and row map or comb)
     # Comb compression: None, or the default state of every row if they
     # all have the same (else -1: the comb_default table).
     comb_default: int | None = None
@@ -124,9 +124,17 @@ def _comb(rows: list[tuple[int, ...]]) -> tuple[list[int], list[int], list[int],
     free).  Returns ``base``, ``default``, ``next`` and ``check``; every
     ``base[s] + column`` is inside the arrays.
     """
-    m, ncols = len(rows), len(rows[0])
     default = [Counter(row).most_common(1)[0][0] for row in rows]
     entries = [[c for c, v in enumerate(row) if v != d] for row, d in zip(rows, default)]
+    return _pack(rows, default, entries)
+
+
+def _pack(
+    rows: list[tuple[int, ...]], default: list[int], entries: list[list[int]]
+) -> tuple[list[int], list[int], list[int], list[int]]:
+    """The packing of :func:`_comb` (*entries*: the columns of each row
+    that differ from its default)."""
+    m, ncols = len(rows), len(rows[0])
     base = [0] * m
     used = bytearray(ncols)
     first_free = 0
@@ -138,7 +146,12 @@ def _comb(rows: list[tuple[int, ...]]) -> tuple[list[int], list[int], list[int],
         while first_free < len(used) and used[first_free]:
             first_free += 1
         b = max(0, first_free - cols[0])
-        while any(b + c < len(used) and used[b + c] for c in cols):
+        while True:
+            # The first offset at which the first entry lands on a free slot.
+            free = used.find(0, b + cols[0])
+            b = (len(used) if free < 0 else free) - cols[0]
+            if not any(b + c < len(used) and used[b + c] for c in cols):
+                break
             b += 1
         if b + ncols > len(used):
             used.extend(bytes(b + ncols - len(used)))
@@ -177,7 +190,7 @@ def _transition_tables(
     map_bytes: int = 0,
 ) -> _Tables:
     """Emit the transition table (state 0 for missing entries), optionally
-    with alphabet compression and row deduplication.
+    with alphabet compression and row deduplication, or comb compression.
 
     The columns are bytes, or with *num_symbols* that many
     symbols (code-point classes, no alphabet compression), whose map takes
@@ -264,18 +277,27 @@ def _transition_tables(
     # place of row deduplication when it saves more.
     comb = None
     if row_dedup != "yes" and _should_apply(comb_compression, table_size, size_threshold):
-        base, default, nxt, check = _comb([row[:num_classes] for row in all_rows])
-        base_t, base_bits = uint_type(max(base))
+        rows = [row[:num_classes] for row in all_rows]
+        default = [Counter(row).most_common(1)[0][0] for row in rows]
+        entries = [[c for c, v in enumerate(row) if v != d] for row, d in zip(rows, default)]
         check_t, check_bits = uint_type(n)
         one_default = len(set(default)) == 1
-        comb_bytes = map_size + (
-            n * (base_bits + (0 if one_default else state_bits))
-            + len(nxt) * (state_bits + check_bits)
-        ) // 8
-        if comb_compression == "yes" or 4 * (nbytes - comb_bytes) >= nbytes:
-            comb = (base, default, nxt, check, base_t, check_t, one_default)
-            nbytes = comb_bytes
-            do_dedup = has_row_map = False
+
+        def comb_size(base_bits: int, length: int) -> int:
+            per_state = base_bits + (0 if one_default else state_bits)
+            return map_size + (n * per_state + length * (state_bits + check_bits)) // 8
+
+        # Every entry takes a slot of its own: when even that saves too
+        # little, "auto" skips the packing (seconds on large dense tables).
+        least = comb_size(8, sum(map(len, entries)))
+        if comb_compression == "yes" or 4 * (nbytes - least) >= nbytes:
+            base, default, nxt, check = _pack(rows, default, entries)
+            base_t, base_bits = uint_type(max(base))
+            comb_bytes = comb_size(base_bits, len(nxt))
+            if comb_compression == "yes" or 4 * (nbytes - comb_bytes) >= nbytes:
+                comb = (base, default, nxt, check, base_t, check_t, one_default)
+                nbytes = comb_bytes
+                do_dedup = has_row_map = False
 
     global_lines: list[str] = []
 
