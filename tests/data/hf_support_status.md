@@ -9,8 +9,8 @@ scan function for both units, compiled with `gcc -Werror`).
 
 | | Supported | Total |
 |---|---:|---:|
-| Patterns | 88 | 119 |
-| Models (all their regexes) | 28 | 55 |
+| Patterns | 94 | 119 |
+| Models (all their regexes) | 33 | 55 |
 
 ## Not supported
 
@@ -19,14 +19,11 @@ scan function for both units, compiled with `gcc -Werror`).
 | `PatternError: \w is not supported with syntax 'oniguruma' (Unicode meaning)` | 5 | dicta-il/dictabert, dicta-il/neodictabert-bilingual-embed, ekwek/Soprano-80M, Sefaria/BeRTevot, sivan22/halacha-siman-classifier |
 | `PatternError: look-behind is not supported` | 5 | llm-jp/llm-jp-modernbert-base, Xenova/mms-tts-eng, neuropark/sahajBERT, tahrirchi/tahrirchi-bert-base, knowledgator/gliformer-0.4b-v1.5 |
 | `PatternError: anchor or look-around inside look-ahead is not supported` | 4 | mistralai/Mistral-Large-4-1T-A52B, KRAFTON/Raon-1-mini, openarcane/Volt-TTS, baidu/ERNIE-5.5-Flash-Base |
-| `PatternError: bad escape \u` | 3 | hfmlsoc/ncii-guard-v02, IFM/K2-Horizon-7B, maxwell-model/Maxwell-V1-Flash |
 | `PatternError: possessive quantifier is not supported` | 3 | Gen-Verse/MMaDA-8B-Base, lewtun/riemann-nano, avey-ai/avey-b1-base-exp |
 | `PatternError: \W is not supported with syntax 'oniguruma' (Unicode meaning)` | 2 | pysentimiento/robertuito-base-uncased |
 | `PatternError: \b is not supported with syntax 'oniguruma' (Unicode meaning)` | 2 | CohereLabs/North-Mini-Code-1.0, almanach/camembertv2-base |
-| `gcc: unpaired UTF-8 bidirectional control characters detected` | 2 | Horizon-Labs/prompt-injection-guard-small, PartAI/TookaBERT-Base |
 | `PatternError: bad escape \1` | 1 | nvidia/NVIDIA-Nemotron-Parse-v1.1 |
 | `PatternError: bad escape \G` | 1 | baidu/ERNIE-5.5-Flash-Base |
-| `PatternError: bad escape \x9f: a byte >= 0x80 in syntax 'oniguruma' (use \x{...} for a code point)` | 1 | almanach/camembertv2-base |
 | `PatternError: nested character class or && is not supported` | 1 | bigscience/bloom |
 | `PatternError: unknown extension ?>` | 1 | baidu/ERNIE-5.5-Flash-Base |
 
@@ -67,12 +64,12 @@ scan function for both units, compiled with `gcc -Werror`).
 | 30 | ❌ | sivan22/halacha-siman-classifier | `\w*[א-ת](['\"][א-ת]\w*)?'?\|\w+\|\p{P}\|[^\w\s]+` |
 | 31 | ❌ | CohereLabs/North-Mini-Code-1.0 | `\d{1,3}(?=(?:\d{3})*\b)` |
 | 32 | ✅ | almanach/camembertv2-base | `\p{Z}` |
-| 33 | ❌ | almanach/camembertv2-base | `[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]\|\p{Cf}\|\p{Co}\|\p{Cs}\|[\uFE0F]` |
+| 33 | ✅ | almanach/camembertv2-base | `[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]\|\p{Cf}\|\p{Co}\|\p{Cs}\|[\uFE0F]` |
 | 34 | ✅ | almanach/camembertv2-base | `[ ]{1,4}` |
 | 35 | ✅ | almanach/camembertv2-base | `^ $` |
 | 36 | ❌ | almanach/camembertv2-base | `(?i:\b[cmnjstdl]\|qu\|puisqu\|lorsqu\|quelqu\|presqu\|quoiqu\|jusqu)['´’]\|['´’](?i:[sdmt]\|ll\|ve\|r…` |
 | 37 | ✅ | almanach/camembertv2-base | `[🍆🥖🌪⚗🕰🍭🕎🦈🦵🤍🍯🧦🥙🔖🥛⚰📿📌🇦🏓👫👦🐴🎄🍁🦡🤽🏫🔛🪔🥮🐷⚾🆘🥴🍦🪲🥼🍠🎍🐚⤴🦹🚰🍓💜🍾⏹📳📗👕🎴🗼🇧🤮🥂⏩🎓🔁🐔🤜🕠🎙⛺🫄➰♏🧧🕢👑📚🤷🏳⚜🔠🍴😆🏺🧜👸♀💋🐧🥵🤩🥿🖐🥡🇹…` |
-| 38 | ❌ | hfmlsoc/ncii-guard-v02 | `[\u00ad\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff]` |
+| 38 | ✅ | hfmlsoc/ncii-guard-v02 | `[\u00ad\u200b-\u200f\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff]` |
 | 39 | ✅ | hfmlsoc/ncii-guard-v02 | `[аα]` |
 | 40 | ✅ | hfmlsoc/ncii-guard-v02 | `[с]` |
 | 41 | ✅ | hfmlsoc/ncii-guard-v02 | `[еε]` |
@@ -101,16 +98,16 @@ scan function for both units, compiled with `gcc -Werror`).
 | 64 | ✅ | hfmlsoc/ncii-guard-v02 | `[ХΧ]` |
 | 65 | ✅ | hfmlsoc/ncii-guard-v02 | `[УΥ]` |
 | 66 | ✅ | hfmlsoc/ncii-guard-v02 | `[Ζ]` |
-| 67 | ❌ | IFM/K2-Horizon-7B | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{N}]?(?:\p{L}\|\p{M}\|\u200C\|\u200D)+\|\p{N}{1,3}\| …` |
+| 67 | ✅ | IFM/K2-Horizon-7B | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{N}]?(?:\p{L}\|\p{M}\|\u200C\|\u200D)+\|\p{N}{1,3}\| …` |
 | 68 | ✅ | maxwell-model/Maxwell-V1-Flash | `\n` |
 | 69 | ✅ | maxwell-model/Maxwell-V1-Flash | `[^\p{L}\p{N}]?[\p{Han}]+` |
-| 70 | ❌ | maxwell-model/Maxwell-V1-Flash | `[\u0E00-\u0E7F\u0E80-\u0EFF\u1000-\u109F\u1780-\u17FF]+` |
+| 70 | ✅ | maxwell-model/Maxwell-V1-Flash | `[\u0E00-\u0E7F\u0E80-\u0EFF\u1000-\u109F\u1780-\u17FF]+` |
 | 71 | ✅ | maxwell-model/Maxwell-V1-Flash | `[^\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s\|'t\|'re\|'ve\|…` |
 | 72 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>\[[0-9;:]*m` |
 | 73 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>\\\|<U+0007>` |
 | 74 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>\][0-9]*;?` |
 | 75 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>` |
-| 76 | ❌ | Horizon-Labs/prompt-injection-guard-small | `[<U+00AD><U+180E><U+200B>-<U+200F><U+202A>-<U+202E><U+2060>-<U+2064><U+2066>-<U+2069><U+FEFF>︀-️<U+E0000>-<U+E007F>󠄀-󠇯̱̅-̸⃐-<U+20FF>]` |
+| 76 | ✅ | Horizon-Labs/prompt-injection-guard-small | `[<U+00AD><U+180E><U+200B>-<U+200F><U+202A>-<U+202E><U+2060>-<U+2064><U+2066>-<U+2069><U+FEFF>︀-️<U+E0000>-<U+E007F>󠄀-󠇯̱̅-̸⃐-<U+20FF>]` |
 | 77 | ✅ | PartAI/TookaBERT-Base | `[٠]` |
 | 78 | ✅ | PartAI/TookaBERT-Base | `[١]` |
 | 79 | ✅ | PartAI/TookaBERT-Base | `[٢]` |
@@ -130,7 +127,7 @@ scan function for both units, compiled with `gcc -Werror`).
 | 93 | ✅ | PartAI/TookaBERT-Base | `[·]` |
 | 94 | ✅ | PartAI/TookaBERT-Base | `[ٕٓٔـ�<U+0000>]` |
 | 95 | ✅ | PartAI/TookaBERT-Base | `[<U+00AD><U+009D><U+001F><U+0080><U+200B><U+200D><U+206D><U+FEFF>¬]` |
-| 96 | ❌ | PartAI/TookaBERT-Base | `[<U+0001><U+202A><U+202B><U+202C><U+202D><U+200E><U+200F><U+202E><U+206F><U+007F><U+0086><U+0093><U+0094><U+0095><U+0096><U+0097><U+009E><U+0084><U+0088><U+0089><U+0098><U+008B><U+008C>️<U+F0FC><U+F0A7>⃣]` |
+| 96 | ✅ | PartAI/TookaBERT-Base | `[<U+0001><U+202A><U+202B><U+202C><U+202D><U+200E><U+200F><U+202E><U+206F><U+007F><U+0086><U+0093><U+0094><U+0095><U+0096><U+0097><U+009E><U+0084><U+0088><U+0089><U+0098><U+008B><U+008C>️<U+F0FC><U+F0A7>⃣]` |
 | 97 | ✅ | PartAI/TookaBERT-Base | ` *<mask> *` |
 | 98 | ❌ | llm-jp/llm-jp-modernbert-base | `(?<!\n)^` |
 | 99 | ✅ | llm-jp/llm-jp-modernbert-base | ` ` |
