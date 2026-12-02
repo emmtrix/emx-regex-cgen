@@ -136,27 +136,26 @@ def _pack(
     that differ from its default)."""
     m, ncols = len(rows), len(rows[0])
     base = [0] * m
-    used = bytearray(ncols)
-    first_free = 0
-    # First fit, the fullest rows first.
+    used = 0  # bit i: slot i belongs to a row
+    # First fit, the fullest rows first.  Bit arithmetic on Python ints
+    # finds the offset for a whole row at once: bit b of ``clash`` is set
+    # when offset first + b puts an entry on a used slot.
     for s in sorted(range(m), key=lambda s: (-len(entries[s]), s)):
         cols = entries[s]
         if not cols:
             continue
-        while first_free < len(used) and used[first_free]:
-            first_free += 1
-        b = max(0, first_free - cols[0])
-        while True:
-            # The first offset at which the first entry lands on a free slot.
-            free = used.find(0, b + cols[0])
-            b = (len(used) if free < 0 else free) - cols[0]
-            if not any(b + c < len(used) and used[b + c] for c in cols):
-                break
-            b += 1
-        if b + ncols > len(used):
-            used.extend(bytes(b + ncols - len(used)))
+        free = ~used
+        first_free = (free & -free).bit_length() - 1
+        # A smaller offset puts the first (smallest) column on a used slot.
+        first = max(0, first_free - cols[0])
+        window = used >> first
+        clash = 0
         for c in cols:
-            used[b + c] = 1
+            clash |= window >> c
+        fits = ~clash
+        b = first + (fits & -fits).bit_length() - 1
+        for c in cols:
+            used |= 1 << (b + c)
         base[s] = b
     size = max(b + ncols for b in base)
     nxt = [0] * size
