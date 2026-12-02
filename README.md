@@ -346,7 +346,8 @@ The accepted syntax and the match semantics follow re2:
   fails, as in Python and PCRE.  *R* may contain further look-aheads and
   end anchors (`(?=(?:\d{3})*(?!\d))`, `(?=a\z)`), not `^`, `\A` or
   `\b`, which would need the character before the look-ahead (Oniguruma's
-  `\b` may: its look-ahead is compiled for both kinds of character).
+  `\b` and look-behinds may: the look-ahead is compiled per kind of
+  character before it).
 - **Errors as in re2** — back-references, look-behind,
   unknown escapes (`\h`, `\R`, `\Z`, …: only ASCII punctuation may be
   escaped to stand for itself), reversed ranges (`[z-a]`), `{m,n}` with
@@ -396,12 +397,6 @@ It differs from re2 in:
   and so does `\w`: letters (Alphabetic), marks, `Nd` and `Pc`; a bare
   `\w` (not in a bracket class) also matches `²³¹¼½¾`, which Oniguruma's
   Latin-1 table counts as word characters.
-- **Word boundaries** — `\b` / `\B` lie between a character of a bare
-  `\w` and one that is not (or the edge of the input).  The NFA knows
-  whether the character before a position is a word character; the one
-  after it is checked with the look-ahead `(?=\w)`.  A search decodes the
-  character before its start ([scan\_word\_boundary.c](tests/golden/scan_word_boundary.c)).
-  The bitnfa engine exceeds its position limit with them, as with `\w`.
   A nested class is a union (`[a[xy]]`), `&&` an intersection
   (`[a-z&&[^aeiou]]`, an empty operand is the empty set), and a leading
   `^` negates the whole class; `(?i)` folds the whole class once, after
@@ -409,6 +404,20 @@ It differs from re2 in:
   POSIX classes are rejected, as are escapes Oniguruma reads
   as a plain letter (`\y`, `\Q`, `\R`, `\K`, …: these mean something
   else in other engines).
+- **Word boundaries** — `\b` / `\B` lie between a character of a bare
+  `\w` and one that is not (or the edge of the input).  The NFA knows
+  whether the character before a position is a word character; the one
+  after it is checked with the look-ahead `(?=\w)`.  A search decodes the
+  character before its start ([scan\_word\_boundary.c](tests/golden/scan_word_boundary.c)).
+  The bitnfa engine exceeds its position limit with them, as with `\w`.
+- **Look-behind** — `(?<=X)` / `(?<!X)` of one character or class *X*
+  (`(?<=\w)`, `(?<![\d.,])`) or of an anchor (`(?<!^)`; `(?<!\b)` is
+  `\B`); before the input there is no character.  Longer bodies and
+  alternatives (`(?<=ab)`, `(?<=a|b)`) raise `PatternError`.  As for
+  `\b`, the NFA knows which look-behind classes the character before a
+  position lies in (at most 6 classes per pattern), and a search decodes
+  the character before its start
+  ([scan\_lookbehind.c](tests/golden/scan_lookbehind.c)).
 - **Case folding** — `(?i)` also uses multi-character folds: `ß`
   matches `ss`, `SS` and `ẞ`, and `ss` matches `ß`.  A run of literals
   is cut into folds from the left and not regrouped, so `(?i)sss`
@@ -451,7 +460,7 @@ match is decided.
 - **Anchors and look-ahead see the whole input**, not just the text
   after `from`: `^` matches at position 0 (and after a `\n` with `m` or
   in Oniguruma syntax),
-  `\b` looks at the character before `from`.
+  `\b` and look-behinds look at the character before `from`.
 - **Successive matches** — call `<prefix>_find` again with `from` = the
   previous end.  When it returns an empty match right at the previous
   end, skip that match and search again from `from` + 1, as Oniguruma,
@@ -488,7 +497,7 @@ match is decided.
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
-| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [word boundary](tests/golden/scan_word_boundary.c) |
+| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) |
 
 ### Bit-NFA Variants
@@ -641,8 +650,10 @@ dead state), followed by
    the match ending *k* − 1 bytes before the end is the best one; there
    a pending `(?!R)` holds and a pending `(?=R)` fails.
 3. An optional **`regex_initial[257]`** — the start state by the byte
-   before the start position (256: start of input), emitted when anchors
-   or `\b` make them differ.
+   before the start position (256: start of input), emitted when anchors,
+   `\b` or look-behinds make them differ.  After a non-ASCII byte, Oniguruma's
+   `\b` and look-behinds take it from `regex_by_mask[]`, by the classes
+   `regex_prev_mask()` finds the character before the start in.
 4. **`regex_match_at()`** (static) runs the DFA from one start position
    until the dead state, a *terminal* state (numbered last: only the dead
    state can follow, so its match is final) or the end; the last match it

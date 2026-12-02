@@ -219,12 +219,27 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         (".\\b", "\u00b2", True),
         ("\\b.", "\u2014", False),
         ("x(?=\\b)\u00e9", "x\u00e9", False),
+        # Look-behinds of one character (none before the input) or anchor.
+        ("a(?<=a)b", "ab", True),
+        ("a(?<!a)b", "ab", False),
+        ("(?<!x)a", "a", True),
+        ("(?<=a)a", "a", False),
+        (".(?<=\u00e9)", "\u00e9", True),
+        (".(?<=\u00e9)", "\u00c9", False),
+        ("(?i).(?<=\u00e9)", "\u00c9", True),
+        (".(?<!\\w)", "\u00b2", False),
+        (".(?<![\\w])", "\u00b2", True),
+        ("a(?<!^)$", "a", True),
+        ("a\\n(?<!^)", "a\n", True),  # no line start after a final "\n"
+        ("a\\n(?<!^)b", "a\nb", False),
+        ("a(?<!\\b).", "ab", True),
+        ("a(?<!\\b).", "a-", False),
+        ("a(?=.(?<=b))b", "ab", True),
+        ("a(?=.(?<!b))b", "ab", False),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
-    if engine == "bitnfa" and (
-        pattern in ("\\w", "\\W", "[\\w]", "[\\W]") or "\\b" in pattern or "\\B" in pattern
-    ):
+    if engine == "bitnfa" and any(x in pattern for x in ("\\w", "\\W", "\\b", "\\B")):
         pytest.skip("Unicode \\w (also of \\b) exceeds the bitnfa position limit, as \\p{L} does")
     exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
     assert run_matcher(exe, subject, tmp_path) is expected
@@ -263,6 +278,12 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         ("^*", "target of repeat operator is invalid"),
         (r"(?:\Z)+", "target of repeat operator is invalid"),
         ("(?=a)*", "target of repeat operator is invalid"),
+        ("(?<=a)*", "target of repeat operator is invalid"),
+        ("(?<=ab)", "look-behind is only supported of one character or anchor"),
+        ("(?<!a|b)", "look-behind is only supported of one character or anchor"),
+        (r"(?<!\Z)", "look-behind is only supported of one character or anchor"),
+        ("(?<=)", "look-behind is only supported of one character or anchor"),
+        ("(?=(?<!^))", "start anchor or word boundary inside look-ahead is not supported"),
         # A continuation byte outside a class, a lead byte without its
         # continuation bytes, a lead byte followed by no continuation byte.
         (r"\x80", r"bad escape \\x80: invalid code point value"),
