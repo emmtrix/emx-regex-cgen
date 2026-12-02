@@ -376,15 +376,15 @@ class _Parser:
         A possessive quantifier of one character X is a greedy one that
         ends where X cannot go on: ``X*+`` is ``X*(?!X)``, ``X++`` is
         ``X+(?!X)`` and ``X?+`` is ``(?:X|(?!X))``."""
-        op, lo, hi, lazy = quant
+        op, lo, hi, last = quant  # last: lazy, or the position of a possessive
         if op is not _POSSESSIVE:
-            return (op, (lo, hi, items, lazy))
+            return (op, (lo, hi, items, last))
         one = items
         while len(one) == 1 and one[0][0] is FLAGS:  # "\p{L}", a capture
             one = one[0][1][2]
         if not (len(one) == 1 and one[0][0] in (LITERAL, IN, CATEGORY, UNICODE_PROPERTY, ANY)):
             raise self._error(
-                "possessive quantifier is only supported on one character or class", lazy
+                "possessive quantifier is only supported on one character or class", last
             )
         not_x = (LOOKAHEAD, (True, items))
         if hi == 1:
@@ -619,7 +619,8 @@ class _Parser:
     # -- quantifiers ---------------------------------------------------------
 
     def _quantifier(self):
-        """Parse a quantifier: ``(REPEAT, min, max, lazy)`` or ``None``."""
+        """Parse a quantifier: ``(REPEAT, min, max, lazy)``, Oniguruma's
+        ``(_POSSESSIVE, min, max, position)`` or ``None``."""
         ch = self._peek()
         if ch is not None and ch in "*+?":
             pos = self.pos
