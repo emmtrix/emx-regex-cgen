@@ -113,6 +113,18 @@ def main(argv: list[str] | None = None) -> None:
         ),
     )
     parser.add_argument(
+        "--comb-compression",
+        choices=MODES,
+        default=_DEFAULTS["comb_compression"],
+        help=(
+            "Comb compression of the transition rows (each row keeps only "
+            "the entries that differ from its most frequent successor, the "
+            "rows overlaid in one array): yes (always; not with --row-dedup "
+            "yes), no (never), auto (when the table exceeds --size-threshold "
+            "and it saves at least 25 %% of the table bytes; default)"
+        ),
+    )
+    parser.add_argument(
         "--alphabet-compression",
         choices=MODES,
         default=_DEFAULTS["alphabet_compression"],
@@ -128,7 +140,8 @@ def main(argv: list[str] | None = None) -> None:
         default=_DEFAULTS["size_threshold"],
         help=(
             "Table-size threshold (cells = states × columns) for --row-dedup "
-            "auto and, with --scan, --unit auto (default: %(default)s)"
+            "auto, --comb-compression auto and, with --scan, --unit auto "
+            "(default: %(default)s)"
         ),
     )
     parser.add_argument(
@@ -162,6 +175,7 @@ def main(argv: list[str] | None = None) -> None:
             encoding=args.encoding,
             engine=args.engine,
             row_dedup=args.row_dedup,
+            comb_compression=args.comb_compression,
             alphabet_compression=args.alphabet_compression,
             size_threshold=args.size_threshold,
             early_exit=(args.early_exit == "yes"),

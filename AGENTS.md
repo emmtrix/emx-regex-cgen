@@ -88,7 +88,7 @@ downloads the UCD files from unicode.org).
 
 `python tools/bench_tables.py [--speed N]` reports the bytes of the DFA
 tables over all suite patterns for each `alphabet_compression` /
-`row_dedup` setting and for `unit="codepoint"` (`cp`, class map
+`row_dedup` / `comb_compression` setting and for `unit="codepoint"` (`cp`, class map
 included), and with `--speed` the ns per input byte of N of them (gcc).  Run it before and after a change to the table layout or the
 `"auto"` rules.
 
