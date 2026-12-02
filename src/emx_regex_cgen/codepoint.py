@@ -21,9 +21,12 @@ stored once.
 
 from __future__ import annotations
 
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from .c_util import uint_type
+
+if TYPE_CHECKING:
+    from .compiler import _Lookahead
 
 MAX_CP = 0x10FFFF
 SURROGATES = (0xD800, 0xDFFF)
@@ -217,11 +220,11 @@ class CodepointScanDFA(NamedTuple):
     eoi_back: list[int]
     fail_back: list[int]
     # The check states and look-aheads of the byte scan DFA (compile_scan).
-    checks: dict | None = None
-    lookaheads: list | None = None
+    checks: dict[int, tuple[tuple[int, ...], list[int]]] | None = None
+    lookaheads: list[_Lookahead] | None = None
     # The look-ahead (?=\w) of Oniguruma's \b, which classifies the
     # character before the start (compile_scan).
-    prev_word: object | None = None
+    prev_word: _Lookahead | None = None
 
     def class_of(self) -> list[int]:
         """The class of every code point 0 .. MAX_CP."""

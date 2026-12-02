@@ -1362,6 +1362,11 @@ def _tag_words(
         end = builder.loop_ends.get(q)
         if end is not None:
             out.loop_ends[src] = (end[0], state(end[1], word))
+        if word is None and (
+            any(kind in _WORD_KINDS for _, kind in builder.assertion_epsilon.get(q, ()))
+            or any(idx in builder.la_variants for _, idx in builder.lookahead_epsilon.get(q, ()))
+        ):
+            raise ValueError("word boundary after an unknown character")
         for t, kind in builder.assertion_epsilon.get(q, ()):
             if kind in _WORD_KINDS:
                 # \b: the next character is a word character iff this one
