@@ -363,7 +363,11 @@ It differs from re2 in:
 
 - **Anchors** — `^` and `$` always match at lines: `^` at the start and
   after a `\n` that does not end the input, `$` before every `\n` and at
-  the end.  `\Z` matches at the end or before a final `\n`.
+  the end.  `\Z` matches at the end or before a final `\n`.  `\G`
+  matches where the search started: in scan mode at the first position
+  `<prefix>_find` tries, for a whole match at its start
+  ([scan\_search\_start.c](tests/golden/scan_search_start.c)); it is
+  not supported inside a look-ahead.
 - **Flags** — inline flags are `i`, `m` and `x`, where `(?m)` is dot-all;
   `(?s)` and `(?U)` are errors.  Of the `flags` argument, `i`, `s`
   (dot-all) and `x` keep their meaning and `m` raises `ValueError`.
@@ -460,7 +464,9 @@ match is decided.
 - **Anchors and look-ahead see the whole input**, not just the text
   after `from`: `^` matches at position 0 (and after a `\n` with `m` or
   in Oniguruma syntax),
-  `\b` and look-behinds look at the character before `from`.
+  `\b` and look-behinds look at the character before `from`.  Only
+  Oniguruma's `\G` depends on `from`: it holds at the first position
+  tried (`from`, or the next character boundary after it).
 - **Successive matches** — call `<prefix>_find` again with `from` = the
   previous end.  When it returns an empty match right at the previous
   end, skip that match and search again from `from` + 1, as Oniguruma,
@@ -497,7 +503,7 @@ match is decided.
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
-| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) |
+| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) |
 
 ### Bit-NFA Variants
@@ -653,7 +659,10 @@ dead state), followed by
    before the start position (256: start of input), emitted when anchors,
    `\b` or look-behinds make them differ.  After a non-ASCII byte, Oniguruma's
    `\b` and look-behinds take it from `regex_by_mask[]`, by the classes
-   `regex_prev_mask()` finds the character before the start in.
+   `regex_prev_mask()` finds the character before the start in.  With
+   Oniguruma's `\G`, `regex_initial_g[]` / `regex_by_mask_g[]` hold the
+   start states for the first position `regex_find()` tries, which it
+   tells `regex_match_at()` with the argument `g`.
 4. **`regex_match_at()`** (static) runs the DFA from one start position
    until the dead state, a *terminal* state (numbered last: only the dead
    state can follow, so its match is final) or the end; the last match it

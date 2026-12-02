@@ -236,6 +236,14 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("a(?<!\\b).", "a-", False),
         ("a(?=.(?<=b))b", "ab", True),
         ("a(?=.(?<!b))b", "ab", False),
+        # \G: where the search started, the start of a whole match.
+        ("\\Ga", "a", True),
+        ("a\\G", "a", False),
+        ("a|\\Gb", "b", True),
+        ("(?<!\\G)a", "a", False),
+        ("(?<=\\G)a", "a", True),
+        ("a*\\G", "", True),
+        ("a*\\G", "a", False),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
@@ -284,6 +292,7 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         (r"(?<!\Z)", "look-behind is only supported of one character or anchor"),
         ("(?<=)", "look-behind is only supported of one character or anchor"),
         ("(?=(?<!^))", "start anchor or word boundary inside look-ahead is not supported"),
+        (r"(?=\Ga)", "start anchor or word boundary inside look-ahead is not supported"),
         # A continuation byte outside a class, a lead byte without its
         # continuation bytes, a lead byte followed by no continuation byte.
         (r"\x80", r"bad escape \\x80: invalid code point value"),
