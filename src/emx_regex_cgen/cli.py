@@ -6,7 +6,7 @@ import argparse
 import inspect
 import sys
 
-from .codegen import ENCODINGS, ENGINES, MODES, SYNTAXES, UNITS, generate
+from .codegen import ENCODINGS, ENGINES, LINKAGES, MODES, SYNTAXES, UNITS, generate
 
 # Option defaults come from generate() so the two cannot drift apart.
 _DEFAULTS = {
@@ -56,6 +56,14 @@ def main(argv: list[str] | None = None) -> None:
         default=_DEFAULTS["prefix"],
         help="Prefix for all generated C identifiers: arrays and match function; "
         "must be a C identifier (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--linkage",
+        choices=LINKAGES,
+        default=_DEFAULTS["linkage"],
+        help="Linkage of the match (or find) function: extern (default) or "
+        "static, for code embedded in a larger translation unit; tables and "
+        "helpers are always static",
     )
     parser.add_argument(
         "--syntax",
@@ -185,6 +193,7 @@ def main(argv: list[str] | None = None) -> None:
             scan=args.scan,
             syntax=args.syntax,
             unit=args.unit,
+            linkage=args.linkage,
         )
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)

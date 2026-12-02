@@ -6,6 +6,7 @@ from collections import Counter
 from typing import NamedTuple
 
 from .c_util import (
+    LINKAGES,
     byte_designator,
     byte_literal,
     check_prefix,
@@ -13,6 +14,7 @@ from .c_util import (
     main_function,
     metadata_comment,
     pattern_fields,
+    storage,
     uint_type,
 )
 from .compiler import (
@@ -378,9 +380,11 @@ def generate_c_code(
     early_exit: bool = False,
     unicode_classes: bool = False,
     syntax: str = "re2",
+    linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit C code for a table-driven DFA matcher."""
     check_prefix(prefix)
+    spec = storage(linkage)
     initial = dfa["initial"]
     first_accept = dfa["first_accept"]
     tables = _transition_tables(
@@ -410,7 +414,7 @@ def generate_c_code(
 
     func_name = f"{prefix}_match"
 
-    match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
+    match_lines.append(f"{spec}bool {func_name}(const char *input, size_t len) {{")
     match_lines.append(f"    {state_t} state = {initial};")
     match_lines.append("    for (size_t i = 0; i < len; i++) {")
     next_state = tables.next_state(prefix, "(unsigned char)input[i]")
@@ -448,6 +452,7 @@ def generate(
     scan: bool = False,
     syntax: str = "re2",
     unit: str = "auto",
+    linkage: str = "extern",
 ) -> GeneratedCode:
     """High-level API: compile *pattern* and return generated C code.
 
@@ -493,6 +498,11 @@ def generate(
     over code-point classes instead (README: *Code-point classes*); only
     if that fails too does ``engine="auto"`` fall back to bitnfa.
 
+    *linkage* ``"static"`` defines the entry function (``<prefix>_match``
+    or ``<prefix>_find``) ``static``, for code embedded in a larger
+    translation unit; ``"extern"`` (default) leaves it external.  Tables
+    and helper functions are always ``static``, ``main()`` always external.
+
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
     a *max_dfa_states* that is not an int) and
     :class:`~emx_regex_cgen.PatternError` for an invalid pattern.
@@ -503,6 +513,7 @@ def generate(
     check_max_dfa_states(max_dfa_states)
     check_choice("syntax", syntax, SYNTAXES)
     check_choice("unit", unit, UNITS)
+    check_choice("linkage", linkage, LINKAGES)
     check_choice("row_dedup", row_dedup, MODES)
     check_choice("comb_compression", comb_compression, MODES)
     check_choice("alphabet_compression", alphabet_compression, MODES)
@@ -541,6 +552,7 @@ def generate(
             encoding=encoding,
             unicode_classes=unicode_classes,
             syntax=syntax,
+            linkage=linkage,
         )
         scan_args = dict(
             unicode_classes=unicode_classes, max_dfa_states=max_dfa_states, syntax=syntax
@@ -602,6 +614,7 @@ def generate(
             encoding=encoding,
             unicode_classes=unicode_classes,
             syntax=syntax,
+            linkage=linkage,
         )
 
     if engine == "bitnfa":
@@ -618,6 +631,7 @@ def generate(
         early_exit=early_exit,
         unicode_classes=unicode_classes,
         syntax=syntax,
+        linkage=linkage,
     )
     regex_args = dict(
         encoding=encoding,

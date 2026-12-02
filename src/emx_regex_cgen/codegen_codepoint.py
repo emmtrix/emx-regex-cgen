@@ -9,6 +9,7 @@ from .c_util import (
     main_function,
     metadata_comment,
     pattern_fields,
+    storage,
     uint_type,
 )
 from .codegen import _Tables, _transition_tables
@@ -159,9 +160,11 @@ def generate_codepoint_c_code(
     early_exit: bool = False,
     unicode_classes: bool = False,
     syntax: str = "re2",
+    linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit C code for a table-driven matcher over code-point classes."""
     check_prefix(prefix)
+    spec = storage(linkage)
     tables = codepoint_tables(
         cdfa,
         cmap,
@@ -186,7 +189,7 @@ def generate_codepoint_c_code(
     func_name = f"{prefix}_match"
     lines = metadata_comment(fields)
     lines += [
-        f"bool {func_name}(const char *input, size_t len) {{",
+        f"{spec}bool {func_name}(const char *input, size_t len) {{",
         "    const unsigned char *p = (const unsigned char *)input, *end = p + len;",
         f"    {tables.state_t} state = {cdfa.initial};",
         "    while (p < end) {",

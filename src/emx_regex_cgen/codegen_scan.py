@@ -7,6 +7,7 @@ from .c_util import (
     includes,
     metadata_comment,
     pattern_fields,
+    storage,
     uint_type,
 )
 from .codegen import _Tables, _transition_tables
@@ -277,6 +278,7 @@ def generate_scan_c_code(
     encoding: str = "utf8",
     unicode_classes: bool = False,
     syntax: str = "re2",
+    linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit ``bool <prefix>_find(input, len, from, *start, *end)``.
 
@@ -290,6 +292,7 @@ def generate_scan_c_code(
     ill-formed character.
     """
     check_prefix(prefix)
+    spec = storage(linkage)
     tables, _ = scan_tables(
         dfa,
         cmap,
@@ -473,8 +476,8 @@ def generate_scan_c_code(
         "/* Find the leftmost match in input[from, len) (anchors and look-arounds see",
         " * the whole input): the one a backtracking engine reports, e.g. the first",
         " * alternative that matches.  Returns false when there is none. */",
-        f"bool {prefix}_find(const char *input, size_t len, size_t from,",
-        f"{' ' * len(f'bool {prefix}_find(')}size_t *start, size_t *end) {{",
+        f"{spec}bool {prefix}_find(const char *input, size_t len, size_t from,",
+        f"{' ' * len(f'{spec}bool {prefix}_find(')}size_t *start, size_t *end) {{",
         "    const unsigned char *s = (const unsigned char *)input;",
     ]
     if search_start:
