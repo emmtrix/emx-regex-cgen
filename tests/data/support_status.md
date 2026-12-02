@@ -148,5 +148,5 @@ Models with all their regexes supported: **53 of 55**.
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
+| 115 | `ValueError: look-ahead needs more than 10000 DFA states (raise max_dfa_states)` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |
 | 118 | `error: bad escape \1` | nvidia/NVIDIA-Nemotron-Parse-v1.1 | ``[\(\)\[\]\{\}]\|([!"\#\$%\&'\*\+,\-\./:;<=>\?\\\^_`\\|\~])\1*`` |
-| 115 | `error: unknown extension ?>` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |

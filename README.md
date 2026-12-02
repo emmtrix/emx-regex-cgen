@@ -422,6 +422,16 @@ It differs from re2 in:
   position lies in (at most 6 classes per pattern), and a search decodes
   the character before its start
   ([scan\_lookbehind.c](tests/golden/scan_lookbehind.c)).
+- **Atomic groups** — `(?>X)` never gives back what *X* matched.  It is
+  supported where that needs no backtracking control: when all matches of
+  *X* have the same number of characters it is `(?:X)` (`(?>\p{Nd}{3})`,
+  `(?>ab|cd)`); a greedy repeat of one character or class takes all it
+  can, as a possessive one (`(?>x*)` is `x*+`, `(?>x{1,3})` is
+  `(?:x{3}|x{1,2}(?!x))`); a lazy repeat of a group of one length stops
+  after its minimum (`(?>x{2,5}?)` is `x{2}`).  Others (`(?>a|ab)`,
+  `(?>(?:ab)*)`, and under `(?i)` literals and bracket classes, which may
+  fold to several characters) raise `PatternError`
+  ([syntax\_atomic.c](tests/golden/syntax_atomic.c)).
 - **Case folding** — `(?i)` also uses multi-character folds: `ß`
   matches `ss`, `SS` and `ẞ`, and `ss` matches `ß`.  A run of literals
   is cut into folds from the left and not regrouped, so `(?i)sss`
@@ -504,7 +514,7 @@ match is decided.
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
 | `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
-| `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) |
+| `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) · [atomic group](tests/golden/syntax_atomic.c) |
 
 ### Bit-NFA Variants
 

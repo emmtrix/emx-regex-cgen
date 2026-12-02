@@ -244,6 +244,18 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("(?<=\\G)a", "a", True),
         ("a*\\G", "", True),
         ("a*\\G", "a", False),
+        # (?>X): matches of one length, or a repeat of one character that
+        # takes all it can (a lazy one: as few as it can).
+        ("(?>a|b)c", "bc", True),
+        ("(?>a\u00e9|bc)d", "a\u00e9d", True),
+        ("(?>)a", "a", True),
+        ("(?>a*)a", "aa", False),
+        ("(?>a?)a", "a", False),
+        ("(?>[ab]{2,})b", "abb", False),
+        ("(?>a{1,3})a", "aaaa", True),
+        ("(?>a{1,3})a", "aaa", False),
+        ("(?>(?:ab){1,2}?)ab", "abab", True),
+        ("(?>(?:ab){1,2}?)", "abab", False),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
@@ -293,6 +305,9 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         ("(?<=)", "look-behind is only supported of one character or anchor"),
         ("(?=(?<!^))", "start anchor or word boundary inside look-ahead is not supported"),
         (r"(?=\Ga)", "start anchor or word boundary inside look-ahead is not supported"),
+        ("(?>a|ab)", "atomic group is only supported of matches of one length"),
+        ("(?>(?:ab)*)", "atomic group is only supported of matches of one length"),
+        ("(?i)(?>ss)", "atomic group is only supported of matches of one length"),
         # A continuation byte outside a class, a lead byte without its
         # continuation bytes, a lead byte followed by no continuation byte.
         (r"\x80", r"bad escape \\x80: invalid code point value"),
