@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref }}
+          ref: ${{ github.event.pull_request.head.sha }}  # not the merge commit
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -37,7 +37,9 @@ jobs:
       - run: python tools/support_status.py
       - run: |
           git diff --exit-code && exit 0
-          [ "$GITHUB_EVENT_NAME" = pull_request ] || exit 1
+          [ "$SAME_REPO_PR" = true ] || exit 1  # main or a fork PR: stale
           git -c user.name=github-actions -c user.email=github-actions@github.com \
             commit -am "Regenerate support status"
-          git push
+          git push origin "HEAD:$GITHUB_HEAD_REF"
+        env:
+          SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
