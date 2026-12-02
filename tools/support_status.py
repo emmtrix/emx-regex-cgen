@@ -185,7 +185,9 @@ def check_fullmatch(job: tuple[list[dict], dict]) -> list[str]:
     start-up dominates otherwise).  A matcher that the batch cannot judge
     alone (its gcc error, a crash or a timeout of the batch) is checked on
     its own with :func:`_check_engine`, so every status equals that of a
-    check per matcher."""
+    check per matcher: the batch run gets the time limit of one matcher.
+    The matchers share one translation unit, which needs every file-scope
+    name of the generated code to carry the prefix."""
     cases, options = job
     problems: list[dict[str, str]] = [{} for _ in cases]
     entries: list[tuple[int, str, str, str, str]] = []  # case, label, unit, engine, C
@@ -221,12 +223,18 @@ def check_fullmatch(job: tuple[list[dict], dict]) -> list[str]:
                 line += entries[k][4].count("\n") + 1
             names = ", ".join(f"m{k}_match" for k in batch)
             src.write_text("\n".join(parts) + BATCH_MAIN % names, encoding="utf-8")
-            comp = subprocess.run(
-                [*GCC, "-o", str(exe), str(src)],
-                capture_output=True,
-                timeout=300,
-                env={**os.environ, "LC_ALL": "C"},
-            )
+            try:
+                comp = subprocess.run(
+                    [*GCC, "-o", str(exe), str(src)],
+                    capture_output=True,
+                    timeout=300,
+                    env={**os.environ, "LC_ALL": "C"},
+                )
+            except subprocess.TimeoutExpired:
+                for k in batch:
+                    alone(k)
+                batch = []
+                break
             if comp.returncode == 0:
                 break
             lines = {int(n) for n in re.findall(
@@ -243,7 +251,7 @@ def check_fullmatch(job: tuple[list[dict], dict]) -> list[str]:
             )
             try:
                 out = subprocess.run(
-                    [str(exe)], input=stdin, capture_output=True, check=True, timeout=300
+                    [str(exe)], input=stdin, capture_output=True, check=True, timeout=60
                 ).stdout.decode()
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
                 out = None
