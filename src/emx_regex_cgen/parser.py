@@ -212,6 +212,44 @@ _NEGATED_BOUNDARY = {
 }
 
 
+def _char_width(items: list, ignorecase: bool) -> int | None:
+    """The number of characters every match of *items* has; ``None`` when
+    it varies or may vary.
+
+    Under (?i) Oniguruma folds literals and bracket classes to several
+    characters ("ss" matches "\u00df"), so their width is not known.
+    """
+    width = 0
+    for op, val in items:
+        if op in (AT, LOOKAHEAD, LOOKBEHIND):
+            continue
+        if op in (LITERAL, IN) and ignorecase:
+            return None
+        if op in (LITERAL, IN, ANY, CATEGORY, UNICODE_PROPERTY):
+            width += 1
+        elif op is FLAGS:
+            add, delete, sub = val
+            w = _char_width(sub, (ignorecase or bool(add & IGNORECASE))
+                            and not delete & IGNORECASE)
+            if w is None:
+                return None
+            width += w
+        elif op is BRANCH:
+            ws = {_char_width(b, ignorecase) for b in val[1]}
+            if len(ws) != 1 or None in ws:
+                return None
+            width += ws.pop()
+        elif op is REPEAT:
+            lo, hi, sub, _ = val
+            w = _char_width(sub, ignorecase)
+            if w is None or (w and lo != hi):
+                return None
+            width += w * lo
+        else:  # BYTE: a part of a character
+            return None
+    return width
+
+
 def _has_start_anchor(items: list) -> bool:
     """True when *items* contain an anchor a look-ahead may not contain.
 
@@ -490,6 +528,10 @@ class _Parser:
                 self._advance()
                 return self._lookahead(ch == "!", start_pos)
 
+            if ch == ">" and self._onig:
+                self._advance()
+                return self._atomic(start_pos)
+
             if ch == "<":
                 self._advance()
                 if self._peek() in ("=", "!"):
@@ -540,6 +582,48 @@ class _Parser:
                 "start anchor or word boundary inside look-ahead is not supported", start_pos
             )
         return (LOOKAHEAD, (negate, items))
+
+    def _atomic(self, start_pos: int):
+        """Parse the body of Oniguruma's atomic group ``(?>X)``.
+
+        Supported where it needs no backtracking control: when all matches
+        of X have the same number of characters, the one end it can have
+        is the end of any match, so it is ``(?:X)``; a greedy repeat of
+        one character takes all it can (``(?>X*)`` is ``X*+``); and a lazy
+        repeat of a group of one length stops after ``X{n}`` (any group
+        with n = 0: the empty string).
+        """
+        ignorecase = bool(self.flags & IGNORECASE)
+        items = self._regex()
+        if self._peek() != ")":
+            raise self._error("missing ), unterminated subpattern", start_pos)
+        self._advance()
+        if _char_width(items, ignorecase) is not None:
+            return self._capture(items)
+        one = items
+        while len(one) == 1 and one[0][0] is FLAGS and one[0][1][:2] == (0, 0):  # a capture
+            one = one[0][1][2]
+        if len(one) == 1 and one[0][0] is REPEAT:
+            lo, hi, body, lazy = one[0][1]
+            width = _char_width(body, ignorecase)
+            if lazy and (width is not None or lo == 0):
+                # Its first match: X{lo}, of one length (none for lo 0).
+                return [(REPEAT, (lo, lo, body, False))] if lo else []
+            if not lazy and width == 1:
+                # As many as there are, up to hi: X{lo,} is X*+ (then no X
+                # follows), X{lo,hi} is hi of them or fewer and then no X.
+                not_x = (LOOKAHEAD, (True, body))
+                if hi == MAXREPEAT:
+                    return [(REPEAT, (lo, hi, body, False)), not_x]
+                return [(BRANCH, (None, [
+                    [(REPEAT, (hi, hi, body, False))],
+                    [(REPEAT, (lo, hi - 1, body, False)), not_x],
+                ]))]
+        raise self._error(
+            "atomic group is only supported of matches of one length "
+            "or of one repeated character",
+            start_pos,
+        )
 
     def _lookbehind(self, negate: bool, start_pos: int):
         """Parse the body of Oniguruma's ``(?<=...)`` / ``(?<!...)``.
