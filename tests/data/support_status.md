@@ -13,35 +13,34 @@ passes.
 
 | Provider | Patterns | Oracle | Check | Supported | Total |
 |---|---|---|---|---:|---:|
-| re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3227 | 3236 |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 270 | 3463 |
+| re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 268 | 3457 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 |
 
 ## re2/PCRE2
 
-### Not supported (9)
+### Not supported (8)
 
 | # | Reason | Pattern |
 |---:|---|---|
 | 90 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\000\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\020\021\022\023\024\025\0…` |
 | 110 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `word (?:[a-zA-Z0-9]+ ){0,300}otherword` |
 | 752 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$)…` |
-| 2443 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\000\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\020\021\022\023\024\025\0…` |
-| 2463 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `word (?:[a-zA-Z0-9]+ ){0,300}otherword` |
-| 3233 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
-| 3234 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
-| 938 | `error: bad character class range` | `[A-[:digit:]]+` |
-| 787 | `error: the repetition number is too large` | `(){2,4294967295}` |
+| 2439 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\000\001\002\003\004\005\006\007\010\011\012\013\014\015\016\017\020\021\022\023\024\025\0…` |
+| 2459 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `word (?:[a-zA-Z0-9]+ ){0,300}otherword` |
+| 3228 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
+| 3229 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
+| 935 | `error: bad character class range` | `[A-[:digit:]]+` |
 
 ## PCRE2 (non-re2)
 
-### Not supported (3193)
+### Not supported (3189)
 
 | # | Reason | Pattern |
 |---:|---|---|
-| 1378 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | ``\A\s*(a\|(?:[^`]{28500}){4})`` |
-| 1379 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | ``\A\s*((?:[^`]{28500}){4}\|a)`` |
+| 1374 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | ``\A\s*(a\|(?:[^`]{28500}){4})`` |
+| 1375 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | ``\A\s*((?:[^`]{28500}){4}\|a)`` |
 | 898 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(\|]+){2,2452}` |
 | 10 | `error: bad escape \1` | `\A(abc\|def)=(\1){2,3}\Z` |
 | 12 | `error: bad escape \1` | `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)` |
@@ -111,59 +110,59 @@ passes.
 | 1189 | `error: bad escape \1` | `^(..)\1{2,3}x` |
 | 1190 | `error: bad escape \1` | `^(..)\1{2,3}?x` |
 | 1191 | `error: bad escape \1` | `^(..)(\1{2,3})ab` |
-| 1268 | `error: bad escape \1` | `^(a(b))\1\g1\g{1}\g-1\g{-1}\g{-02}Z` |
-| 1295 | `error: bad escape \1` | `([ab])(\1)...(?<=\2)z` |
-| 1382 | `error: bad escape \1` | `^((\1+)(?C)\|\d)+133X$` |
-| 1464 | `error: bad escape \1` | `(..)\1*+` |
-| 1465 | `error: bad escape \1` | `(..)\1++` |
-| 1466 | `error: bad escape \1` | `(..)\1?+` |
-| 1467 | `error: bad escape \1` | `(..)\1{3}` |
-| 1468 | `error: bad escape \1` | `(..)\1{2,}+` |
-| 1469 | `error: bad escape \1` | `(..)\1{3,5}+` |
-| 2561 | `error: bad escape \1` | `(abc)\1` |
-| 2562 | `error: bad escape \1` | `(abc)\1` |
-| 2599 | `error: bad escape \1` | `(A)\1` |
-| 2600 | `error: bad escape \1` | `(\x{10a})\1` |
-| 2624 | `error: bad escape \1` | `^(\x{00b5})\1{2}$` |
-| 2625 | `error: bad escape \1` | `(Î£Î<U+0086>Î<U+009C>Î<U+009F>Î£) \1` |
-| 2626 | `error: bad escape \1` | `(Ï<U+0083>Î¬Î¼Î¿Ï<U+0082>) \1` |
-| 2627 | `error: bad escape \1` | `(Î£Î<U+0086>Î<U+009C>Î<U+009F>Î£) \1*` |
-| 2640 | `error: bad escape \1` | `^(\x{23a})\1*(.)` |
-| 2641 | `error: bad escape \1` | `^(\x{23a})\1*(..)` |
-| 2642 | `error: bad escape \1` | `^(\x{23a})\1*(...)` |
-| 2643 | `error: bad escape \1` | `^(\x{23a})\1*(....)` |
-| 2655 | `error: bad escape \1` | `(\x{1234}) \1` |
-| 2821 | `error: bad escape \1` | `(\x{de})\1` |
-| 2832 | `error: bad escape \1` | `(Y)X\1{2,4}b` |
-| 2833 | `error: bad escape \1` | `(Y)X\1{2,4}?b` |
-| 2834 | `error: bad escape \1` | `(Y)X\1{2,4}+b` |
-| 2835 | `error: bad escape \1` | `(\x{123})X\1{2,4}b` |
-| 2836 | `error: bad escape \1` | `(\x{123})X\1{2,4}?b` |
-| 2837 | `error: bad escape \1` | `(\x{123})X\1{2,4}+b` |
-| 2838 | `error: bad escape \1` | `(a)bc\1*` |
-| 2847 | `error: bad escape \1` | `(..)\1` |
-| 2848 | `error: bad escape \1` | `(..)\1` |
-| 2849 | `error: bad escape \1` | `(..)\1{2,}` |
-| 2850 | `error: bad escape \1` | `(..)\1{2,}` |
-| 2851 | `error: bad escape \1` | `(..)\1{2,}?x` |
-| 2855 | `error: bad escape \1` | `(\x{de})\1` |
-| 2910 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})?\1` |
-| 2911 | `error: bad escape \1` | `(ÈºÈºÈº)?\1` |
-| 2912 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})?\1` |
-| 2913 | `error: bad escape \1` | `(ÈºÈºÈº)?\1` |
-| 2914 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})\1` |
-| 2915 | `error: bad escape \1` | `(ÈºÈºÈº)\1` |
-| 2916 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})\1` |
-| 2917 | `error: bad escape \1` | `(ÈºÈºÈº)\1` |
-| 2918 | `error: bad escape \1` | `(\x{2c65}\x{2c65})\1` |
-| 2919 | `error: bad escape \1` | `(â±¥â±¥)\1` |
-| 2920 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})\1Y` |
-| 2921 | `error: bad escape \1` | `(\x{2c65}\x{2c65})\1Y` |
-| 2994 | `error: bad escape \1` | `(\xc1)\1` |
-| 3001 | `error: bad escape \1` | `(.) \1` |
-| 3004 | `error: bad escape \1` | `(.) \1` |
-| 3090 | `error: bad escape \1` | `abc[\1]de` |
-| 3091 | `error: bad escape \1` | `(abc)[\1]de` |
+| 1264 | `error: bad escape \1` | `^(a(b))\1\g1\g{1}\g-1\g{-1}\g{-02}Z` |
+| 1291 | `error: bad escape \1` | `([ab])(\1)...(?<=\2)z` |
+| 1378 | `error: bad escape \1` | `^((\1+)(?C)\|\d)+133X$` |
+| 1460 | `error: bad escape \1` | `(..)\1*+` |
+| 1461 | `error: bad escape \1` | `(..)\1++` |
+| 1462 | `error: bad escape \1` | `(..)\1?+` |
+| 1463 | `error: bad escape \1` | `(..)\1{3}` |
+| 1464 | `error: bad escape \1` | `(..)\1{2,}+` |
+| 1465 | `error: bad escape \1` | `(..)\1{3,5}+` |
+| 2557 | `error: bad escape \1` | `(abc)\1` |
+| 2558 | `error: bad escape \1` | `(abc)\1` |
+| 2595 | `error: bad escape \1` | `(A)\1` |
+| 2596 | `error: bad escape \1` | `(\x{10a})\1` |
+| 2620 | `error: bad escape \1` | `^(\x{00b5})\1{2}$` |
+| 2621 | `error: bad escape \1` | `(Î£Î<U+0086>Î<U+009C>Î<U+009F>Î£) \1` |
+| 2622 | `error: bad escape \1` | `(Ï<U+0083>Î¬Î¼Î¿Ï<U+0082>) \1` |
+| 2623 | `error: bad escape \1` | `(Î£Î<U+0086>Î<U+009C>Î<U+009F>Î£) \1*` |
+| 2636 | `error: bad escape \1` | `^(\x{23a})\1*(.)` |
+| 2637 | `error: bad escape \1` | `^(\x{23a})\1*(..)` |
+| 2638 | `error: bad escape \1` | `^(\x{23a})\1*(...)` |
+| 2639 | `error: bad escape \1` | `^(\x{23a})\1*(....)` |
+| 2651 | `error: bad escape \1` | `(\x{1234}) \1` |
+| 2817 | `error: bad escape \1` | `(\x{de})\1` |
+| 2828 | `error: bad escape \1` | `(Y)X\1{2,4}b` |
+| 2829 | `error: bad escape \1` | `(Y)X\1{2,4}?b` |
+| 2830 | `error: bad escape \1` | `(Y)X\1{2,4}+b` |
+| 2831 | `error: bad escape \1` | `(\x{123})X\1{2,4}b` |
+| 2832 | `error: bad escape \1` | `(\x{123})X\1{2,4}?b` |
+| 2833 | `error: bad escape \1` | `(\x{123})X\1{2,4}+b` |
+| 2834 | `error: bad escape \1` | `(a)bc\1*` |
+| 2843 | `error: bad escape \1` | `(..)\1` |
+| 2844 | `error: bad escape \1` | `(..)\1` |
+| 2845 | `error: bad escape \1` | `(..)\1{2,}` |
+| 2846 | `error: bad escape \1` | `(..)\1{2,}` |
+| 2847 | `error: bad escape \1` | `(..)\1{2,}?x` |
+| 2851 | `error: bad escape \1` | `(\x{de})\1` |
+| 2906 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})?\1` |
+| 2907 | `error: bad escape \1` | `(ÈºÈºÈº)?\1` |
+| 2908 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})?\1` |
+| 2909 | `error: bad escape \1` | `(ÈºÈºÈº)?\1` |
+| 2910 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})\1` |
+| 2911 | `error: bad escape \1` | `(ÈºÈºÈº)\1` |
+| 2912 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})\1` |
+| 2913 | `error: bad escape \1` | `(ÈºÈºÈº)\1` |
+| 2914 | `error: bad escape \1` | `(\x{2c65}\x{2c65})\1` |
+| 2915 | `error: bad escape \1` | `(â±¥â±¥)\1` |
+| 2916 | `error: bad escape \1` | `(\x{23a}\x{23a}\x{23a})\1Y` |
+| 2917 | `error: bad escape \1` | `(\x{2c65}\x{2c65})\1Y` |
+| 2989 | `error: bad escape \1` | `(\xc1)\1` |
+| 2996 | `error: bad escape \1` | `(.) \1` |
+| 2999 | `error: bad escape \1` | `(.) \1` |
+| 3085 | `error: bad escape \1` | `abc[\1]de` |
+| 3086 | `error: bad escape \1` | `(abc)[\1]de` |
 | 95 | `error: bad escape \2` | `(([a-c])b*?\2)*` |
 | 96 | `error: bad escape \2` | `(([a-c])b*?\2){3}` |
 | 580 | `error: bad escape \2` | `(\2\|a)(\1)` |
@@ -184,21 +183,21 @@ passes.
 | 576 | `error: bad escape \8` | `A((((((((a))))))))\8B` |
 | 578 | `error: bad escape \8` | `A[\8\9]B` |
 | 582 | `error: bad escape \8` | `A[\8]B[\9]C` |
-| 1262 | `error: bad escape \8` | `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x)))))))))…` |
+| 1260 | `error: bad escape \8` | `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x)))))))))…` |
 | 577 | `error: bad escape \9` | `A(((((((((a)))))))))\9B` |
 | 186 | `error: bad escape \E` | `^\Eabc` |
 | 187 | `error: bad escape \E` | `^[\Eabc]` |
 | 188 | `error: bad escape \E` | `^[a-\Ec]` |
 | 189 | `error: bad escape \E` | `^[a\E\E-\Ec]` |
 | 190 | `error: bad escape \E` | `^[\E\Qa\E-\Qz\E]+` |
-| 1405 | `error: bad escape \E` | `a{\E1,2}` |
+| 1401 | `error: bad escape \E` | `a{\E1,2}` |
 | 159 | `error: bad escape \G` | `\Gabc` |
 | 160 | `error: bad escape \G` | `\Gabc.` |
-| 1397 | `error: bad escape \G` | `\G(?:(?=(\1.\|)(.))){1,13}?(?!.*\2.*\2)\1\K\2` |
-| 3045 | `error: bad escape \G` | `\Gabc` |
-| 3061 | `error: bad escape \G` | `\Gabc` |
-| 3169 | `error: bad escape \G` | `\Gabc` |
-| 3170 | `error: bad escape \G` | `\Gabc.` |
+| 1393 | `error: bad escape \G` | `\G(?:(?=(\1.\|)(.))){1,13}?(?!.*\2.*\2)\1\K\2` |
+| 3040 | `error: bad escape \G` | `\Gabc` |
+| 3056 | `error: bad escape \G` | `\Gabc` |
+| 3164 | `error: bad escape \G` | `\Gabc` |
+| 3165 | `error: bad escape \G` | `\Gabc.` |
 | 255 | `error: bad escape \H` | `\H\h\V\v` |
 | 256 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
 | 257 | `error: bad escape \H` | `\H{3,4}` |
@@ -208,25 +207,25 @@ passes.
 | 1129 | `error: bad escape \H` | `X\H*\R` |
 | 1130 | `error: bad escape \H` | `X\H+\R` |
 | 1131 | `error: bad escape \H` | `X\H++\R` |
-| 1305 | `error: bad escape \H` | `^X\H` |
-| 1311 | `error: bad escape \H` | `^X\H+?` |
-| 1317 | `error: bad escape \H` | `^X\H+?Z` |
-| 2538 | `error: bad escape \H` | `^A\H` |
-| 2813 | `error: bad escape \H` | `\H\h\V\v` |
-| 2814 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
-| 2815 | `error: bad escape \H` | `\H\h\V\v` |
-| 2816 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
-| 2843 | `error: bad escape \H` | `\H+` |
-| 2844 | `error: bad escape \H` | `[\H\x{d7ff}]+` |
-| 2965 | `error: bad escape \H` | `^X\H+?` |
-| 2976 | `error: bad escape \H` | `^X\H+?Z` |
-| 3185 | `error: bad escape \H` | `\H\h\V\v` |
-| 3186 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
-| 3187 | `error: bad escape \H` | `\H{3,4}` |
-| 3307 | `error: bad escape \H` | `\H\h\V\v` |
-| 3308 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
-| 3309 | `error: bad escape \H` | `\H\h\V\v` |
-| 3310 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
+| 1301 | `error: bad escape \H` | `^X\H` |
+| 1307 | `error: bad escape \H` | `^X\H+?` |
+| 1313 | `error: bad escape \H` | `^X\H+?Z` |
+| 2534 | `error: bad escape \H` | `^A\H` |
+| 2809 | `error: bad escape \H` | `\H\h\V\v` |
+| 2810 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
+| 2811 | `error: bad escape \H` | `\H\h\V\v` |
+| 2812 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
+| 2839 | `error: bad escape \H` | `\H+` |
+| 2840 | `error: bad escape \H` | `[\H\x{d7ff}]+` |
+| 2960 | `error: bad escape \H` | `^X\H+?` |
+| 2971 | `error: bad escape \H` | `^X\H+?Z` |
+| 3180 | `error: bad escape \H` | `\H\h\V\v` |
+| 3181 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
+| 3182 | `error: bad escape \H` | `\H{3,4}` |
+| 3302 | `error: bad escape \H` | `\H\h\V\v` |
+| 3303 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
+| 3304 | `error: bad escape \H` | `\H\h\V\v` |
+| 3305 | `error: bad escape \H` | `\H*\h+\V?\v{3,4}` |
 | 261 | `error: bad escape \K` | `(foo)\Kbar` |
 | 262 | `error: bad escape \K` | `(foo)(\Kbar\|baz)` |
 | 263 | `error: bad escape \K` | `(foo\Kbar)baz` |
@@ -246,22 +245,22 @@ passes.
 | 1082 | `error: bad escape \K` | `abc\K123` |
 | 1084 | `error: bad escape \K` | `abc\K` |
 | 1085 | `error: bad escape \K` | `^(?:(?=abc)\|abc\K)` |
-| 1205 | `error: bad escape \K` | `123\Kabc` |
-| 1502 | `error: bad escape \K` | `A\K(?C"after")BC` |
-| 1503 | `error: bad escape \K` | `A\K(?C1)B\K(?C2)C` |
-| 1504 | `error: bad escape \K` | `A(?:B\K(?C1)D\|(?C2)B)(?C3)C` |
-| 1505 | `error: bad escape \K` | `A\K(?(?C1)(?=B)B\|D)C` |
-| 1507 | `error: bad escape \K` | `A\K(?C1)B` |
-| 2951 | `error: bad escape \K` | `\x{100}\x{200}\K\x{300}` |
-| 3204 | `error: bad escape \K` | `abc\K123` |
+| 1204 | `error: bad escape \K` | `123\Kabc` |
+| 1498 | `error: bad escape \K` | `A\K(?C"after")BC` |
+| 1499 | `error: bad escape \K` | `A\K(?C1)B\K(?C2)C` |
+| 1500 | `error: bad escape \K` | `A(?:B\K(?C1)D\|(?C2)B)(?C3)C` |
+| 1501 | `error: bad escape \K` | `A\K(?(?C1)(?=B)B\|D)C` |
+| 1503 | `error: bad escape \K` | `A\K(?C1)B` |
+| 2947 | `error: bad escape \K` | `\x{100}\x{200}\K\x{300}` |
+| 3199 | `error: bad escape \K` | `abc\K123` |
 | 384 | `error: bad escape \N` | `^\N+` |
 | 385 | `error: bad escape \N` | `^\N{1,}` |
 | 955 | `error: bad escape \N` | `\N{4}` |
 | 1124 | `error: bad escape \N` | `A\NB.` |
 | 1125 | `error: bad escape \N` | `A\NB.` |
-| 2653 | `error: bad escape \N` | `\N{U+1234}` |
-| 2654 | `error: bad escape \N` | `[\N{U+1234}]` |
-| 2769 | `error: bad escape \N` | `\N{ U+1234 }` |
+| 2649 | `error: bad escape \N` | `\N{U+1234}` |
+| 2650 | `error: bad escape \N` | `[\N{U+1234}]` |
+| 2765 | `error: bad escape \N` | `\N{ U+1234 }` |
 | 167 | `error: bad escape \Q` | `[z\Qa-d]\E]` |
 | 191 | `error: bad escape \Q` | `^[a\Q]bc\E]` |
 | 192 | `error: bad escape \Q` | `^[a-\Q\E]` |
@@ -271,8 +270,8 @@ passes.
 | 712 | `error: bad escape \Q` | `[\Qa-\Ez]+` |
 | 779 | `error: bad escape \Q` | `[z\Qa-d]Ä<U+0080>\E]` |
 | 829 | `error: bad escape \Q` | `[z\Qa-d]Ä<U+0080>\E]` |
-| 1461 | `error: bad escape \Q` | `[\Q\n\E]` |
-| 3173 | `error: bad escape \Q` | `[z\Qa-d]\E]` |
+| 1457 | `error: bad escape \Q` | `[\Q\n\E]` |
+| 3168 | `error: bad escape \Q` | `[z\Qa-d]\E]` |
 | 1126 | `error: bad escape \R` | `\s*\R` |
 | 1127 | `error: bad escape \R` | `\S*\R` |
 | 1134 | `error: bad escape \R` | `(\R*)(.)` |
@@ -282,36 +281,36 @@ passes.
 | 1194 | `error: bad escape \R` | `^\R{2,3}?x` |
 | 1195 | `error: bad escape \R` | `^\R?x` |
 | 1196 | `error: bad escape \R` | `^\R+x` |
-| 1310 | `error: bad escape \R` | `^X\R+?` |
-| 1315 | `error: bad escape \R` | `^X\R+?Z` |
-| 2539 | `error: bad escape \R` | `^A\R` |
-| 2615 | `error: bad escape \R` | `\p{Zs}*?\R` |
-| 2616 | `error: bad escape \R` | `\p{Zs}*\R` |
-| 2839 | `error: bad escape \R` | `(\R*)(.)` |
-| 2840 | `error: bad escape \R` | `(\R)*(.)` |
-| 2964 | `error: bad escape \R` | `^X\R+?` |
-| 2974 | `error: bad escape \R` | `^X\R+?Z` |
-| 3235 | `error: bad escape \R` | `^\R` |
-| 3236 | `error: bad escape \R` | `^\R{2,3}x` |
-| 3237 | `error: bad escape \R` | `^\R{2,3}?x` |
-| 3238 | `error: bad escape \R` | `^\R?x` |
-| 3239 | `error: bad escape \R` | `^\R+x` |
+| 1306 | `error: bad escape \R` | `^X\R+?` |
+| 1311 | `error: bad escape \R` | `^X\R+?Z` |
+| 2535 | `error: bad escape \R` | `^A\R` |
+| 2611 | `error: bad escape \R` | `\p{Zs}*?\R` |
+| 2612 | `error: bad escape \R` | `\p{Zs}*\R` |
+| 2835 | `error: bad escape \R` | `(\R*)(.)` |
+| 2836 | `error: bad escape \R` | `(\R)*(.)` |
+| 2959 | `error: bad escape \R` | `^X\R+?` |
+| 2969 | `error: bad escape \R` | `^X\R+?Z` |
+| 3230 | `error: bad escape \R` | `^\R` |
+| 3231 | `error: bad escape \R` | `^\R{2,3}x` |
+| 3232 | `error: bad escape \R` | `^\R{2,3}?x` |
+| 3233 | `error: bad escape \R` | `^\R?x` |
+| 3234 | `error: bad escape \R` | `^\R+x` |
 | 1171 | `error: bad escape \U` | `^a\U0041z` |
 | 260 | `error: bad escape \V` | `\v*X\v?Y\v+Z\V*\x0a\V+\x0b\V{2,3}\x0c` |
 | 824 | `error: bad escape \V` | `\V+` |
-| 1307 | `error: bad escape \V` | `^X\V` |
-| 1309 | `error: bad escape \V` | `^X\V` |
-| 1313 | `error: bad escape \V` | `^X\V+?` |
-| 1319 | `error: bad escape \V` | `^X\V+?Z` |
-| 1321 | `error: bad escape \V` | `^X\V+Z` |
-| 2540 | `error: bad escape \V` | `^A\V` |
-| 2845 | `error: bad escape \V` | `\V+` |
-| 2846 | `error: bad escape \V` | `[\V\x{d7ff}]+` |
-| 2966 | `error: bad escape \V` | `^X\V+?` |
-| 2978 | `error: bad escape \V` | `^X\V+?Z` |
-| 3190 | `error: bad escape \V` | `\v*X\v?Y\v+Z\V*\x0a\V+\x0b\V{2,3}\x0c` |
-| 3304 | `error: bad escape \V` | `\V?\v{3,4}` |
-| 3306 | `error: bad escape \V` | `\V?\v{3,4}` |
+| 1303 | `error: bad escape \V` | `^X\V` |
+| 1305 | `error: bad escape \V` | `^X\V` |
+| 1309 | `error: bad escape \V` | `^X\V+?` |
+| 1315 | `error: bad escape \V` | `^X\V+?Z` |
+| 1317 | `error: bad escape \V` | `^X\V+Z` |
+| 2536 | `error: bad escape \V` | `^A\V` |
+| 2841 | `error: bad escape \V` | `\V+` |
+| 2842 | `error: bad escape \V` | `[\V\x{d7ff}]+` |
+| 2961 | `error: bad escape \V` | `^X\V+?` |
+| 2973 | `error: bad escape \V` | `^X\V+?Z` |
+| 3185 | `error: bad escape \V` | `\v*X\v?Y\v+Z\V*\x0a\V+\x0b\V{2,3}\x0c` |
+| 3299 | `error: bad escape \V` | `\V?\v{3,4}` |
+| 3301 | `error: bad escape \V` | `\V?\v{3,4}` |
 | 795 | `error: bad escape \X` | `\X\X` |
 | 798 | `error: bad escape \X` | `\X{0,3}+` |
 | 799 | `error: bad escape \X` | `\X{1,3}+` |
@@ -320,68 +319,68 @@ passes.
 | 802 | `error: bad escape \X` | `\X{2,}+` |
 | 803 | `error: bad escape \X` | `\X?+` |
 | 854 | `error: bad escape \X` | `\X++` |
-| 2572 | `error: bad escape \X` | `^(\X*)C` |
-| 2573 | `error: bad escape \X` | `^(\X*?)C` |
-| 2574 | `error: bad escape \X` | `^(\X*)(.)` |
-| 2575 | `error: bad escape \X` | `^(\X*?)(.)` |
-| 2576 | `error: bad escape \X` | `^\X(.)` |
-| 2577 | `error: bad escape \X` | `^\X{2,3}(.)` |
-| 2578 | `error: bad escape \X` | `^\X{2,3}?(.)` |
-| 2579 | `error: bad escape \X` | `^\X{3,}+` |
-| 2580 | `error: bad escape \X` | `^\X` |
-| 2590 | `error: bad escape \X` | `\X{1,3}\d` |
-| 2591 | `error: bad escape \X` | `\X?\d` |
-| 2617 | `error: bad escape \X` | `^\X` |
-| 2618 | `error: bad escape \X` | `^.\X` |
-| 2620 | `error: bad escape \X` | `^\X{2,4}X` |
-| 2621 | `error: bad escape \X` | `^\X{2,4}?X` |
-| 2622 | `error: bad escape \X` | `\X*Z` |
-| 2623 | `error: bad escape \X` | `\X*(.)` |
-| 2628 | `error: bad escape \X` | `^\X*\w{4}` |
-| 2674 | `error: bad escape \X` | `\X*` |
-| 2922 | `error: bad escape \X` | `(\X*)(.)` |
-| 2923 | `error: bad escape \X` | `^S(\X*)e(\X*)$` |
-| 2924 | `error: bad escape \X` | `^\X` |
-| 2925 | `error: bad escape \X` | `^a\X41z` |
-| 2926 | `error: bad escape \X` | `\X` |
-| 2927 | `error: bad escape \X` | `\Xa` |
-| 2928 | `error: bad escape \X` | `\X{2}` |
-| 2929 | `error: bad escape \X` | `\X+a` |
-| 2930 | `error: bad escape \X` | `\X+?a` |
-| 2933 | `error: bad escape \X` | `^\X` |
-| 2934 | `error: bad escape \X` | `^\X{2,3}` |
-| 2935 | `error: bad escape \X` | `^\X{2}` |
-| 2936 | `error: bad escape \X` | `^\X+` |
-| 2937 | `error: bad escape \X` | `^\X+?Z` |
-| 2950 | `error: bad escape \X` | `\X?abc` |
-| 2957 | `error: bad escape \X` | `^X\X` |
-| 2984 | `error: bad escape \X` | `^(?:(\X)(?C))+$` |
-| 2986 | `error: bad escape \X` | `^(\X)(\X)` |
-| 3311 | `error: bad escape \X` | `\X.` |
-| 3312 | `error: bad escape \X` | `\X\X` |
-| 3313 | `error: bad escape \X` | `^\X+` |
-| 3314 | `error: bad escape \X` | `\X?abc` |
-| 3315 | `error: bad escape \X` | `^\X?abc` |
-| 3316 | `error: bad escape \X` | `\X*abc` |
-| 3317 | `error: bad escape \X` | `^\X*abc` |
-| 3318 | `error: bad escape \X` | `^\X{2,3}X` |
-| 3325 | `error: bad escape \X` | `^\X` |
-| 3326 | `error: bad escape \X` | `^(\X*)C` |
-| 3327 | `error: bad escape \X` | `^(\X*?)C` |
-| 3328 | `error: bad escape \X` | `^(\X*)(.)` |
-| 3329 | `error: bad escape \X` | `^(\X*?)(.)` |
-| 3330 | `error: bad escape \X` | `^\X(.)` |
-| 3331 | `error: bad escape \X` | `^\X{2,3}(.)` |
-| 3332 | `error: bad escape \X` | `^\X{2,3}?(.)` |
+| 2568 | `error: bad escape \X` | `^(\X*)C` |
+| 2569 | `error: bad escape \X` | `^(\X*?)C` |
+| 2570 | `error: bad escape \X` | `^(\X*)(.)` |
+| 2571 | `error: bad escape \X` | `^(\X*?)(.)` |
+| 2572 | `error: bad escape \X` | `^\X(.)` |
+| 2573 | `error: bad escape \X` | `^\X{2,3}(.)` |
+| 2574 | `error: bad escape \X` | `^\X{2,3}?(.)` |
+| 2575 | `error: bad escape \X` | `^\X{3,}+` |
+| 2576 | `error: bad escape \X` | `^\X` |
+| 2586 | `error: bad escape \X` | `\X{1,3}\d` |
+| 2587 | `error: bad escape \X` | `\X?\d` |
+| 2613 | `error: bad escape \X` | `^\X` |
+| 2614 | `error: bad escape \X` | `^.\X` |
+| 2616 | `error: bad escape \X` | `^\X{2,4}X` |
+| 2617 | `error: bad escape \X` | `^\X{2,4}?X` |
+| 2618 | `error: bad escape \X` | `\X*Z` |
+| 2619 | `error: bad escape \X` | `\X*(.)` |
+| 2624 | `error: bad escape \X` | `^\X*\w{4}` |
+| 2670 | `error: bad escape \X` | `\X*` |
+| 2918 | `error: bad escape \X` | `(\X*)(.)` |
+| 2919 | `error: bad escape \X` | `^S(\X*)e(\X*)$` |
+| 2920 | `error: bad escape \X` | `^\X` |
+| 2921 | `error: bad escape \X` | `^a\X41z` |
+| 2922 | `error: bad escape \X` | `\X` |
+| 2923 | `error: bad escape \X` | `\Xa` |
+| 2924 | `error: bad escape \X` | `\X{2}` |
+| 2925 | `error: bad escape \X` | `\X+a` |
+| 2926 | `error: bad escape \X` | `\X+?a` |
+| 2929 | `error: bad escape \X` | `^\X` |
+| 2930 | `error: bad escape \X` | `^\X{2,3}` |
+| 2931 | `error: bad escape \X` | `^\X{2}` |
+| 2932 | `error: bad escape \X` | `^\X+` |
+| 2933 | `error: bad escape \X` | `^\X+?Z` |
+| 2946 | `error: bad escape \X` | `\X?abc` |
+| 2952 | `error: bad escape \X` | `^X\X` |
+| 2979 | `error: bad escape \X` | `^(?:(\X)(?C))+$` |
+| 2981 | `error: bad escape \X` | `^(\X)(\X)` |
+| 3306 | `error: bad escape \X` | `\X.` |
+| 3307 | `error: bad escape \X` | `\X\X` |
+| 3308 | `error: bad escape \X` | `^\X+` |
+| 3309 | `error: bad escape \X` | `\X?abc` |
+| 3310 | `error: bad escape \X` | `^\X?abc` |
+| 3311 | `error: bad escape \X` | `\X*abc` |
+| 3312 | `error: bad escape \X` | `^\X*abc` |
+| 3313 | `error: bad escape \X` | `^\X{2,3}X` |
+| 3320 | `error: bad escape \X` | `^\X` |
+| 3321 | `error: bad escape \X` | `^(\X*)C` |
+| 3322 | `error: bad escape \X` | `^(\X*?)C` |
+| 3323 | `error: bad escape \X` | `^(\X*)(.)` |
+| 3324 | `error: bad escape \X` | `^(\X*?)(.)` |
+| 3325 | `error: bad escape \X` | `^\X(.)` |
+| 3326 | `error: bad escape \X` | `^\X{2,3}(.)` |
+| 3327 | `error: bad escape \X` | `^\X{2,3}?(.)` |
+| 3364 | `error: bad escape \X` | `^\X` |
+| 3365 | `error: bad escape \X` | `^\X{2,3}` |
+| 3366 | `error: bad escape \X` | `^\X{2}` |
+| 3367 | `error: bad escape \X` | `^\X+` |
+| 3368 | `error: bad escape \X` | `^\X+?Z` |
 | 3369 | `error: bad escape \X` | `^\X` |
-| 3370 | `error: bad escape \X` | `^\X{2,3}` |
-| 3371 | `error: bad escape \X` | `^\X{2}` |
-| 3372 | `error: bad escape \X` | `^\X+` |
-| 3373 | `error: bad escape \X` | `^\X+?Z` |
-| 3374 | `error: bad escape \X` | `^\X` |
-| 3376 | `error: bad escape \X` | `^\X{2,4}X` |
-| 3377 | `error: bad escape \X` | `^\X{2,4}?X` |
-| 1517 | `error: bad escape \X at position 2 (line 1, column 3)` | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
+| 3371 | `error: bad escape \X` | `^\X{2,4}X` |
+| 3372 | `error: bad escape \X` | `^\X{2,4}?X` |
+| 1513 | `error: bad escape \X at position 2 (line 1, column 3)` | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
 | 34 | `error: bad escape \Z` | `\Aabc\Z` |
 | 35 | `error: bad escape \Z` | `\A(.)*\Z` |
 | 36 | `error: bad escape \Z` | `\A(.)*\Z` |
@@ -391,32 +390,32 @@ passes.
 | 195 | `error: bad escape \Z` | `\Z` |
 | 814 | `error: bad escape \Z` | `ab\Z` |
 | 1133 | `error: bad escape \Z` | `abc\Z` |
-| 1375 | `error: bad escape \Z` | `\Z` |
-| 3046 | `error: bad escape \Z` | `a\d\Z` |
-| 3047 | `error: bad escape \Z` | `a\d\Z` |
-| 3087 | `error: bad escape \Z` | `\Aabc\Z` |
-| 3088 | `error: bad escape \Z` | `\A(.)*\Z` |
-| 3089 | `error: bad escape \Z` | `\A(.)*\Z` |
-| 3149 | `error: bad escape \Z` | `a\Z` |
-| 3150 | `error: bad escape \Z` | `b\Z` |
-| 3151 | `error: bad escape \Z` | `b\Z` |
-| 3215 | `error: bad escape \Z` | `abc\Z` |
-| 3276 | `error: bad escape \Z` | `\Z` |
+| 1371 | `error: bad escape \Z` | `\Z` |
+| 3041 | `error: bad escape \Z` | `a\d\Z` |
+| 3042 | `error: bad escape \Z` | `a\d\Z` |
+| 3082 | `error: bad escape \Z` | `\Aabc\Z` |
+| 3083 | `error: bad escape \Z` | `\A(.)*\Z` |
+| 3084 | `error: bad escape \Z` | `\A(.)*\Z` |
+| 3144 | `error: bad escape \Z` | `a\Z` |
+| 3145 | `error: bad escape \Z` | `b\Z` |
+| 3146 | `error: bad escape \Z` | `b\Z` |
+| 3210 | `error: bad escape \Z` | `abc\Z` |
+| 3271 | `error: bad escape \Z` | `\Z` |
 | 9 | `error: bad escape \b` | `^[\w][\W][\s][\S][\d][\D][\b][\n][\c]][\022]` |
 | 42 | `error: bad escape \b` | `^([^a])([^\b])([^c]*)([^d]{3,4})` |
-| 2551 | `error: bad escape \b` | `[\b]` |
-| 3072 | `error: bad escape \b` | `^[\w][\W][\s][\S][\d][\D][\b][\n][\c]][\022]` |
-| 3092 | `error: bad escape \b` | `^([^a])([^\b])([^c]*)([^d]{3,4})` |
+| 2547 | `error: bad escape \b` | `[\b]` |
+| 3067 | `error: bad escape \b` | `^[\w][\W][\s][\S][\d][\D][\b][\n][\c]][\022]` |
+| 3087 | `error: bad escape \b` | `^([^a])([^\b])([^c]*)([^d]{3,4})` |
 | 1 | `error: bad escape \c` | `^\ca\cA\c[;\c:` |
 | 705 | `error: bad escape \c` | `a\c\X` |
-| 2546 | `error: bad escape \c` | `\c@\cA\cb\cC\cd\cE\cf\cG\ch\cI\cJ\cK\cl\cm\cN\cO\cp\cq\cr\cS\cT\cV\cW\cX\cy\cZ` |
-| 2547 | `error: bad escape \c` | `\cU` |
-| 2548 | `error: bad escape \c` | `\c[\c\\c]\c^\c_` |
-| 2549 | `error: bad escape \c` | `\c?` |
-| 2550 | `error: bad escape \c` | `\cU` |
-| 3064 | `error: bad escape \c` | `^\ca\cA\c[\c{\c:` |
+| 2542 | `error: bad escape \c` | `\c@\cA\cb\cC\cd\cE\cf\cG\ch\cI\cJ\cK\cl\cm\cN\cO\cp\cq\cr\cS\cT\cV\cW\cX\cy\cZ` |
+| 2543 | `error: bad escape \c` | `\cU` |
+| 2544 | `error: bad escape \c` | `\c[\c\\c]\c^\c_` |
+| 2545 | `error: bad escape \c` | `\c?` |
+| 2546 | `error: bad escape \c` | `\cU` |
+| 3059 | `error: bad escape \c` | `^\ca\cA\c[\c{\c:` |
 | 0 | `error: bad escape \e` | `abcd\t\n\r\f\a\e\071\x3b\$\\\?caxyz` |
-| 3063 | `error: bad escape \e` | `abcd\t\n\r\f\a\e\071\x3b\$\\\?caxyz` |
+| 3058 | `error: bad escape \e` | `abcd\t\n\r\f\a\e\071\x3b\$\\\?caxyz` |
 | 240 | `error: bad escape \g` | `^[\g<a>]+` |
 | 241 | `error: bad escape \g` | `^[\ga]+` |
 | 269 | `error: bad escape \g` | `(?<A>tom\|bon)-\g{A}` |
@@ -435,9 +434,9 @@ passes.
 | 1093 | `error: bad escape \g` | `(?i:\g<name>)(?-i:(?<name>a))` |
 | 1094 | `error: bad escape \g` | `(?-i:\g<+1>)(?i:(a))` |
 | 1095 | `error: bad escape \g` | `(?<n>a\|b\|c)\g<n>*` |
-| 1297 | `error: bad escape \g` | `((\g+1X)?([ab]))+` |
-| 1393 | `error: bad escape \g` | `(\g{+1}Z\|(A))+` |
-| 1462 | `error: bad escape \g` | `[\g<1>]` |
+| 1293 | `error: bad escape \g` | `((\g+1X)?([ab]))+` |
+| 1389 | `error: bad escape \g` | `(\g{+1}Z\|(A))+` |
+| 1458 | `error: bad escape \g` | `[\g<1>]` |
 | 258 | `error: bad escape \h` | `.\h{3,4}.` |
 | 259 | `error: bad escape \h` | `\h*X\h?\H+Y\H?Z` |
 | 777 | `error: bad escape \h` | `\h` |
@@ -448,49 +447,49 @@ passes.
 | 827 | `error: bad escape \h` | `\h` |
 | 828 | `error: bad escape \h` | `\h*A` |
 | 1128 | `error: bad escape \h` | `X\h*\R` |
-| 1306 | `error: bad escape \h` | `^X\h` |
-| 1308 | `error: bad escape \h` | `^X\h` |
-| 1312 | `error: bad escape \h` | `^X\h+?` |
-| 1318 | `error: bad escape \h` | `^X\h+?Z` |
-| 1320 | `error: bad escape \h` | `^X\h+Z` |
-| 2537 | `error: bad escape \h` | `^A\h` |
-| 2817 | `error: bad escape \h` | `[\h]` |
-| 2818 | `error: bad escape \h` | `[\h]{3,}` |
-| 2841 | `error: bad escape \h` | `\h+` |
-| 2842 | `error: bad escape \h` | `[\h\x{e000}]+` |
-| 2977 | `error: bad escape \h` | `^X\h+?Z` |
-| 3042 | `error: bad escape \h` | `^([\h\x{9000}\x{9002}\x{9004}][\v\x{9000}\x{9002}\x{9004}\x{9006}\x{9008}][\h\v\x{9000}],)…` |
-| 3188 | `error: bad escape \h` | `.\h{3,4}.` |
-| 3189 | `error: bad escape \h` | `\h*X\h?\H+Y\H?Z` |
-| 3303 | `error: bad escape \h` | `\h+\V?\v{3,4}` |
-| 3305 | `error: bad escape \h` | `\h+\V?\v{3,4}` |
-| 3458 | `error: bad escape \h` | `[\h]` |
-| 3459 | `error: bad escape \h` | `[\h]+` |
+| 1302 | `error: bad escape \h` | `^X\h` |
+| 1304 | `error: bad escape \h` | `^X\h` |
+| 1308 | `error: bad escape \h` | `^X\h+?` |
+| 1314 | `error: bad escape \h` | `^X\h+?Z` |
+| 1316 | `error: bad escape \h` | `^X\h+Z` |
+| 2533 | `error: bad escape \h` | `^A\h` |
+| 2813 | `error: bad escape \h` | `[\h]` |
+| 2814 | `error: bad escape \h` | `[\h]{3,}` |
+| 2837 | `error: bad escape \h` | `\h+` |
+| 2838 | `error: bad escape \h` | `[\h\x{e000}]+` |
+| 2972 | `error: bad escape \h` | `^X\h+?Z` |
+| 3037 | `error: bad escape \h` | `^([\h\x{9000}\x{9002}\x{9004}][\v\x{9000}\x{9002}\x{9004}\x{9006}\x{9008}][\h\v\x{9000}],)…` |
+| 3183 | `error: bad escape \h` | `.\h{3,4}.` |
+| 3184 | `error: bad escape \h` | `\h*X\h?\H+Y\H?Z` |
+| 3298 | `error: bad escape \h` | `\h+\V?\v{3,4}` |
+| 3300 | `error: bad escape \h` | `\h+\V?\v{3,4}` |
+| 3452 | `error: bad escape \h` | `[\h]` |
+| 3453 | `error: bad escape \h` | `[\h]+` |
 | 550 | `error: bad escape \k` | `(?:(?<n>foo)\|(?<n>bar))\k<n>` |
 | 551 | `error: bad escape \k` | `(?<n>A)(?:(?<n>foo)\|(?<n>bar))\k<n>` |
 | 1036 | `error: bad escape \k` | `(?<A>tom\|bon)-\k{A}` |
-| 1237 | `error: bad escape \k` | `\k<A>*(?<A>aa)(?<A>bb)` |
-| 1463 | `error: bad escape \k` | `[\k<1>]` |
-| 3002 | `error: bad escape \k` | `(?:(?<A>ss)\|(?<A>kk)) \k<A>` |
-| 3003 | `error: bad escape \k` | `(?:(?<A>s)\|(?<A>k)) \k<A>{3,}!` |
+| 1236 | `error: bad escape \k` | `\k<A>*(?<A>aa)(?<A>bb)` |
+| 1459 | `error: bad escape \k` | `[\k<1>]` |
+| 2997 | `error: bad escape \k` | `(?:(?<A>ss)\|(?<A>kk)) \k<A>` |
+| 2998 | `error: bad escape \k` | `(?:(?<A>s)\|(?<A>k)) \k<A>{3,}!` |
 | 554 | `error: bad escape \o` | `^A\o{123}B` |
-| 2770 | `error: bad escape \o` | `\o{ 1234 }` |
+| 2766 | `error: bad escape \o` | `\o{ 1234 }` |
 | 1168 | `error: bad escape \u` | `^a\u0041z` |
 | 1169 | `error: bad escape \u` | `^a[m\u0041]z` |
 | 1170 | `error: bad escape \u` | `^a\u041z` |
 | 1172 | `error: bad escape \u` | `^\u{7a}` |
-| 2853 | `error: bad escape \u` | `\u` |
+| 2849 | `error: bad escape \u` | `\u` |
 | 26 | `error: bad escape \x0{` | `A\x0{2,3}Z` |
-| 1267 | `error: bad escape \x0{` | `\x0{ab}` |
-| 3085 | `error: bad escape \x0{` | `A\x0{2,3}Z` |
-| 3097 | `error: bad escape \x0{` | `\x0{ab}` |
+| 1263 | `error: bad escape \x0{` | `\x0{ab}` |
+| 3080 | `error: bad escape \x0{` | `A\x0{2,3}Z` |
+| 3092 | `error: bad escape \x0{` | `\x0{ab}` |
 | 1167 | `error: bad escape \x1z` | `^a\x1z` |
 | 553 | `error: bad escape \xBz` | `^A\xBz` |
-| 1298 | `error: bad escape \xc)` | `(\x0e00\000000\xc)` |
-| 2771 | `error: bad escape \x{ 1234 }` | `\x{ 1234 }` |
+| 1294 | `error: bad escape \xc)` | `(\x0e00\000000\xc)` |
+| 2767 | `error: bad escape \x{ 1234 }` | `\x{ 1234 }` |
 | 2 | `error: bad escape \<U+0081>` | `^\<U+0081>` |
-| 3065 | `error: bad escape \<U+0081>` | `^\<U+0081>` |
-| 2560 | `error: bad escape \á` | `^\á<U+0088>´` |
+| 3060 | `error: bad escape \<U+0081>` | `^\<U+0081>` |
+| 2556 | `error: bad escape \á` | `^\á<U+0088>´` |
 | 211 | `error: bad repetition operator` | `[^a]*+` |
 | 212 | `error: bad repetition operator` | `[^a]?+X` |
 | 213 | `error: bad repetition operator` | `[^a]{2,3}+` |
@@ -547,67 +546,67 @@ passes.
 | 1075 | `error: bad repetition operator` | `X[^a]{2,4}+b` |
 | 1137 | `error: bad repetition operator` | `^(a)*+(\w)` |
 | 1138 | `error: bad repetition operator` | `^(?:a)*+(\w)` |
-| 1199 | `error: bad repetition operator` | `(?:(a)++(?C1)bb\|aa(?C2)b)` |
-| 1372 | `error: bad repetition operator` | `c*+(?<=[bc])` |
-| 1373 | `error: bad repetition operator` | `c++(?<=[bc])` |
-| 1377 | `error: bad repetition operator` | `c*+` |
-| 1406 | `error: bad repetition operator` | `([a-z]++)(*scs:(1)(stx)\|(ne))(.)` |
-| 1407 | `error: bad repetition operator` | `(?<XX>[a-z]++)##(*scan_substring:('XX').*(..)$)\2` |
-| 1408 | `error: bad repetition operator` | `([a-z])([a-z]++)(#+)(*scs:(2)(ab.))` |
-| 1409 | `error: bad repetition operator` | `(?:(?<YYY>[a-z]++)\|(?<YYY>[0-9]++)\|$)(*scan_substring:('YYY')((?<START>.).*\k<START>$))` |
-| 1413 | `error: bad repetition operator` | `([a-z]++)##(*scs:(1)(abc))?!` |
-| 1414 | `error: bad repetition operator` | `([a-z]++)##(*scs:(1)(abc))??(?(2)!\|:)` |
-| 1415 | `error: bad repetition operator` | `([a-z]++)##(*scs:(1)(abc)\|xyz){8}(?(2)!\|:)` |
-| 1416 | `error: bad repetition operator` | `[A-Z]{3}([A-Z]++)#(*scs:(1)(?<=BC)XY)#` |
-| 1417 | `error: bad repetition operator` | `()(\w++)=(*scs:(2)(?=abc))(\w++)` |
-| 1418 | `error: bad repetition operator` | `(\d++)(*scs:(1)\d+\z)(\w+)` |
-| 1419 | `error: bad repetition operator` | `(\d++)(*scs:(1)\d+\Z)(\w+)` |
-| 1420 | `error: bad repetition operator` | `(\d++)(*scs:(1)\d+$)(\w+)` |
-| 1422 | `error: bad repetition operator` | `^(([a-z]([a-z]*+))(*scs:(2).(?=(?1)\|$)\3)\|#){5}` |
-| 1439 | `error: bad repetition operator` | `^([a-z]++)(?:((?6))\|((?7))\|((?8))\|(#))(?(DEFINE)((*scs:(1)abc(*PRUNE)d))((*scs:(1)abc(*COM…` |
-| 1440 | `error: bad repetition operator` | `\b(\w++)(*scs:(1)^)` |
-| 1441 | `error: bad repetition operator` | `(\b\w{3,}+\b)(*scs:(1)\W*+(?:((.)\W*+(?2)\W*+\3\|)\|((.)\W*+(?4)\W*+\5\|\W*+.\W*+))\W*+$)` |
-| 1444 | `error: bad repetition operator` | `^([a-z]++)#(*scs:(1)a\|ab\|abc\|abcd\|abcde\|abcdef\|(abcdefg))\2` |
-| 1445 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)(a+)(*THEN)b\|(a+)(*THEN)c\|(aa))` |
-| 1446 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)((a+)(*THEN)b)\|(a+)(*THEN)c\|(aa))` |
-| 1447 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)((a+)(*THEN)b))?` |
-| 1448 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)(abc\|(a+)(*THEN)b))?` |
-| 1449 | `error: bad repetition operator` | `^(?:(.){20,30}#\|([a-z]++)(*scs:(1)(a+)(*THEN)b){20,30}#\|(.){20,30}!)` |
-| 2566 | `error: bad repetition operator` | `\p{Nd}*+(..)` |
-| 2567 | `error: bad repetition operator` | `\p{Nd}*+(...)` |
-| 2568 | `error: bad repetition operator` | `\p{Nd}*+(....)` |
-| 2569 | `error: bad repetition operator` | `^\pN{3,}+(.)` |
-| 2644 | `error: bad repetition operator` | `[^\p{Any}]*+x` |
-| 2822 | `error: bad repetition operator` | `Xa{2,4}+b` |
-| 2823 | `error: bad repetition operator` | `X\x{123}{2,4}+b` |
-| 2824 | `error: bad repetition operator` | `X\x{123}{2,4}+b` |
-| 2825 | `error: bad repetition operator` | `X\d{2,4}+b` |
-| 2826 | `error: bad repetition operator` | `X\D{2,4}+b` |
-| 2827 | `error: bad repetition operator` | `X\D{2,4}+b` |
-| 2828 | `error: bad repetition operator` | `X[abc]{2,4}+b` |
-| 2829 | `error: bad repetition operator` | `X[abc\x{123}]{2,4}+b` |
-| 2830 | `error: bad repetition operator` | `X[^a]{2,4}+b` |
-| 2831 | `error: bad repetition operator` | `X[^a]{2,4}+b` |
-| 2854 | `error: bad repetition operator` | `\p{Zl}{2,3}+` |
-| 2938 | `error: bad repetition operator` | `\x{3a3}++.` |
-| 3031 | `error: bad repetition operator` | `[\x80-\x{4000}\x90\x{400}-\x{f000}\xa0\x{4000}-\x{10ffff}]++` |
-| 3032 | `error: bad repetition operator` | `[\x80-\x{4000}\x90\x{400}-\x{f000}\xa0\pN\x{4000}-\x{10ffff}]++` |
-| 3033 | `error: bad repetition operator` | `[\x00-\x{4000}\x{2000}-\x{10ffff}]++` |
-| 3216 | `error: bad repetition operator` | `^(?:a)++\w` |
-| 3217 | `error: bad repetition operator` | `^(?:aa\|(?:a)++\w)` |
-| 3218 | `error: bad repetition operator` | `^(?:a)*+\w` |
-| 3219 | `error: bad repetition operator` | `^(a)++\w` |
-| 3220 | `error: bad repetition operator` | `^(a\|)++\w` |
-| 3223 | `error: bad repetition operator` | `(?=abc)++abc` |
-| 3242 | `error: bad repetition operator` | `^(.{4}){2}+abc\|^\w\w.x\w\w\w\wabcd` |
-| 3275 | `error: bad repetition operator` | `(abc)++x` |
-| 3277 | `error: bad repetition operator` | `c*+(?<=[bc])` |
-| 3278 | `error: bad repetition operator` | `c++(?<=[bc])` |
-| 3281 | `error: bad repetition operator` | `c*+` |
-| 3283 | `error: bad repetition operator` | `([a-z]++)(*scs:(1).)` |
-| 3320 | `error: bad repetition operator` | `\p{Nd}*+(..)` |
-| 3321 | `error: bad repetition operator` | `\p{Nd}*+(...)` |
-| 3322 | `error: bad repetition operator` | `\p{Nd}*+(....)` |
+| 1198 | `error: bad repetition operator` | `(?:(a)++(?C1)bb\|aa(?C2)b)` |
+| 1368 | `error: bad repetition operator` | `c*+(?<=[bc])` |
+| 1369 | `error: bad repetition operator` | `c++(?<=[bc])` |
+| 1373 | `error: bad repetition operator` | `c*+` |
+| 1402 | `error: bad repetition operator` | `([a-z]++)(*scs:(1)(stx)\|(ne))(.)` |
+| 1403 | `error: bad repetition operator` | `(?<XX>[a-z]++)##(*scan_substring:('XX').*(..)$)\2` |
+| 1404 | `error: bad repetition operator` | `([a-z])([a-z]++)(#+)(*scs:(2)(ab.))` |
+| 1405 | `error: bad repetition operator` | `(?:(?<YYY>[a-z]++)\|(?<YYY>[0-9]++)\|$)(*scan_substring:('YYY')((?<START>.).*\k<START>$))` |
+| 1409 | `error: bad repetition operator` | `([a-z]++)##(*scs:(1)(abc))?!` |
+| 1410 | `error: bad repetition operator` | `([a-z]++)##(*scs:(1)(abc))??(?(2)!\|:)` |
+| 1411 | `error: bad repetition operator` | `([a-z]++)##(*scs:(1)(abc)\|xyz){8}(?(2)!\|:)` |
+| 1412 | `error: bad repetition operator` | `[A-Z]{3}([A-Z]++)#(*scs:(1)(?<=BC)XY)#` |
+| 1413 | `error: bad repetition operator` | `()(\w++)=(*scs:(2)(?=abc))(\w++)` |
+| 1414 | `error: bad repetition operator` | `(\d++)(*scs:(1)\d+\z)(\w+)` |
+| 1415 | `error: bad repetition operator` | `(\d++)(*scs:(1)\d+\Z)(\w+)` |
+| 1416 | `error: bad repetition operator` | `(\d++)(*scs:(1)\d+$)(\w+)` |
+| 1418 | `error: bad repetition operator` | `^(([a-z]([a-z]*+))(*scs:(2).(?=(?1)\|$)\3)\|#){5}` |
+| 1435 | `error: bad repetition operator` | `^([a-z]++)(?:((?6))\|((?7))\|((?8))\|(#))(?(DEFINE)((*scs:(1)abc(*PRUNE)d))((*scs:(1)abc(*COM…` |
+| 1436 | `error: bad repetition operator` | `\b(\w++)(*scs:(1)^)` |
+| 1437 | `error: bad repetition operator` | `(\b\w{3,}+\b)(*scs:(1)\W*+(?:((.)\W*+(?2)\W*+\3\|)\|((.)\W*+(?4)\W*+\5\|\W*+.\W*+))\W*+$)` |
+| 1440 | `error: bad repetition operator` | `^([a-z]++)#(*scs:(1)a\|ab\|abc\|abcd\|abcde\|abcdef\|(abcdefg))\2` |
+| 1441 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)(a+)(*THEN)b\|(a+)(*THEN)c\|(aa))` |
+| 1442 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)((a+)(*THEN)b)\|(a+)(*THEN)c\|(aa))` |
+| 1443 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)((a+)(*THEN)b))?` |
+| 1444 | `error: bad repetition operator` | `^([a-z]++)(*scs:(1)(abc\|(a+)(*THEN)b))?` |
+| 1445 | `error: bad repetition operator` | `^(?:(.){20,30}#\|([a-z]++)(*scs:(1)(a+)(*THEN)b){20,30}#\|(.){20,30}!)` |
+| 2562 | `error: bad repetition operator` | `\p{Nd}*+(..)` |
+| 2563 | `error: bad repetition operator` | `\p{Nd}*+(...)` |
+| 2564 | `error: bad repetition operator` | `\p{Nd}*+(....)` |
+| 2565 | `error: bad repetition operator` | `^\pN{3,}+(.)` |
+| 2640 | `error: bad repetition operator` | `[^\p{Any}]*+x` |
+| 2818 | `error: bad repetition operator` | `Xa{2,4}+b` |
+| 2819 | `error: bad repetition operator` | `X\x{123}{2,4}+b` |
+| 2820 | `error: bad repetition operator` | `X\x{123}{2,4}+b` |
+| 2821 | `error: bad repetition operator` | `X\d{2,4}+b` |
+| 2822 | `error: bad repetition operator` | `X\D{2,4}+b` |
+| 2823 | `error: bad repetition operator` | `X\D{2,4}+b` |
+| 2824 | `error: bad repetition operator` | `X[abc]{2,4}+b` |
+| 2825 | `error: bad repetition operator` | `X[abc\x{123}]{2,4}+b` |
+| 2826 | `error: bad repetition operator` | `X[^a]{2,4}+b` |
+| 2827 | `error: bad repetition operator` | `X[^a]{2,4}+b` |
+| 2850 | `error: bad repetition operator` | `\p{Zl}{2,3}+` |
+| 2934 | `error: bad repetition operator` | `\x{3a3}++.` |
+| 3026 | `error: bad repetition operator` | `[\x80-\x{4000}\x90\x{400}-\x{f000}\xa0\x{4000}-\x{10ffff}]++` |
+| 3027 | `error: bad repetition operator` | `[\x80-\x{4000}\x90\x{400}-\x{f000}\xa0\pN\x{4000}-\x{10ffff}]++` |
+| 3028 | `error: bad repetition operator` | `[\x00-\x{4000}\x{2000}-\x{10ffff}]++` |
+| 3211 | `error: bad repetition operator` | `^(?:a)++\w` |
+| 3212 | `error: bad repetition operator` | `^(?:aa\|(?:a)++\w)` |
+| 3213 | `error: bad repetition operator` | `^(?:a)*+\w` |
+| 3214 | `error: bad repetition operator` | `^(a)++\w` |
+| 3215 | `error: bad repetition operator` | `^(a\|)++\w` |
+| 3218 | `error: bad repetition operator` | `(?=abc)++abc` |
+| 3237 | `error: bad repetition operator` | `^(.{4}){2}+abc\|^\w\w.x\w\w\w\wabcd` |
+| 3270 | `error: bad repetition operator` | `(abc)++x` |
+| 3272 | `error: bad repetition operator` | `c*+(?<=[bc])` |
+| 3273 | `error: bad repetition operator` | `c++(?<=[bc])` |
+| 3276 | `error: bad repetition operator` | `c*+` |
+| 3278 | `error: bad repetition operator` | `([a-z]++)(*scs:(1).)` |
+| 3315 | `error: bad repetition operator` | `\p{Nd}*+(..)` |
+| 3316 | `error: bad repetition operator` | `\p{Nd}*+(...)` |
+| 3317 | `error: bad repetition operator` | `\p{Nd}*+(....)` |
 | 708 | `error: bad repetition operator at position 131 (line 7, column 25)` | `^<U+000A>(?<re><U+000A># A regular expression is zero or more of these items.<U+000A>  (?:<U+000A>  # An item is one o…` |
 | 50 | `error: look-behind is not supported` | `(?<!bar)foo` |
 | 51 | `error: look-behind is not supported` | `\w{3}(?<!bar)foo` |
@@ -719,91 +718,91 @@ passes.
 | 1083 | `error: look-behind is not supported` | `(?<=abc)123` |
 | 1097 | `error: look-behind is not supported` | `(?<=b(?1)\|zzz)(a)` |
 | 1132 | `error: look-behind is not supported` | `(?<=abc)def` |
-| 1204 | `error: look-behind is not supported` | `(?<=123)(*MARK:xx)abc` |
-| 1238 | `error: look-behind is not supported` | `(?<=abc)(\|def)` |
-| 1293 | `error: look-behind is not supported` | `(?<=((?C)0))` |
-| 1294 | `error: look-behind is not supported` | `([ab])...(?<=\1)z` |
-| 1296 | `error: look-behind is not supported` | `(?<A>[ab])...(?<=\k'A')z` |
-| 1299 | `error: look-behind is not supported` | `(?<=\G.)` |
-| 1358 | `error: look-behind is not supported` | `(?<=(?<=a)b)c.*` |
-| 1359 | `error: look-behind is not supported` | `(?<=ab)c.*` |
-| 1374 | `error: look-behind is not supported` | `(?<=(?=.(?<=x)))` |
-| 1404 | `error: look-behind is not supported` | `(((?<=123?456456\|ABC)))(?<=\2)..` |
-| 1436 | `error: look-behind is not supported` | `(?<=(abc))(def)(*scs:(2)(*scs:(1)(*SKIP)x)).+\|(ef.+)` |
-| 1454 | `error: look-behind is not supported` | `()()()(?<=ab(*scs:(1,2,3))cd)xyz` |
-| 1455 | `error: look-behind is not supported` | `()()()(?<=ab(*ACCEPT)(*scs:(1,2,3))cd\|efg)xyz` |
-| 1470 | `error: look-behind is not supported` | `(?<=abc)(\|DEF)` |
-| 1480 | `error: look-behind is not supported` | `(?<=(a\|(*ACCEPT))(?1)x)` |
-| 2552 | `error: look-behind is not supported` | `(?<=aXb)cd` |
-| 2553 | `error: look-behind is not supported` | `(?<=a\x{100}b)cd` |
-| 2554 | `error: look-behind is not supported` | `(?<=a\x{100000}b)cd` |
-| 2555 | `error: look-behind is not supported` | `(?<=(.))X` |
-| 2556 | `error: look-behind is not supported` | `(?<=a\x{100}{2}b)X` |
-| 2557 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}])X` |
-| 2558 | `error: look-behind is not supported` | `(?<=[Q\x{100}\x{200}])X` |
-| 2559 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}]{3})X` |
-| 2570 | `error: look-behind is not supported` | `(?<=A\p{Nd})XYZ` |
-| 2571 | `error: look-behind is not supported` | `(?<!\pL)XYZ` |
-| 2669 | `error: look-behind is not supported` | `(?<=abc(?=X(*sr:BCY)Z)XBCYZ).` |
-| 2670 | `error: look-behind is not supported` | `(?<=abc(?=X(*sr:BXY)CCC)XBXYCCC).` |
-| 2757 | `error: look-behind is not supported` | `(?<=Ã¡b?c)...` |
-| 2758 | `error: look-behind is not supported` | `(?<=PQR\|Ã¡b?c)...` |
-| 2759 | `error: look-behind is not supported` | `(?<=Ã¡b?c\|PQR)...` |
-| 2760 | `error: look-behind is not supported` | `(?<=PQ\|Ã¡b?c)...` |
-| 2761 | `error: look-behind is not supported` | `(?<=Ã¡b?c\|PQ)...` |
-| 2762 | `error: look-behind is not supported` | `(?<=Ã¡(b?c\|d?Ã¨?Ã¨)f)X.` |
-| 2763 | `error: look-behind is not supported` | `(?<!Ã¡(b?c\|d?Ã¨?Ã¨)f)X.` |
-| 2765 | `error: look-behind is not supported` | `(?<=\d{2,3}\|Ã¡BC).` |
-| 2766 | `error: look-behind is not supported` | `(?<=Ã¡(b?c){3}d)X` |
-| 2767 | `error: look-behind is not supported` | `(?<=Ã¡(b?c){0}d)X` |
-| 2768 | `error: look-behind is not supported` | `(?<=Ã¡?(b?c){0}d)X.` |
-| 2852 | `error: look-behind is not supported` | `(?<!^)ETA` |
-| 2952 | `error: look-behind is not supported` | `(?<=abc)(\|def)` |
-| 2991 | `error: look-behind is not supported` | `(?<=abc(?=X(*sr:BXY)CCC)XBXYCCC).` |
-| 3028 | `error: look-behind is not supported` | `(?<!(\|l ))` |
-| 3058 | `error: look-behind is not supported` | `(?<=abc\|xy)123` |
-| 3059 | `error: look-behind is not supported` | `(?<!abc\|xy)123` |
-| 3062 | `error: look-behind is not supported` | `(?<=foo)bar` |
-| 3098 | `error: look-behind is not supported` | `(?<!bar)foo` |
-| 3099 | `error: look-behind is not supported` | `\w{3}(?<!bar)foo` |
-| 3100 | `error: look-behind is not supported` | `(?<=(foo)a)bar` |
-| 3116 | `error: look-behind is not supported` | `(?<=a(?i)b)(\w\w)c` |
-| 3126 | `error: look-behind is not supported` | `(?<=foo\n)^bar` |
-| 3127 | `error: look-behind is not supported` | `(?<=(?<!foo)bar)baz` |
-| 3131 | `error: look-behind is not supported` | `(?<=a)b` |
-| 3132 | `error: look-behind is not supported` | `(?<!c)b` |
-| 3135 | `error: look-behind is not supported` | `(?<![cd])b` |
-| 3136 | `error: look-behind is not supported` | `(?<![cd])[ab]` |
-| 3137 | `error: look-behind is not supported` | `(?<!(c\|d))[ab]` |
-| 3138 | `error: look-behind is not supported` | `(?<!cd)[ab]` |
-| 3144 | `error: look-behind is not supported` | `$(?<=^(a))` |
-| 3155 | `error: look-behind is not supported` | `(?<=\d{3}(?!999))foo` |
-| 3156 | `error: look-behind is not supported` | `(?<=(?!...999)\d{3})foo` |
-| 3157 | `error: look-behind is not supported` | `(?<=\d{3}(?!999)...)foo` |
-| 3158 | `error: look-behind is not supported` | `(?<=\d{3}...)(?<!999)foo` |
-| 3174 | `error: look-behind is not supported` | `(?<=Z)X.` |
-| 3176 | `error: look-behind is not supported` | `(?<=a\|bbbb)c` |
-| 3179 | `error: look-behind is not supported` | `(?<=C\n)^` |
-| 3205 | `error: look-behind is not supported` | `(?<=abc)123` |
-| 3214 | `error: look-behind is not supported` | `(?<=abc)def` |
-| 3231 | `error: look-behind is not supported` | `(?<=(abc))?xyz` |
-| 3244 | `error: look-behind is not supported` | `(?<=pqr)abc(?=xyz)` |
-| 3264 | `error: look-behind is not supported` | `(?<=abc\|)` |
-| 3265 | `error: look-behind is not supported` | `(?<=\|abc)` |
-| 3271 | `error: look-behind is not supported` | `(?<=pqr)abc(?=xyz)` |
-| 3279 | `error: look-behind is not supported` | `(?<=(?=.(?<=x)))` |
-| 3295 | `error: look-behind is not supported` | `(?<=aXb)cd` |
-| 3296 | `error: look-behind is not supported` | `(?<=a\x{100}b)cd` |
-| 3297 | `error: look-behind is not supported` | `(?<=a\x{100000}b)cd` |
-| 3298 | `error: look-behind is not supported` | `(?<=(.))X` |
-| 3299 | `error: look-behind is not supported` | `(?<=a\x{100}{2}b)X` |
-| 3300 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}])X` |
-| 3301 | `error: look-behind is not supported` | `(?<=[Q\x{100}\x{200}])X` |
-| 3302 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}]{3})X` |
-| 3323 | `error: look-behind is not supported` | `(?<=A\p{Nd})XYZ` |
-| 3324 | `error: look-behind is not supported` | `(?<!\pL)XYZ` |
-| 3391 | `error: look-behind is not supported` | `(?<=\x{100})\x{200}(?=\x{300})` |
-| 1365 | `error: missing >, unterminated name` | `(?<*(.)..\|(.)...)(\1\|\2)` |
+| 1203 | `error: look-behind is not supported` | `(?<=123)(*MARK:xx)abc` |
+| 1237 | `error: look-behind is not supported` | `(?<=abc)(\|def)` |
+| 1289 | `error: look-behind is not supported` | `(?<=((?C)0))` |
+| 1290 | `error: look-behind is not supported` | `([ab])...(?<=\1)z` |
+| 1292 | `error: look-behind is not supported` | `(?<A>[ab])...(?<=\k'A')z` |
+| 1295 | `error: look-behind is not supported` | `(?<=\G.)` |
+| 1354 | `error: look-behind is not supported` | `(?<=(?<=a)b)c.*` |
+| 1355 | `error: look-behind is not supported` | `(?<=ab)c.*` |
+| 1370 | `error: look-behind is not supported` | `(?<=(?=.(?<=x)))` |
+| 1400 | `error: look-behind is not supported` | `(((?<=123?456456\|ABC)))(?<=\2)..` |
+| 1432 | `error: look-behind is not supported` | `(?<=(abc))(def)(*scs:(2)(*scs:(1)(*SKIP)x)).+\|(ef.+)` |
+| 1450 | `error: look-behind is not supported` | `()()()(?<=ab(*scs:(1,2,3))cd)xyz` |
+| 1451 | `error: look-behind is not supported` | `()()()(?<=ab(*ACCEPT)(*scs:(1,2,3))cd\|efg)xyz` |
+| 1466 | `error: look-behind is not supported` | `(?<=abc)(\|DEF)` |
+| 1476 | `error: look-behind is not supported` | `(?<=(a\|(*ACCEPT))(?1)x)` |
+| 2548 | `error: look-behind is not supported` | `(?<=aXb)cd` |
+| 2549 | `error: look-behind is not supported` | `(?<=a\x{100}b)cd` |
+| 2550 | `error: look-behind is not supported` | `(?<=a\x{100000}b)cd` |
+| 2551 | `error: look-behind is not supported` | `(?<=(.))X` |
+| 2552 | `error: look-behind is not supported` | `(?<=a\x{100}{2}b)X` |
+| 2553 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}])X` |
+| 2554 | `error: look-behind is not supported` | `(?<=[Q\x{100}\x{200}])X` |
+| 2555 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}]{3})X` |
+| 2566 | `error: look-behind is not supported` | `(?<=A\p{Nd})XYZ` |
+| 2567 | `error: look-behind is not supported` | `(?<!\pL)XYZ` |
+| 2665 | `error: look-behind is not supported` | `(?<=abc(?=X(*sr:BCY)Z)XBCYZ).` |
+| 2666 | `error: look-behind is not supported` | `(?<=abc(?=X(*sr:BXY)CCC)XBXYCCC).` |
+| 2753 | `error: look-behind is not supported` | `(?<=Ã¡b?c)...` |
+| 2754 | `error: look-behind is not supported` | `(?<=PQR\|Ã¡b?c)...` |
+| 2755 | `error: look-behind is not supported` | `(?<=Ã¡b?c\|PQR)...` |
+| 2756 | `error: look-behind is not supported` | `(?<=PQ\|Ã¡b?c)...` |
+| 2757 | `error: look-behind is not supported` | `(?<=Ã¡b?c\|PQ)...` |
+| 2758 | `error: look-behind is not supported` | `(?<=Ã¡(b?c\|d?Ã¨?Ã¨)f)X.` |
+| 2759 | `error: look-behind is not supported` | `(?<!Ã¡(b?c\|d?Ã¨?Ã¨)f)X.` |
+| 2761 | `error: look-behind is not supported` | `(?<=\d{2,3}\|Ã¡BC).` |
+| 2762 | `error: look-behind is not supported` | `(?<=Ã¡(b?c){3}d)X` |
+| 2763 | `error: look-behind is not supported` | `(?<=Ã¡(b?c){0}d)X` |
+| 2764 | `error: look-behind is not supported` | `(?<=Ã¡?(b?c){0}d)X.` |
+| 2848 | `error: look-behind is not supported` | `(?<!^)ETA` |
+| 2948 | `error: look-behind is not supported` | `(?<=abc)(\|def)` |
+| 2986 | `error: look-behind is not supported` | `(?<=abc(?=X(*sr:BXY)CCC)XBXYCCC).` |
+| 3023 | `error: look-behind is not supported` | `(?<!(\|l ))` |
+| 3053 | `error: look-behind is not supported` | `(?<=abc\|xy)123` |
+| 3054 | `error: look-behind is not supported` | `(?<!abc\|xy)123` |
+| 3057 | `error: look-behind is not supported` | `(?<=foo)bar` |
+| 3093 | `error: look-behind is not supported` | `(?<!bar)foo` |
+| 3094 | `error: look-behind is not supported` | `\w{3}(?<!bar)foo` |
+| 3095 | `error: look-behind is not supported` | `(?<=(foo)a)bar` |
+| 3111 | `error: look-behind is not supported` | `(?<=a(?i)b)(\w\w)c` |
+| 3121 | `error: look-behind is not supported` | `(?<=foo\n)^bar` |
+| 3122 | `error: look-behind is not supported` | `(?<=(?<!foo)bar)baz` |
+| 3126 | `error: look-behind is not supported` | `(?<=a)b` |
+| 3127 | `error: look-behind is not supported` | `(?<!c)b` |
+| 3130 | `error: look-behind is not supported` | `(?<![cd])b` |
+| 3131 | `error: look-behind is not supported` | `(?<![cd])[ab]` |
+| 3132 | `error: look-behind is not supported` | `(?<!(c\|d))[ab]` |
+| 3133 | `error: look-behind is not supported` | `(?<!cd)[ab]` |
+| 3139 | `error: look-behind is not supported` | `$(?<=^(a))` |
+| 3150 | `error: look-behind is not supported` | `(?<=\d{3}(?!999))foo` |
+| 3151 | `error: look-behind is not supported` | `(?<=(?!...999)\d{3})foo` |
+| 3152 | `error: look-behind is not supported` | `(?<=\d{3}(?!999)...)foo` |
+| 3153 | `error: look-behind is not supported` | `(?<=\d{3}...)(?<!999)foo` |
+| 3169 | `error: look-behind is not supported` | `(?<=Z)X.` |
+| 3171 | `error: look-behind is not supported` | `(?<=a\|bbbb)c` |
+| 3174 | `error: look-behind is not supported` | `(?<=C\n)^` |
+| 3200 | `error: look-behind is not supported` | `(?<=abc)123` |
+| 3209 | `error: look-behind is not supported` | `(?<=abc)def` |
+| 3226 | `error: look-behind is not supported` | `(?<=(abc))?xyz` |
+| 3239 | `error: look-behind is not supported` | `(?<=pqr)abc(?=xyz)` |
+| 3259 | `error: look-behind is not supported` | `(?<=abc\|)` |
+| 3260 | `error: look-behind is not supported` | `(?<=\|abc)` |
+| 3266 | `error: look-behind is not supported` | `(?<=pqr)abc(?=xyz)` |
+| 3274 | `error: look-behind is not supported` | `(?<=(?=.(?<=x)))` |
+| 3290 | `error: look-behind is not supported` | `(?<=aXb)cd` |
+| 3291 | `error: look-behind is not supported` | `(?<=a\x{100}b)cd` |
+| 3292 | `error: look-behind is not supported` | `(?<=a\x{100000}b)cd` |
+| 3293 | `error: look-behind is not supported` | `(?<=(.))X` |
+| 3294 | `error: look-behind is not supported` | `(?<=a\x{100}{2}b)X` |
+| 3295 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}])X` |
+| 3296 | `error: look-behind is not supported` | `(?<=[Q\x{100}\x{200}])X` |
+| 3297 | `error: look-behind is not supported` | `(?<=[\x{100}\x{200}]{3})X` |
+| 3318 | `error: look-behind is not supported` | `(?<=A\p{Nd})XYZ` |
+| 3319 | `error: look-behind is not supported` | `(?<!\pL)XYZ` |
+| 3386 | `error: look-behind is not supported` | `(?<=\x{100})\x{200}(?=\x{300})` |
+| 1361 | `error: missing >, unterminated name` | `(?<*(.)..\|(.)...)(\1\|\2)` |
 | 702 | `error: missing flag` | `(A)(?-1)(?+1)(B)` |
 | 704 | `error: missing flag` | `(A)((?-2)B)` |
 | 1031 | `error: missing flag` | `(ab\|c)(?-1)` |
@@ -1034,160 +1033,159 @@ passes.
 | 1180 | `error: nothing to repeat` | `(?=(*:x))(?>(*:y)q\|)` |
 | 1181 | `error: nothing to repeat` | `(?=a(*:x))(?!a(*:y)c)` |
 | 1182 | `error: nothing to repeat` | `(?=a(*:x))(?=a(*:y)c\|)` |
-| 1207 | `error: nothing to repeat` | `aaaaa(*COMMIT)(*PRUNE)b\|a+c` |
-| 1208 | `error: nothing to repeat` | `(?!a(*COMMIT)b)ac\|ad` |
-| 1209 | `error: nothing to repeat` | `^(?!a(*THEN)b\|ac)..` |
-| 1210 | `error: nothing to repeat` | `^(?=a(*THEN)b\|ac)` |
-| 1211 | `error: nothing to repeat` | `\A.*?(?:a\|b(*THEN)c)` |
-| 1212 | `error: nothing to repeat` | `\A.*?(?:a\|b(*THEN)c)++` |
-| 1213 | `error: nothing to repeat` | `\A.*?(?:a\|b(*THEN)c\|d)` |
-| 1214 | `error: nothing to repeat` | `(?:(a(*MARK:X)a+(*SKIP:X)b)){0}(?:(?1)\|aac)` |
-| 1215 | `error: nothing to repeat` | `\A.*?(a\|b(*THEN)c)` |
-| 1216 | `error: nothing to repeat` | `^(A(*THEN)B\|A(*THEN)D)` |
-| 1217 | `error: nothing to repeat` | `(?!b(*THEN)a)bn\|bnn` |
-| 1219 | `error: nothing to repeat` | `(?=b(*THEN)a\|)bn\|bnn` |
-| 1230 | `error: nothing to repeat` | `(*NOTEMPTY)a*?b*?` |
-| 1231 | `error: nothing to repeat` | `(*NOTEMPTY_ATSTART)a*?b*?` |
+| 1206 | `error: nothing to repeat` | `aaaaa(*COMMIT)(*PRUNE)b\|a+c` |
+| 1207 | `error: nothing to repeat` | `(?!a(*COMMIT)b)ac\|ad` |
+| 1208 | `error: nothing to repeat` | `^(?!a(*THEN)b\|ac)..` |
+| 1209 | `error: nothing to repeat` | `^(?=a(*THEN)b\|ac)` |
+| 1210 | `error: nothing to repeat` | `\A.*?(?:a\|b(*THEN)c)` |
+| 1211 | `error: nothing to repeat` | `\A.*?(?:a\|b(*THEN)c)++` |
+| 1212 | `error: nothing to repeat` | `\A.*?(?:a\|b(*THEN)c\|d)` |
+| 1213 | `error: nothing to repeat` | `(?:(a(*MARK:X)a+(*SKIP:X)b)){0}(?:(?1)\|aac)` |
+| 1214 | `error: nothing to repeat` | `\A.*?(a\|b(*THEN)c)` |
+| 1215 | `error: nothing to repeat` | `^(A(*THEN)B\|A(*THEN)D)` |
+| 1216 | `error: nothing to repeat` | `(?!b(*THEN)a)bn\|bnn` |
+| 1218 | `error: nothing to repeat` | `(?=b(*THEN)a\|)bn\|bnn` |
+| 1229 | `error: nothing to repeat` | `(*NOTEMPTY)a*?b*?` |
+| 1230 | `error: nothing to repeat` | `(*NOTEMPTY_ATSTART)a*?b*?` |
+| 1238 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
 | 1239 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
 | 1240 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
-| 1241 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
+| 1241 | `error: nothing to repeat` | `(*:pear)apple` |
 | 1242 | `error: nothing to repeat` | `(*:pear)apple` |
 | 1243 | `error: nothing to repeat` | `(*:pear)apple` |
-| 1244 | `error: nothing to repeat` | `(*:pear)apple` |
+| 1244 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
 | 1245 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
 | 1246 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
-| 1247 | `error: nothing to repeat` | `(*:pear)apple\|(*:orange)lemon\|(*:strawberry)blackberry` |
-| 1248 | `error: nothing to repeat` | `(*:pear)apple` |
-| 1249 | `error: nothing to repeat` | `(*NO_DOTSTAR_ANCHOR)(?s).*\d` |
-| 1269 | `error: nothing to repeat` | `.*?a(*PRUNE)b` |
-| 1270 | `error: nothing to repeat` | `.*?a(*PRUNE)b` |
-| 1271 | `error: nothing to repeat` | `^a(*PRUNE)b` |
-| 1272 | `error: nothing to repeat` | `.*?a(*SKIP)b` |
-| 1274 | `error: nothing to repeat` | `((*MARK:A))++a(*SKIP:B)b` |
-| 1275 | `error: nothing to repeat` | `(^aa(*MARK:X)a(*SKIP:X)c\|(?!^)a+b)` |
-| 1276 | `error: nothing to repeat` | `(^aa(*MARK:X)a(*SKIP:Y)c\|(?!^)a+b)` |
-| 1277 | `error: nothing to repeat` | `(^aa(*MARK:Y)a(*SKIP:X)c\|(?!^)a+b)` |
-| 1278 | `error: nothing to repeat` | `(^aa(*MARK:X)a(*SKIP:XX)c\|(?!^)a+b)` |
-| 1279 | `error: nothing to repeat` | `(^aa(*MARK:XX)a(*SKIP:X)c\|(?!^)a+b)` |
-| 1280 | `error: nothing to repeat` | `(*:ab\t(d\)c)xxx` |
-| 1281 | `error: nothing to repeat` | `(*:A\Qxx)x\EB)x` |
-| 1282 | `error: nothing to repeat` | `(*:A\ExxxB)x` |
-| 1291 | `error: nothing to repeat` | `(*MARK:A\x00b)` |
-| 1292 | `error: nothing to repeat` | `(*MARK:A\x00b)` |
-| 1304 | `error: nothing to repeat` | `(a(*MARK:m)(*ACCEPT)){0}(?1)` |
-| 1314 | `error: nothing to repeat` | `(*CRLF)^X.+?Z` |
-| 1316 | `error: nothing to repeat` | `(*BSR_ANYCRLF)^X\R+?Z` |
-| 1322 | `error: nothing to repeat` | `^(X(*THEN)Y\|AB){0}(?1)` |
-| 1328 | `error: nothing to repeat` | `(?=(a)(*ACCEPT))(?=(?C1)b)` |
-| 1332 | `error: nothing to repeat` | `(?!aa(*SKIP)x)(?C1).` |
-| 1333 | `error: nothing to repeat` | `^(*MARK:A)(?C1)a` |
-| 1337 | `error: nothing to repeat` | `(*NO_JIT)a+(?C'XXX')b` |
-| 1342 | `error: nothing to repeat` | `a(*PRUNE:X)bc\|qq` |
-| 1343 | `error: nothing to repeat` | `a(*THEN:X)bc\|qq` |
-| 1354 | `error: nothing to repeat` | `a(?:(*ACCEPT))??bc` |
-| 1355 | `error: nothing to repeat` | `a(*ACCEPT)??bc` |
-| 1356 | `error: nothing to repeat` | `a(*ACCEPT:XX)??bc` |
-| 1357 | `error: nothing to repeat` | `(A(*ACCEPT)??B)C` |
-| 1360 | `error: nothing to repeat` | `\A(*pla:.*\b(\w++))(?>.*?\b\1\b){3}` |
-| 1361 | `error: nothing to repeat` | `\A(*napla:.*\b(\w++))(?>.*?\b\1\b){3}` |
-| 1363 | `error: nothing to repeat` | `(*plb:(.)..\|(.)...)(\1\|\2)` |
-| 1364 | `error: nothing to repeat` | `(*naplb:(.)..\|(.)...)(\1\|\2)` |
-| 1366 | `error: nothing to repeat` | `(*non_atomic_positive_lookahead:ab)` |
-| 1367 | `error: nothing to repeat` | `(*napla:a\|(.)(*ACCEPT)zz)\1..` |
-| 1368 | `error: nothing to repeat` | `(*napla:a(*ACCEPT)zz\|(.))\1..` |
-| 1369 | `error: nothing to repeat` | `(*napla:a\|(*COMMIT)(.))\1\1` |
-| 1370 | `error: nothing to repeat` | `(*napla:a\|(.))\1\1` |
-| 1371 | `error: nothing to repeat` | `(*naplb:ab?c\|PQ)...` |
-| 1387 | `error: nothing to repeat` | `(?=.{10}(.))(*scs:(1)(?2))x(\K){0}` |
-| 1399 | `error: nothing to repeat` | `a?(?=b(*COMMIT)c\|)d` |
-| 1400 | `error: nothing to repeat` | `(?=b(*COMMIT)c\|)d` |
-| 1401 | `error: nothing to repeat` | `a?(?=b(*COMMIT)c\|)d` |
-| 1402 | `error: nothing to repeat` | `(?=b(*COMMIT)c\|)d` |
-| 1410 | `error: nothing to repeat` | `([a-zA-Z]+)(*scs:(1).*?(?<ABC>[A-Z]+)(*scan_substring:('ABC').*(.)\3))#+` |
-| 1411 | `error: nothing to repeat` | `([a-zA-Z]+)(*scs:(1)(xy\|ab(*ACCEPT)cd))` |
-| 1412 | `error: nothing to repeat` | `(?<AA>[a-zA-Z]+)(*scs:('AA')(ab(*ACCEPT)cd\|xy))` |
-| 1421 | `error: nothing to repeat` | `([a-z]{2})[a-z](*scs:(1)(.*?))\2$` |
-| 1423 | `error: nothing to repeat` | `(*scs:(1)a)(a)\|x` |
-| 1424 | `error: nothing to repeat` | `(*scs:(<GOOD_NAME>)a)(?<GOOD_NAME>a)(?<GOOD_NAME>b)(?<GOOD_NAME>c)(?<GOOD_NAME>d)\|x` |
-| 1425 | `error: nothing to repeat` | `(*scs:(1)a)?(a)` |
-| 1426 | `error: nothing to repeat` | `(*scs:(1)a)??(a)` |
-| 1428 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*PRUNE)x)).+\|(.+)` |
-| 1429 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*PRUNE:markstr)x)).+\|(.+)` |
-| 1430 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*PRUNE:markstr))).+\|(.+)` |
-| 1431 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*COMMIT)x)).+\|(.+)` |
-| 1432 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*COMMIT:markstr)x)).+\|(.+)` |
-| 1433 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*COMMIT:markstr))).+\|(.+)` |
-| 1434 | `error: nothing to repeat` | `(abc)(def)(*scs:(1)(*scs:(2)de(*SKIP)x)).+\|(.+)` |
-| 1435 | `error: nothing to repeat` | `(abc)(def)(*scs:(2)(*scs:(1)(*SKIP)x)).+\|(.+)` |
-| 1437 | `error: nothing to repeat` | `(abc)(def)(*scs:(2)(?:(*scs:(1)abc(*SKIP:notfound)x\|abcd\|(abc)))).+` |
-| 1438 | `error: nothing to repeat` | `(abc)(def)(*MARK:markstr)(*scs:(2)(?:(*scs:(1)abc(*SKIP:markstr)x))).+\|(.+)` |
-| 1443 | `error: nothing to repeat` | `(xyz)(abc)(*scs:(-1)abc)(*scs:(-2)\1)` |
-| 1450 | `error: nothing to repeat` | `(?:(abc)\|(?<PP>def)\|ghi)(*scs:(1,'PP').(.))` |
-| 1452 | `error: nothing to repeat` | `f(?:(*scs:(+1,+2)(?<=(.)))\|()){16}` |
-| 1453 | `error: nothing to repeat` | `(?<AA>a)(*scan_substring:(1,'AA',1,<AA>)a)b` |
-| 1456 | `error: nothing to repeat` | `(a)(*scs:(1)a(*ACCEPT))bbb` |
-| 1457 | `error: nothing to repeat` | `(a)(b+)(*scs:(1)a(*ACCEPT))(\2)` |
-| 1471 | `error: nothing to repeat` | `(*:pear)apple` |
-| 1472 | `error: nothing to repeat` | `(*:pear)apple` |
-| 1476 | `error: nothing to repeat` | `(?=(a\|(*ACCEPT))(?1)x)` |
-| 1477 | `error: nothing to repeat` | `(?=(()\|(*ACCEPT))(?1)x)` |
-| 1478 | `error: nothing to repeat` | `(?=(a\|(*ACCEPT))(?1)x)a` |
-| 1479 | `error: nothing to repeat` | `^(?!(a\|(*ACCEPT))(?1)x)` |
-| 1485 | `error: nothing to repeat` | `(?=(b\|(*ACCEPT)))(?1)x` |
-| 1495 | `error: nothing to repeat` | `(?=(a\|(*ACCEPT)))(?1)b` |
-| 1496 | `error: nothing to repeat` | `a(*ACCEPT)x` |
-| 1498 | `error: nothing to repeat` | `(?=a(*ACCEPT)x)ab` |
-| 1499 | `error: nothing to repeat` | `(?!a(*ACCEPT)x)ab` |
-| 1514 | `error: nothing to repeat` | `(?=(a)(*ACCEPT)b)(?C1)` |
-| 1516 | `error: nothing to repeat` | `(a)(*scs:(1)(a)(*ACCEPT)x)(?C1)` |
-| 2563 | `error: nothing to repeat` | `a(*:a\x{1234}b)` |
-| 2564 | `error: nothing to repeat` | `a(*:aÂ£b)` |
-| 2658 | `error: nothing to repeat` | `^(*script_run:.{4})` |
-| 2659 | `error: nothing to repeat` | `^(*sr:.{4}\|..)` |
-| 2660 | `error: nothing to repeat` | `^(*atomic_script_run:.{4}\|..)` |
-| 2661 | `error: nothing to repeat` | `^(*asr:.*)` |
-| 2663 | `error: nothing to repeat` | `^(*sr:.*)` |
-| 2664 | `error: nothing to repeat` | `^(*sr:\x{2e80}*)` |
-| 2665 | `error: nothing to repeat` | `^(*sr:\x{2e80}*)\x{2e80}` |
-| 2666 | `error: nothing to repeat` | `^(*sr:.*)Test` |
-| 2667 | `error: nothing to repeat` | `^(*sr:(.{2})){2}` |
-| 2668 | `error: nothing to repeat` | `^(*sr:\S*)` |
-| 2671 | `error: nothing to repeat` | `^(*sr:\S*)` |
-| 2672 | `error: nothing to repeat` | `^(*sr:A\|)*BCD` |
-| 2673 | `error: nothing to repeat` | `^(*sr:.*(*ACCEPT)ZZ)` |
-| 2954 | `error: nothing to repeat` | `(*:a\x{12345}b\t(d\)c)xxx` |
-| 2973 | `error: nothing to repeat` | `(*CRLF)^X.+?Z` |
-| 2975 | `error: nothing to repeat` | `(*BSR_ANYCRLF)^X\R+?Z` |
-| 2988 | `error: nothing to repeat` | `(*: Aâ<U+0080><U+008E>Bâ<U+0080>¨C)abc` |
-| 2989 | `error: nothing to repeat` | `^(*sr:.*)` |
-| 2990 | `error: nothing to repeat` | `^(*sr:.*(*ACCEPT))` |
-| 2992 | `error: nothing to repeat` | `^(*sr:.{4})` |
-| 2993 | `error: nothing to repeat` | `^(*sr:.{4})` |
-| 3005 | `error: nothing to repeat` | `(*TURKISH_CASING)(.) \1` |
-| 3027 | `error: nothing to repeat` | `(*UCP)(*UTF)[[:alnum:]](?aP:[[:alnum:]])[[:alnum:]]` |
-| 3199 | `error: nothing to repeat` | `Z(*F)` |
-| 3201 | `error: nothing to repeat` | `Z(*F)Q\|ZXY` |
-| 3202 | `error: nothing to repeat` | `Z(?:(*F)Q\|XY)` |
-| 3203 | `error: nothing to repeat` | `Z(*F)Q\|Z(*F)XY` |
-| 3209 | `error: nothing to repeat` | `^(?!a(*SKIP)b)` |
-| 3210 | `error: nothing to repeat` | `^(?=a(*SKIP)b\|ac)` |
-| 3211 | `error: nothing to repeat` | `^(?=a(*THEN)b\|ac)` |
-| 3212 | `error: nothing to repeat` | `^(?=a(*PRUNE)b)` |
-| 3246 | `error: nothing to repeat` | `(*NOTEMPTY)a*?b*?` |
-| 3247 | `error: nothing to repeat` | `(*NOTEMPTY_ATSTART)a*?b*?` |
-| 3259 | `error: nothing to repeat` | `(*LIMIT_HEAP=50000)^((.)(?1)\|.)$` |
-| 3261 | `error: nothing to repeat` | `(*NUL)^.*` |
-| 3262 | `error: nothing to repeat` | `(*NUL)^.*` |
-| 3263 | `error: nothing to repeat` | `(*NUL)^X\NY` |
-| 3448 | `error: nothing to repeat` | `(*UCP)(*UTF)[[:alnum:]](?aP:[[:alnum:]])[[:alnum:]]` |
-| 3460 | `error: nothing to repeat` | `(*:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456…` |
-| 3461 | `error: nothing to repeat` | `(*:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456…` |
-| 1283 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
-| 1284 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
-| 1285 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
-| 1286 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
-| 1287 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*:A<U+000A>B)x` |
-| 1301 | `error: nothing to repeat at position 18 (line 2, column 14)` | `^(?:<U+000A>(?:A\| (?:B\|B(*ACCEPT)) (?<=(.)) D)<U+000A>(Z)<U+000A>)+$` |
+| 1247 | `error: nothing to repeat` | `(*:pear)apple` |
+| 1265 | `error: nothing to repeat` | `.*?a(*PRUNE)b` |
+| 1266 | `error: nothing to repeat` | `.*?a(*PRUNE)b` |
+| 1267 | `error: nothing to repeat` | `^a(*PRUNE)b` |
+| 1268 | `error: nothing to repeat` | `.*?a(*SKIP)b` |
+| 1270 | `error: nothing to repeat` | `((*MARK:A))++a(*SKIP:B)b` |
+| 1271 | `error: nothing to repeat` | `(^aa(*MARK:X)a(*SKIP:X)c\|(?!^)a+b)` |
+| 1272 | `error: nothing to repeat` | `(^aa(*MARK:X)a(*SKIP:Y)c\|(?!^)a+b)` |
+| 1273 | `error: nothing to repeat` | `(^aa(*MARK:Y)a(*SKIP:X)c\|(?!^)a+b)` |
+| 1274 | `error: nothing to repeat` | `(^aa(*MARK:X)a(*SKIP:XX)c\|(?!^)a+b)` |
+| 1275 | `error: nothing to repeat` | `(^aa(*MARK:XX)a(*SKIP:X)c\|(?!^)a+b)` |
+| 1276 | `error: nothing to repeat` | `(*:ab\t(d\)c)xxx` |
+| 1277 | `error: nothing to repeat` | `(*:A\Qxx)x\EB)x` |
+| 1278 | `error: nothing to repeat` | `(*:A\ExxxB)x` |
+| 1287 | `error: nothing to repeat` | `(*MARK:A\x00b)` |
+| 1288 | `error: nothing to repeat` | `(*MARK:A\x00b)` |
+| 1300 | `error: nothing to repeat` | `(a(*MARK:m)(*ACCEPT)){0}(?1)` |
+| 1310 | `error: nothing to repeat` | `(*CRLF)^X.+?Z` |
+| 1312 | `error: nothing to repeat` | `(*BSR_ANYCRLF)^X\R+?Z` |
+| 1318 | `error: nothing to repeat` | `^(X(*THEN)Y\|AB){0}(?1)` |
+| 1324 | `error: nothing to repeat` | `(?=(a)(*ACCEPT))(?=(?C1)b)` |
+| 1328 | `error: nothing to repeat` | `(?!aa(*SKIP)x)(?C1).` |
+| 1329 | `error: nothing to repeat` | `^(*MARK:A)(?C1)a` |
+| 1333 | `error: nothing to repeat` | `(*NO_JIT)a+(?C'XXX')b` |
+| 1338 | `error: nothing to repeat` | `a(*PRUNE:X)bc\|qq` |
+| 1339 | `error: nothing to repeat` | `a(*THEN:X)bc\|qq` |
+| 1350 | `error: nothing to repeat` | `a(?:(*ACCEPT))??bc` |
+| 1351 | `error: nothing to repeat` | `a(*ACCEPT)??bc` |
+| 1352 | `error: nothing to repeat` | `a(*ACCEPT:XX)??bc` |
+| 1353 | `error: nothing to repeat` | `(A(*ACCEPT)??B)C` |
+| 1356 | `error: nothing to repeat` | `\A(*pla:.*\b(\w++))(?>.*?\b\1\b){3}` |
+| 1357 | `error: nothing to repeat` | `\A(*napla:.*\b(\w++))(?>.*?\b\1\b){3}` |
+| 1359 | `error: nothing to repeat` | `(*plb:(.)..\|(.)...)(\1\|\2)` |
+| 1360 | `error: nothing to repeat` | `(*naplb:(.)..\|(.)...)(\1\|\2)` |
+| 1362 | `error: nothing to repeat` | `(*non_atomic_positive_lookahead:ab)` |
+| 1363 | `error: nothing to repeat` | `(*napla:a\|(.)(*ACCEPT)zz)\1..` |
+| 1364 | `error: nothing to repeat` | `(*napla:a(*ACCEPT)zz\|(.))\1..` |
+| 1365 | `error: nothing to repeat` | `(*napla:a\|(*COMMIT)(.))\1\1` |
+| 1366 | `error: nothing to repeat` | `(*napla:a\|(.))\1\1` |
+| 1367 | `error: nothing to repeat` | `(*naplb:ab?c\|PQ)...` |
+| 1383 | `error: nothing to repeat` | `(?=.{10}(.))(*scs:(1)(?2))x(\K){0}` |
+| 1395 | `error: nothing to repeat` | `a?(?=b(*COMMIT)c\|)d` |
+| 1396 | `error: nothing to repeat` | `(?=b(*COMMIT)c\|)d` |
+| 1397 | `error: nothing to repeat` | `a?(?=b(*COMMIT)c\|)d` |
+| 1398 | `error: nothing to repeat` | `(?=b(*COMMIT)c\|)d` |
+| 1406 | `error: nothing to repeat` | `([a-zA-Z]+)(*scs:(1).*?(?<ABC>[A-Z]+)(*scan_substring:('ABC').*(.)\3))#+` |
+| 1407 | `error: nothing to repeat` | `([a-zA-Z]+)(*scs:(1)(xy\|ab(*ACCEPT)cd))` |
+| 1408 | `error: nothing to repeat` | `(?<AA>[a-zA-Z]+)(*scs:('AA')(ab(*ACCEPT)cd\|xy))` |
+| 1417 | `error: nothing to repeat` | `([a-z]{2})[a-z](*scs:(1)(.*?))\2$` |
+| 1419 | `error: nothing to repeat` | `(*scs:(1)a)(a)\|x` |
+| 1420 | `error: nothing to repeat` | `(*scs:(<GOOD_NAME>)a)(?<GOOD_NAME>a)(?<GOOD_NAME>b)(?<GOOD_NAME>c)(?<GOOD_NAME>d)\|x` |
+| 1421 | `error: nothing to repeat` | `(*scs:(1)a)?(a)` |
+| 1422 | `error: nothing to repeat` | `(*scs:(1)a)??(a)` |
+| 1424 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*PRUNE)x)).+\|(.+)` |
+| 1425 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*PRUNE:markstr)x)).+\|(.+)` |
+| 1426 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*PRUNE:markstr))).+\|(.+)` |
+| 1427 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*COMMIT)x)).+\|(.+)` |
+| 1428 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*COMMIT:markstr)x)).+\|(.+)` |
+| 1429 | `error: nothing to repeat` | `(a)(b)(*scs:(2)(*scs:(1)a(*COMMIT:markstr))).+\|(.+)` |
+| 1430 | `error: nothing to repeat` | `(abc)(def)(*scs:(1)(*scs:(2)de(*SKIP)x)).+\|(.+)` |
+| 1431 | `error: nothing to repeat` | `(abc)(def)(*scs:(2)(*scs:(1)(*SKIP)x)).+\|(.+)` |
+| 1433 | `error: nothing to repeat` | `(abc)(def)(*scs:(2)(?:(*scs:(1)abc(*SKIP:notfound)x\|abcd\|(abc)))).+` |
+| 1434 | `error: nothing to repeat` | `(abc)(def)(*MARK:markstr)(*scs:(2)(?:(*scs:(1)abc(*SKIP:markstr)x))).+\|(.+)` |
+| 1439 | `error: nothing to repeat` | `(xyz)(abc)(*scs:(-1)abc)(*scs:(-2)\1)` |
+| 1446 | `error: nothing to repeat` | `(?:(abc)\|(?<PP>def)\|ghi)(*scs:(1,'PP').(.))` |
+| 1448 | `error: nothing to repeat` | `f(?:(*scs:(+1,+2)(?<=(.)))\|()){16}` |
+| 1449 | `error: nothing to repeat` | `(?<AA>a)(*scan_substring:(1,'AA',1,<AA>)a)b` |
+| 1452 | `error: nothing to repeat` | `(a)(*scs:(1)a(*ACCEPT))bbb` |
+| 1453 | `error: nothing to repeat` | `(a)(b+)(*scs:(1)a(*ACCEPT))(\2)` |
+| 1467 | `error: nothing to repeat` | `(*:pear)apple` |
+| 1468 | `error: nothing to repeat` | `(*:pear)apple` |
+| 1472 | `error: nothing to repeat` | `(?=(a\|(*ACCEPT))(?1)x)` |
+| 1473 | `error: nothing to repeat` | `(?=(()\|(*ACCEPT))(?1)x)` |
+| 1474 | `error: nothing to repeat` | `(?=(a\|(*ACCEPT))(?1)x)a` |
+| 1475 | `error: nothing to repeat` | `^(?!(a\|(*ACCEPT))(?1)x)` |
+| 1481 | `error: nothing to repeat` | `(?=(b\|(*ACCEPT)))(?1)x` |
+| 1491 | `error: nothing to repeat` | `(?=(a\|(*ACCEPT)))(?1)b` |
+| 1492 | `error: nothing to repeat` | `a(*ACCEPT)x` |
+| 1494 | `error: nothing to repeat` | `(?=a(*ACCEPT)x)ab` |
+| 1495 | `error: nothing to repeat` | `(?!a(*ACCEPT)x)ab` |
+| 1510 | `error: nothing to repeat` | `(?=(a)(*ACCEPT)b)(?C1)` |
+| 1512 | `error: nothing to repeat` | `(a)(*scs:(1)(a)(*ACCEPT)x)(?C1)` |
+| 2559 | `error: nothing to repeat` | `a(*:a\x{1234}b)` |
+| 2560 | `error: nothing to repeat` | `a(*:aÂ£b)` |
+| 2654 | `error: nothing to repeat` | `^(*script_run:.{4})` |
+| 2655 | `error: nothing to repeat` | `^(*sr:.{4}\|..)` |
+| 2656 | `error: nothing to repeat` | `^(*atomic_script_run:.{4}\|..)` |
+| 2657 | `error: nothing to repeat` | `^(*asr:.*)` |
+| 2659 | `error: nothing to repeat` | `^(*sr:.*)` |
+| 2660 | `error: nothing to repeat` | `^(*sr:\x{2e80}*)` |
+| 2661 | `error: nothing to repeat` | `^(*sr:\x{2e80}*)\x{2e80}` |
+| 2662 | `error: nothing to repeat` | `^(*sr:.*)Test` |
+| 2663 | `error: nothing to repeat` | `^(*sr:(.{2})){2}` |
+| 2664 | `error: nothing to repeat` | `^(*sr:\S*)` |
+| 2667 | `error: nothing to repeat` | `^(*sr:\S*)` |
+| 2668 | `error: nothing to repeat` | `^(*sr:A\|)*BCD` |
+| 2669 | `error: nothing to repeat` | `^(*sr:.*(*ACCEPT)ZZ)` |
+| 2949 | `error: nothing to repeat` | `(*:a\x{12345}b\t(d\)c)xxx` |
+| 2968 | `error: nothing to repeat` | `(*CRLF)^X.+?Z` |
+| 2970 | `error: nothing to repeat` | `(*BSR_ANYCRLF)^X\R+?Z` |
+| 2983 | `error: nothing to repeat` | `(*: Aâ<U+0080><U+008E>Bâ<U+0080>¨C)abc` |
+| 2984 | `error: nothing to repeat` | `^(*sr:.*)` |
+| 2985 | `error: nothing to repeat` | `^(*sr:.*(*ACCEPT))` |
+| 2987 | `error: nothing to repeat` | `^(*sr:.{4})` |
+| 2988 | `error: nothing to repeat` | `^(*sr:.{4})` |
+| 3000 | `error: nothing to repeat` | `(*TURKISH_CASING)(.) \1` |
+| 3022 | `error: nothing to repeat` | `(*UCP)(*UTF)[[:alnum:]](?aP:[[:alnum:]])[[:alnum:]]` |
+| 3194 | `error: nothing to repeat` | `Z(*F)` |
+| 3196 | `error: nothing to repeat` | `Z(*F)Q\|ZXY` |
+| 3197 | `error: nothing to repeat` | `Z(?:(*F)Q\|XY)` |
+| 3198 | `error: nothing to repeat` | `Z(*F)Q\|Z(*F)XY` |
+| 3204 | `error: nothing to repeat` | `^(?!a(*SKIP)b)` |
+| 3205 | `error: nothing to repeat` | `^(?=a(*SKIP)b\|ac)` |
+| 3206 | `error: nothing to repeat` | `^(?=a(*THEN)b\|ac)` |
+| 3207 | `error: nothing to repeat` | `^(?=a(*PRUNE)b)` |
+| 3241 | `error: nothing to repeat` | `(*NOTEMPTY)a*?b*?` |
+| 3242 | `error: nothing to repeat` | `(*NOTEMPTY_ATSTART)a*?b*?` |
+| 3254 | `error: nothing to repeat` | `(*LIMIT_HEAP=50000)^((.)(?1)\|.)$` |
+| 3256 | `error: nothing to repeat` | `(*NUL)^.*` |
+| 3257 | `error: nothing to repeat` | `(*NUL)^.*` |
+| 3258 | `error: nothing to repeat` | `(*NUL)^X\NY` |
+| 3443 | `error: nothing to repeat` | `(*UCP)(*UTF)[[:alnum:]](?aP:[[:alnum:]])[[:alnum:]]` |
+| 3454 | `error: nothing to repeat` | `(*:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456…` |
+| 3455 | `error: nothing to repeat` | `(*:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456…` |
+| 1279 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
+| 1280 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
+| 1281 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
+| 1282 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*: A \ and #comment<U+000A>     \ B)x` |
+| 1283 | `error: nothing to repeat at position 1 (line 1, column 2)` | `(*:A<U+000A>B)x` |
+| 1297 | `error: nothing to repeat at position 18 (line 2, column 14)` | `^(?:<U+000A>(?:A\| (?:B\|B(*ACCEPT)) (?<=(.)) D)<U+000A>(Z)<U+000A>)+$` |
 | 392 | `error: nothing to repeat at position 2 (line 1, column 3)` | `a(*:any <U+000A>name)` |
 | 590 | `error: nothing to repeat at position 3 (line 1, column 4)` | `x (*MARK:ab cd # comment<U+000A>ef) x` |
 | 22 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!^)abc` |
@@ -1195,1289 +1193,1289 @@ passes.
 | 47 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!\A)x` |
 | 152 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!\A)x` |
 | 153 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!^)x` |
-| 3081 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!^)abc` |
-| 3082 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?=^)abc` |
-| 3096 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!\A)x` |
-| 3162 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!\A)x` |
-| 3163 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!^)x` |
+| 3076 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!^)abc` |
+| 3077 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?=^)abc` |
+| 3091 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!\A)x` |
+| 3157 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!\A)x` |
+| 3158 | `error: start anchor or word boundary inside look-ahead is not supported` | `(?!^)x` |
 | 24 | `error: unbalanced parenthesis at position 2855 (line 52, column 1)` | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x80-\xff]  \|  \( (?:  [^\\\x80-…` |
-| 3083 | `error: unbalanced parenthesis at position 2855 (line 52, column 1)` | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x80-\xff]  \|  \( (?:  [^\\\x80-…` |
+| 3078 | `error: unbalanced parenthesis at position 2855 (line 52, column 1)` | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x80-\xff]  \|  \( (?:  [^\\\x80-…` |
 | 25 | `error: unbalanced parenthesis at position 7457 (line 170, column 1)` | `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(                              #  (<U+000A>[^…` |
-| 3084 | `error: unbalanced parenthesis at position 7457 (line 170, column 1)` | `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(                              #  (<U+000A>[^…` |
-| 2779 | `error: unknown Unicode property name: '  ^ L u '` | `\p{  ^ L u }` |
-| 2772 | `error: unknown Unicode property name: ' L '` | `\p{ L }` |
-| 2676 | `error: unknown Unicode property name: ' bidi_control '` | `\p{ bidi_control }` |
-| 3392 | `error: unknown Unicode property name: ' bidi_control '` | `\p{ bidi_control }` |
-| 2713 | `error: unknown Unicode property name: 'Bidi_C'` | `\p{Bidi_C}\p{bidicontrol}` |
-| 2690 | `error: unknown Unicode property name: 'Bidi_Class : AL'` | `\p{Bidi_Class : AL}++` |
-| 3406 | `error: unknown Unicode property name: 'Bidi_Class : AL'` | `\p{Bidi_Class : AL}++` |
-| 2714 | `error: unknown Unicode property name: 'Bidi_M'` | `\p{Bidi_M}\p{bidimirrored}` |
+| 3079 | `error: unbalanced parenthesis at position 7457 (line 170, column 1)` | `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(                              #  (<U+000A>[^…` |
+| 2775 | `error: unknown Unicode property name: '  ^ L u '` | `\p{  ^ L u }` |
+| 2768 | `error: unknown Unicode property name: ' L '` | `\p{ L }` |
+| 2672 | `error: unknown Unicode property name: ' bidi_control '` | `\p{ bidi_control }` |
+| 3387 | `error: unknown Unicode property name: ' bidi_control '` | `\p{ bidi_control }` |
+| 2709 | `error: unknown Unicode property name: 'Bidi_C'` | `\p{Bidi_C}\p{bidicontrol}` |
+| 2686 | `error: unknown Unicode property name: 'Bidi_Class : AL'` | `\p{Bidi_Class : AL}++` |
+| 3401 | `error: unknown Unicode property name: 'Bidi_Class : AL'` | `\p{Bidi_Class : AL}++` |
+| 2710 | `error: unknown Unicode property name: 'Bidi_M'` | `\p{Bidi_M}\p{bidimirrored}` |
+| 2350 | `error: unknown Unicode property name: 'Garay'` | `^\p{Garay}` |
+| 2352 | `error: unknown Unicode property name: 'Garay'` | `^\p{Garay}` |
 | 2354 | `error: unknown Unicode property name: 'Garay'` | `^\p{Garay}` |
-| 2356 | `error: unknown Unicode property name: 'Garay'` | `^\p{Garay}` |
-| 2358 | `error: unknown Unicode property name: 'Garay'` | `^\p{Garay}` |
+| 2357 | `error: unknown Unicode property name: 'Gurung_Khema'` | `^\p{Gurung_Khema}` |
+| 2359 | `error: unknown Unicode property name: 'Gurung_Khema'` | `^\p{Gurung_Khema}` |
 | 2361 | `error: unknown Unicode property name: 'Gurung_Khema'` | `^\p{Gurung_Khema}` |
-| 2363 | `error: unknown Unicode property name: 'Gurung_Khema'` | `^\p{Gurung_Khema}` |
-| 2365 | `error: unknown Unicode property name: 'Gurung_Khema'` | `^\p{Gurung_Khema}` |
-| 2739 | `error: unknown Unicode property name: 'Join Control'` | `\p{Join Control}\p{joinc}` |
-| 2536 | `error: unknown Unicode property name: 'Kirat_Rai'` | `^\p{Kirat_Rai}` |
-| 2581 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}X` |
-| 2582 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]X` |
-| 2583 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+X` |
-| 2584 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+X` |
-| 2585 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+?X` |
-| 2586 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+?X` |
-| 2587 | `error: unknown Unicode property name: 'L&'` | `^\P{L&}X` |
-| 2588 | `error: unknown Unicode property name: 'L&'` | `^[\P{L&}]X` |
-| 2958 | `error: unknown Unicode property name: 'L&'` | `^X\p{L&}+?` |
-| 2967 | `error: unknown Unicode property name: 'L&'` | `^X\p{L&}{1,3}?Z` |
-| 2979 | `error: unknown Unicode property name: 'L&'` | `^X\p{L&}{1,3}Z` |
-| 3333 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}X` |
-| 3334 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]X` |
-| 3335 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+X` |
-| 3336 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+X` |
-| 3337 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+?X` |
-| 3338 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+?X` |
-| 3339 | `error: unknown Unicode property name: 'L&'` | `^\P{L&}X` |
-| 3340 | `error: unknown Unicode property name: 'L&'` | `^[\P{L&}]X` |
-| 2741 | `error: unknown Unicode property name: 'Lowercase'` | `\p{Lowercase}\p{lower}` |
-| 2743 | `error: unknown Unicode property name: 'Non Character Code Point'` | `\p{Non Character Code Point}\p{nchar}` |
+| 2735 | `error: unknown Unicode property name: 'Join Control'` | `\p{Join Control}\p{joinc}` |
+| 2532 | `error: unknown Unicode property name: 'Kirat_Rai'` | `^\p{Kirat_Rai}` |
+| 2577 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}X` |
+| 2578 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]X` |
+| 2579 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+X` |
+| 2580 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+X` |
+| 2581 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+?X` |
+| 2582 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+?X` |
+| 2583 | `error: unknown Unicode property name: 'L&'` | `^\P{L&}X` |
+| 2584 | `error: unknown Unicode property name: 'L&'` | `^[\P{L&}]X` |
+| 2953 | `error: unknown Unicode property name: 'L&'` | `^X\p{L&}+?` |
+| 2962 | `error: unknown Unicode property name: 'L&'` | `^X\p{L&}{1,3}?Z` |
+| 2974 | `error: unknown Unicode property name: 'L&'` | `^X\p{L&}{1,3}Z` |
+| 3328 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}X` |
+| 3329 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]X` |
+| 3330 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+X` |
+| 3331 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+X` |
+| 3332 | `error: unknown Unicode property name: 'L&'` | `^\p{L&}+?X` |
+| 3333 | `error: unknown Unicode property name: 'L&'` | `^[\p{L&}]+?X` |
+| 3334 | `error: unknown Unicode property name: 'L&'` | `^\P{L&}X` |
+| 3335 | `error: unknown Unicode property name: 'L&'` | `^[\P{L&}]X` |
+| 2737 | `error: unknown Unicode property name: 'Lowercase'` | `\p{Lowercase}\p{lower}` |
+| 2739 | `error: unknown Unicode property name: 'Non Character Code Point'` | `\p{Non Character Code Point}\p{nchar}` |
+| 2364 | `error: unknown Unicode property name: 'Ol_Onal'` | `^\p{Ol_Onal}` |
+| 2366 | `error: unknown Unicode property name: 'Ol_Onal'` | `^\p{Ol_Onal}` |
 | 2368 | `error: unknown Unicode property name: 'Ol_Onal'` | `^\p{Ol_Onal}` |
-| 2370 | `error: unknown Unicode property name: 'Ol_Onal'` | `^\p{Ol_Onal}` |
-| 2372 | `error: unknown Unicode property name: 'Ol_Onal'` | `^\p{Ol_Onal}` |
-| 1751 | `error: unknown Unicode property name: 'Script=Adlm'` | `^\p{Script=Adlm}` |
-| 2297 | `error: unknown Unicode property name: 'Script=Adlm'` | `^\p{Script=Adlm}` |
-| 1903 | `error: unknown Unicode property name: 'Script=Aghb'` | `^\p{Script=Aghb}` |
-| 2237 | `error: unknown Unicode property name: 'Script=Aghb'` | `^\p{Script=Aghb}` |
-| 1927 | `error: unknown Unicode property name: 'Script=Ahom'` | `^\p{Script=Ahom}` |
-| 2491 | `error: unknown Unicode property name: 'Script=Ahom'` | `^\p{Script=Ahom}` |
-| 1531 | `error: unknown Unicode property name: 'Script=Arab'` | `^\p{Script=Arab}` |
-| 2001 | `error: unknown Unicode property name: 'Script=Arab'` | `^\p{Script=Arab}` |
-| 1881 | `error: unknown Unicode property name: 'Script=Armi'` | `^\p{Script=Armi}` |
-| 2453 | `error: unknown Unicode property name: 'Script=Armi'` | `^\p{Script=Armi}` |
-| 1793 | `error: unknown Unicode property name: 'Script=Armn'` | `^\p{Script=Armn}` |
-| 1993 | `error: unknown Unicode property name: 'Script=Armn'` | `^\p{Script=Armn}` |
-| 1869 | `error: unknown Unicode property name: 'Script=Avst'` | `^\p{Script=Avst}` |
-| 2193 | `error: unknown Unicode property name: 'Script=Avst'` | `^\p{Script=Avst}` |
-| 1839 | `error: unknown Unicode property name: 'Script=Bali'` | `^\p{Script=Bali}` |
-| 2423 | `error: unknown Unicode property name: 'Script=Bali'` | `^\p{Script=Bali}` |
-| 1877 | `error: unknown Unicode property name: 'Script=Bamu'` | `^\p{Script=Bamu}` |
-| 2449 | `error: unknown Unicode property name: 'Script=Bamu'` | `^\p{Script=Bamu}` |
-| 1905 | `error: unknown Unicode property name: 'Script=Bass'` | `^\p{Script=Bass}` |
-| 2471 | `error: unknown Unicode property name: 'Script=Bass'` | `^\p{Script=Bass}` |
-| 1891 | `error: unknown Unicode property name: 'Script=Batk'` | `^\p{Script=Batk}` |
-| 2461 | `error: unknown Unicode property name: 'Script=Batk'` | `^\p{Script=Batk}` |
-| 1547 | `error: unknown Unicode property name: 'Script=Beng'` | `^\p{Script=Beng}` |
-| 2017 | `error: unknown Unicode property name: 'Script=Beng'` | `^\p{Script=Beng}` |
-| 1937 | `error: unknown Unicode property name: 'Script=Bhks'` | `^\p{Script=Bhks}` |
-| 2499 | `error: unknown Unicode property name: 'Script=Bhks'` | `^\p{Script=Bhks}` |
-| 1607 | `error: unknown Unicode property name: 'Script=Bopo'` | `^\p{Script=Bopo}` |
-| 2097 | `error: unknown Unicode property name: 'Script=Bopo'` | `^\p{Script=Bopo}` |
-| 1893 | `error: unknown Unicode property name: 'Script=Brah'` | `^\p{Script=Brah}` |
-| 2463 | `error: unknown Unicode property name: 'Script=Brah'` | `^\p{Script=Brah}` |
-| 1829 | `error: unknown Unicode property name: 'Script=Brai'` | `^\p{Script=Brai}` |
-| 2415 | `error: unknown Unicode property name: 'Script=Brai'` | `^\p{Script=Brai}` |
-| 1651 | `error: unknown Unicode property name: 'Script=Bugi'` | `^\p{Script=Bugi}` |
-| 2149 | `error: unknown Unicode property name: 'Script=Bugi'` | `^\p{Script=Bugi}` |
-| 1627 | `error: unknown Unicode property name: 'Script=Buhd'` | `^\p{Script=Buhd}` |
-| 2121 | `error: unknown Unicode property name: 'Script=Buhd'` | `^\p{Script=Buhd}` |
-| 1691 | `error: unknown Unicode property name: 'Script=Cakm'` | `^\p{Script=Cakm}` |
-| 2221 | `error: unknown Unicode property name: 'Script=Cakm'` | `^\p{Script=Cakm}` |
-| 1807 | `error: unknown Unicode property name: 'Script=Cans'` | `^\p{Script=Cans}` |
-| 2399 | `error: unknown Unicode property name: 'Script=Cans'` | `^\p{Script=Cans}` |
-| 1859 | `error: unknown Unicode property name: 'Script=Cari'` | `^\p{Script=Cari}` |
-| 2185 | `error: unknown Unicode property name: 'Script=Cari'` | `^\p{Script=Cari}` |
-| 1863 | `error: unknown Unicode property name: 'Script=Cham'` | `^\p{Script=Cham}` |
-| 2441 | `error: unknown Unicode property name: 'Script=Cham'` | `^\p{Script=Cham}` |
-| 1805 | `error: unknown Unicode property name: 'Script=Cher'` | `^\p{Script=Cher}` |
-| 2077 | `error: unknown Unicode property name: 'Script=Cher'` | `^\p{Script=Cher}` |
-| 1965 | `error: unknown Unicode property name: 'Script=Chrs'` | `^\p{Script=Chrs}` |
-| 2521 | `error: unknown Unicode property name: 'Script=Chrs'` | `^\p{Script=Chrs}` |
-| 1655 | `error: unknown Unicode property name: 'Script=Copt'` | `^\p{Script=Copt}` |
-| 2153 | `error: unknown Unicode property name: 'Script=Copt'` | `^\p{Script=Copt}` |
-| 1783 | `error: unknown Unicode property name: 'Script=Cpmn'` | `^\p{Script=Cpmn}` |
-| 2341 | `error: unknown Unicode property name: 'Script=Cpmn'` | `^\p{Script=Cpmn}` |
-| 1647 | `error: unknown Unicode property name: 'Script=Cprt'` | `^\p{Script=Cprt}` |
-| 2145 | `error: unknown Unicode property name: 'Script=Cprt'` | `^\p{Script=Cprt}` |
-| 1527 | `error: unknown Unicode property name: 'Script=Cyrl'` | `^\p{Script=Cyrl}` |
-| 1989 | `error: unknown Unicode property name: 'Script=Cyrl'` | `^\p{Script=Cyrl}` |
-| 1543 | `error: unknown Unicode property name: 'Script=Deva'` | `^\p{Script=Deva}` |
-| 2013 | `error: unknown Unicode property name: 'Script=Deva'` | `^\p{Script=Deva}` |
-| 1967 | `error: unknown Unicode property name: 'Script=Diak'` | `^\p{Script=Diak}` |
-| 2523 | `error: unknown Unicode property name: 'Script=Diak'` | `^\p{Script=Diak}` |
-| 1759 | `error: unknown Unicode property name: 'Script=Dogr'` | `^\p{Script=Dogr}` |
-| 2317 | `error: unknown Unicode property name: 'Script=Dogr'` | `^\p{Script=Dogr}` |
-| 1819 | `error: unknown Unicode property name: 'Script=Dsrt'` | `^\p{Script=Dsrt}` |
-| 2407 | `error: unknown Unicode property name: 'Script=Dsrt'` | `^\p{Script=Dsrt}` |
-| 1703 | `error: unknown Unicode property name: 'Script=Dupl'` | `^\p{Script=Dupl}` |
-| 2241 | `error: unknown Unicode property name: 'Script=Dupl'` | `^\p{Script=Dupl}` |
-| 1871 | `error: unknown Unicode property name: 'Script=Egyp'` | `^\p{Script=Egyp}` |
-| 2447 | `error: unknown Unicode property name: 'Script=Egyp'` | `^\p{Script=Egyp}` |
-| 1907 | `error: unknown Unicode property name: 'Script=Elba'` | `^\p{Script=Elba}` |
-| 2245 | `error: unknown Unicode property name: 'Script=Elba'` | `^\p{Script=Elba}` |
-| 1959 | `error: unknown Unicode property name: 'Script=Elym'` | `^\p{Script=Elym}` |
-| 2515 | `error: unknown Unicode property name: 'Script=Elym'` | `^\p{Script=Elym}` |
-| 1803 | `error: unknown Unicode property name: 'Script=Ethi'` | `^\p{Script=Ethi}` |
-| 2073 | `error: unknown Unicode property name: 'Script=Ethi'` | `^\p{Script=Ethi}` |
-| 2353 | `error: unknown Unicode property name: 'Script=Gara'` | `^\p{Script=Gara}` |
-| 1587 | `error: unknown Unicode property name: 'Script=Geor'` | `^\p{Script=Geor}` |
-| 2065 | `error: unknown Unicode property name: 'Script=Geor'` | `^\p{Script=Geor}` |
-| 1659 | `error: unknown Unicode property name: 'Script=Glag'` | `^\p{Script=Glag}` |
-| 2157 | `error: unknown Unicode property name: 'Script=Glag'` | `^\p{Script=Glag}` |
-| 1763 | `error: unknown Unicode property name: 'Script=Gong'` | `^\p{Script=Gong}` |
-| 2321 | `error: unknown Unicode property name: 'Script=Gong'` | `^\p{Script=Gong}` |
-| 1755 | `error: unknown Unicode property name: 'Script=Gonm'` | `^\p{Script=Gonm}` |
-| 2313 | `error: unknown Unicode property name: 'Script=Gonm'` | `^\p{Script=Gonm}` |
-| 1817 | `error: unknown Unicode property name: 'Script=Goth'` | `^\p{Script=Goth}` |
-| 2109 | `error: unknown Unicode property name: 'Script=Goth'` | `^\p{Script=Goth}` |
-| 1707 | `error: unknown Unicode property name: 'Script=Gran'` | `^\p{Script=Gran}` |
-| 2249 | `error: unknown Unicode property name: 'Script=Gran'` | `^\p{Script=Gran}` |
-| 1523 | `error: unknown Unicode property name: 'Script=Grek'` | `^\p{Script=Grek}` |
-| 1985 | `error: unknown Unicode property name: 'Script=Grek'` | `^\p{Script=Grek}` |
-| 1555 | `error: unknown Unicode property name: 'Script=Gujr'` | `^\p{Script=Gujr}` |
-| 2025 | `error: unknown Unicode property name: 'Script=Gujr'` | `^\p{Script=Gujr}` |
-| 2360 | `error: unknown Unicode property name: 'Script=Gukh'` | `^\p{Script=Gukh}` |
-| 1551 | `error: unknown Unicode property name: 'Script=Guru'` | `^\p{Script=Guru}` |
-| 2021 | `error: unknown Unicode property name: 'Script=Guru'` | `^\p{Script=Guru}` |
-| 1591 | `error: unknown Unicode property name: 'Script=Hang'` | `^\p{Script=Hang}` |
-| 2069 | `error: unknown Unicode property name: 'Script=Hang'` | `^\p{Script=Hang}` |
-| 1611 | `error: unknown Unicode property name: 'Script=Hani'` | `^\p{Script=Hani}` |
-| 2101 | `error: unknown Unicode property name: 'Script=Hani'` | `^\p{Script=Hani}` |
-| 1623 | `error: unknown Unicode property name: 'Script=Hano'` | `^\p{Script=Hano}` |
-| 2117 | `error: unknown Unicode property name: 'Script=Hano'` | `^\p{Script=Hano}` |
-| 1931 | `error: unknown Unicode property name: 'Script=Hatr'` | `^\p{Script=Hatr}` |
-| 2495 | `error: unknown Unicode property name: 'Script=Hatr'` | `^\p{Script=Hatr}` |
-| 1795 | `error: unknown Unicode property name: 'Script=Hebr'` | `^\p{Script=Hebr}` |
-| 1997 | `error: unknown Unicode property name: 'Script=Hebr'` | `^\p{Script=Hebr}` |
-| 1599 | `error: unknown Unicode property name: 'Script=Hira'` | `^\p{Script=Hira}` |
-| 2089 | `error: unknown Unicode property name: 'Script=Hira'` | `^\p{Script=Hira}` |
-| 1929 | `error: unknown Unicode property name: 'Script=Hluw'` | `^\p{Script=Hluw}` |
-| 2493 | `error: unknown Unicode property name: 'Script=Hluw'` | `^\p{Script=Hluw}` |
-| 1909 | `error: unknown Unicode property name: 'Script=Hmng'` | `^\p{Script=Hmng}` |
-| 2473 | `error: unknown Unicode property name: 'Script=Hmng'` | `^\p{Script=Hmng}` |
-| 1961 | `error: unknown Unicode property name: 'Script=Hmnp'` | `^\p{Script=Hmnp}` |
-| 2517 | `error: unknown Unicode property name: 'Script=Hmnp'` | `^\p{Script=Hmnp}` |
-| 1933 | `error: unknown Unicode property name: 'Script=Hung'` | `^\p{Script=Hung}` |
-| 2293 | `error: unknown Unicode property name: 'Script=Hung'` | `^\p{Script=Hung}` |
-| 1815 | `error: unknown Unicode property name: 'Script=Ital'` | `^\p{Script=Ital}` |
-| 2405 | `error: unknown Unicode property name: 'Script=Ital'` | `^\p{Script=Ital}` |
-| 1679 | `error: unknown Unicode property name: 'Script=Java'` | `^\p{Script=Java}` |
-| 2205 | `error: unknown Unicode property name: 'Script=Java'` | `^\p{Script=Java}` |
-| 1675 | `error: unknown Unicode property name: 'Script=Kali'` | `^\p{Script=Kali}` |
-| 2177 | `error: unknown Unicode property name: 'Script=Kali'` | `^\p{Script=Kali}` |
-| 1603 | `error: unknown Unicode property name: 'Script=Kana'` | `^\p{Script=Kana}` |
-| 2093 | `error: unknown Unicode property name: 'Script=Kana'` | `^\p{Script=Kana}` |
-| 1977 | `error: unknown Unicode property name: 'Script=Kawi'` | `^\p{Script=Kawi}` |
-| 2531 | `error: unknown Unicode property name: 'Script=Kawi'` | `^\p{Script=Kawi}` |
-| 1837 | `error: unknown Unicode property name: 'Script=Khar'` | `^\p{Script=Khar}` |
-| 2421 | `error: unknown Unicode property name: 'Script=Khar'` | `^\p{Script=Khar}` |
-| 1813 | `error: unknown Unicode property name: 'Script=Khmr'` | `^\p{Script=Khmr}` |
-| 2403 | `error: unknown Unicode property name: 'Script=Khmr'` | `^\p{Script=Khmr}` |
-| 1711 | `error: unknown Unicode property name: 'Script=Khoj'` | `^\p{Script=Khoj}` |
-| 2253 | `error: unknown Unicode property name: 'Script=Khoj'` | `^\p{Script=Khoj}` |
-| 1969 | `error: unknown Unicode property name: 'Script=Kits'` | `^\p{Script=Kits}` |
-| 2525 | `error: unknown Unicode property name: 'Script=Kits'` | `^\p{Script=Kits}` |
-| 1571 | `error: unknown Unicode property name: 'Script=Knda'` | `^\p{Script=Knda}` |
-| 2041 | `error: unknown Unicode property name: 'Script=Knda'` | `^\p{Script=Knda}` |
-| 2535 | `error: unknown Unicode property name: 'Script=Krai'` | `^\p{Script=Krai}` |
-| 1683 | `error: unknown Unicode property name: 'Script=Kthi'` | `^\p{Script=Kthi}` |
-| 2213 | `error: unknown Unicode property name: 'Script=Kthi'` | `^\p{Script=Kthi}` |
-| 1865 | `error: unknown Unicode property name: 'Script=Lana'` | `^\p{Script=Lana}` |
-| 2443 | `error: unknown Unicode property name: 'Script=Lana'` | `^\p{Script=Lana}` |
-| 1799 | `error: unknown Unicode property name: 'Script=Laoo'` | `^\p{Script=Laoo}` |
-| 2397 | `error: unknown Unicode property name: 'Script=Laoo'` | `^\p{Script=Laoo}` |
-| 1519 | `error: unknown Unicode property name: 'Script=Latn'` | `^\p{Script=Latn}` |
-| 1981 | `error: unknown Unicode property name: 'Script=Latn'` | `^\p{Script=Latn}` |
-| 1847 | `error: unknown Unicode property name: 'Script=Lepc'` | `^\p{Script=Lepc}` |
-| 2431 | `error: unknown Unicode property name: 'Script=Lepc'` | `^\p{Script=Lepc}` |
-| 1635 | `error: unknown Unicode property name: 'Script=Limb'` | `^\p{Script=Limb}` |
-| 2129 | `error: unknown Unicode property name: 'Script=Limb'` | `^\p{Script=Limb}` |
-| 1715 | `error: unknown Unicode property name: 'Script=Lina'` | `^\p{Script=Lina}` |
-| 2257 | `error: unknown Unicode property name: 'Script=Lina'` | `^\p{Script=Lina}` |
-| 1643 | `error: unknown Unicode property name: 'Script=Linb'` | `^\p{Script=Linb}` |
-| 2137 | `error: unknown Unicode property name: 'Script=Linb'` | `^\p{Script=Linb}` |
-| 1875 | `error: unknown Unicode property name: 'Script=Lisu'` | `^\p{Script=Lisu}` |
-| 2201 | `error: unknown Unicode property name: 'Script=Lisu'` | `^\p{Script=Lisu}` |
-| 1857 | `error: unknown Unicode property name: 'Script=Lyci'` | `^\p{Script=Lyci}` |
-| 2181 | `error: unknown Unicode property name: 'Script=Lyci'` | `^\p{Script=Lyci}` |
-| 1861 | `error: unknown Unicode property name: 'Script=Lydi'` | `^\p{Script=Lydi}` |
-| 2189 | `error: unknown Unicode property name: 'Script=Lydi'` | `^\p{Script=Lydi}` |
-| 1719 | `error: unknown Unicode property name: 'Script=Mahj'` | `^\p{Script=Mahj}` |
-| 2261 | `error: unknown Unicode property name: 'Script=Mahj'` | `^\p{Script=Mahj}` |
-| 1953 | `error: unknown Unicode property name: 'Script=Maka'` | `^\p{Script=Maka}` |
-| 2509 | `error: unknown Unicode property name: 'Script=Maka'` | `^\p{Script=Maka}` |
-| 1687 | `error: unknown Unicode property name: 'Script=Mand'` | `^\p{Script=Mand}` |
-| 2217 | `error: unknown Unicode property name: 'Script=Mand'` | `^\p{Script=Mand}` |
-| 1723 | `error: unknown Unicode property name: 'Script=Mani'` | `^\p{Script=Mani}` |
-| 2265 | `error: unknown Unicode property name: 'Script=Mani'` | `^\p{Script=Mani}` |
-| 1939 | `error: unknown Unicode property name: 'Script=Marc'` | `^\p{Script=Marc}` |
-| 2501 | `error: unknown Unicode property name: 'Script=Marc'` | `^\p{Script=Marc}` |
-| 1955 | `error: unknown Unicode property name: 'Script=Medf'` | `^\p{Script=Medf}` |
-| 2511 | `error: unknown Unicode property name: 'Script=Medf'` | `^\p{Script=Medf}` |
-| 1911 | `error: unknown Unicode property name: 'Script=Mend'` | `^\p{Script=Mend}` |
-| 2475 | `error: unknown Unicode property name: 'Script=Mend'` | `^\p{Script=Mend}` |
-| 1895 | `error: unknown Unicode property name: 'Script=Merc'` | `^\p{Script=Merc}` |
-| 2465 | `error: unknown Unicode property name: 'Script=Merc'` | `^\p{Script=Merc}` |
-| 1897 | `error: unknown Unicode property name: 'Script=Mero'` | `^\p{Script=Mero}` |
-| 2225 | `error: unknown Unicode property name: 'Script=Mero'` | `^\p{Script=Mero}` |
-| 1575 | `error: unknown Unicode property name: 'Script=Mlym'` | `^\p{Script=Mlym}` |
-| 2045 | `error: unknown Unicode property name: 'Script=Mlym'` | `^\p{Script=Mlym}` |
-| 1727 | `error: unknown Unicode property name: 'Script=Modi'` | `^\p{Script=Modi}` |
-| 2269 | `error: unknown Unicode property name: 'Script=Modi'` | `^\p{Script=Modi}` |
-| 1595 | `error: unknown Unicode property name: 'Script=Mong'` | `^\p{Script=Mong}` |
-| 2085 | `error: unknown Unicode property name: 'Script=Mong'` | `^\p{Script=Mong}` |
-| 1913 | `error: unknown Unicode property name: 'Script=Mroo'` | `^\p{Script=Mroo}` |
-| 2477 | `error: unknown Unicode property name: 'Script=Mroo'` | `^\p{Script=Mroo}` |
-| 1879 | `error: unknown Unicode property name: 'Script=Mtei'` | `^\p{Script=Mtei}` |
-| 2451 | `error: unknown Unicode property name: 'Script=Mtei'` | `^\p{Script=Mtei}` |
-| 1747 | `error: unknown Unicode property name: 'Script=Mult'` | `^\p{Script=Mult}` |
-| 2289 | `error: unknown Unicode property name: 'Script=Mult'` | `^\p{Script=Mult}` |
-| 1583 | `error: unknown Unicode property name: 'Script=Mymr'` | `^\p{Script=Mymr}` |
-| 2061 | `error: unknown Unicode property name: 'Script=Mymr'` | `^\p{Script=Mymr}` |
-| 1979 | `error: unknown Unicode property name: 'Script=Nagm'` | `^\p{Script=Nagm}` |
-| 2533 | `error: unknown Unicode property name: 'Script=Nagm'` | `^\p{Script=Nagm}` |
-| 1775 | `error: unknown Unicode property name: 'Script=Nand'` | `^\p{Script=Nand}` |
-| 2333 | `error: unknown Unicode property name: 'Script=Nand'` | `^\p{Script=Nand}` |
-| 1915 | `error: unknown Unicode property name: 'Script=Narb'` | `^\p{Script=Narb}` |
-| 2479 | `error: unknown Unicode property name: 'Script=Narb'` | `^\p{Script=Narb}` |
-| 1917 | `error: unknown Unicode property name: 'Script=Nbat'` | `^\p{Script=Nbat}` |
-| 2481 | `error: unknown Unicode property name: 'Script=Nbat'` | `^\p{Script=Nbat}` |
-| 1941 | `error: unknown Unicode property name: 'Script=Newa'` | `^\p{Script=Newa}` |
-| 2301 | `error: unknown Unicode property name: 'Script=Newa'` | `^\p{Script=Newa}` |
-| 1671 | `error: unknown Unicode property name: 'Script=Nkoo'` | `^\p{Script=Nkoo}` |
-| 2173 | `error: unknown Unicode property name: 'Script=Nkoo'` | `^\p{Script=Nkoo}` |
-| 1947 | `error: unknown Unicode property name: 'Script=Nshu'` | `^\p{Script=Nshu}` |
-| 2503 | `error: unknown Unicode property name: 'Script=Nshu'` | `^\p{Script=Nshu}` |
-| 1809 | `error: unknown Unicode property name: 'Script=Ogam'` | `^\p{Script=Ogam}` |
-| 2401 | `error: unknown Unicode property name: 'Script=Ogam'` | `^\p{Script=Ogam}` |
-| 1849 | `error: unknown Unicode property name: 'Script=Olck'` | `^\p{Script=Olck}` |
-| 2433 | `error: unknown Unicode property name: 'Script=Olck'` | `^\p{Script=Olck}` |
-| 2367 | `error: unknown Unicode property name: 'Script=Onao'` | `^\p{Script=Onao}` |
-| 1889 | `error: unknown Unicode property name: 'Script=Orkh'` | `^\p{Script=Orkh}` |
-| 2209 | `error: unknown Unicode property name: 'Script=Orkh'` | `^\p{Script=Orkh}` |
-| 1559 | `error: unknown Unicode property name: 'Script=Orya'` | `^\p{Script=Orya}` |
-| 2029 | `error: unknown Unicode property name: 'Script=Orya'` | `^\p{Script=Orya}` |
-| 1943 | `error: unknown Unicode property name: 'Script=Osge'` | `^\p{Script=Osge}` |
-| 2305 | `error: unknown Unicode property name: 'Script=Osge'` | `^\p{Script=Osge}` |
-| 1827 | `error: unknown Unicode property name: 'Script=Osma'` | `^\p{Script=Osma}` |
-| 2413 | `error: unknown Unicode property name: 'Script=Osma'` | `^\p{Script=Osma}` |
-| 1787 | `error: unknown Unicode property name: 'Script=Ougr'` | `^\p{Script=Ougr}` |
-| 2345 | `error: unknown Unicode property name: 'Script=Ougr'` | `^\p{Script=Ougr}` |
-| 1919 | `error: unknown Unicode property name: 'Script=Palm'` | `^\p{Script=Palm}` |
-| 2483 | `error: unknown Unicode property name: 'Script=Palm'` | `^\p{Script=Palm}` |
-| 1921 | `error: unknown Unicode property name: 'Script=Pauc'` | `^\p{Script=Pauc}` |
-| 2485 | `error: unknown Unicode property name: 'Script=Pauc'` | `^\p{Script=Pauc}` |
-| 1731 | `error: unknown Unicode property name: 'Script=Perm'` | `^\p{Script=Perm}` |
-| 2273 | `error: unknown Unicode property name: 'Script=Perm'` | `^\p{Script=Perm}` |
-| 1667 | `error: unknown Unicode property name: 'Script=Phag'` | `^\p{Script=Phag}` |
-| 2169 | `error: unknown Unicode property name: 'Script=Phag'` | `^\p{Script=Phag}` |
-| 1887 | `error: unknown Unicode property name: 'Script=Phli'` | `^\p{Script=Phli}` |
-| 2459 | `error: unknown Unicode property name: 'Script=Phli'` | `^\p{Script=Phli}` |
-| 1735 | `error: unknown Unicode property name: 'Script=Phlp'` | `^\p{Script=Phlp}` |
-| 2277 | `error: unknown Unicode property name: 'Script=Phlp'` | `^\p{Script=Phlp}` |
-| 1843 | `error: unknown Unicode property name: 'Script=Phnx'` | `^\p{Script=Phnx}` |
-| 2427 | `error: unknown Unicode property name: 'Script=Phnx'` | `^\p{Script=Phnx}` |
-| 1899 | `error: unknown Unicode property name: 'Script=Plrd'` | `^\p{Script=Plrd}` |
-| 2467 | `error: unknown Unicode property name: 'Script=Plrd'` | `^\p{Script=Plrd}` |
-| 1885 | `error: unknown Unicode property name: 'Script=Prti'` | `^\p{Script=Prti}` |
-| 2457 | `error: unknown Unicode property name: 'Script=Prti'` | `^\p{Script=Prti}` |
-| 1855 | `error: unknown Unicode property name: 'Script=Rjng'` | `^\p{Script=Rjng}` |
-| 2439 | `error: unknown Unicode property name: 'Script=Rjng'` | `^\p{Script=Rjng}` |
-| 1767 | `error: unknown Unicode property name: 'Script=Rohg'` | `^\p{Script=Rohg}` |
-| 2325 | `error: unknown Unicode property name: 'Script=Rohg'` | `^\p{Script=Rohg}` |
-| 1811 | `error: unknown Unicode property name: 'Script=Runr'` | `^\p{Script=Runr}` |
-| 2081 | `error: unknown Unicode property name: 'Script=Runr'` | `^\p{Script=Runr}` |
-| 1873 | `error: unknown Unicode property name: 'Script=Samr'` | `^\p{Script=Samr}` |
-| 2197 | `error: unknown Unicode property name: 'Script=Samr'` | `^\p{Script=Samr}` |
-| 1883 | `error: unknown Unicode property name: 'Script=Sarb'` | `^\p{Script=Sarb}` |
-| 2455 | `error: unknown Unicode property name: 'Script=Sarb'` | `^\p{Script=Sarb}` |
-| 1853 | `error: unknown Unicode property name: 'Script=Saur'` | `^\p{Script=Saur}` |
-| 2437 | `error: unknown Unicode property name: 'Script=Saur'` | `^\p{Script=Saur}` |
-| 1935 | `error: unknown Unicode property name: 'Script=Sgnw'` | `^\p{Script=Sgnw}` |
-| 2497 | `error: unknown Unicode property name: 'Script=Sgnw'` | `^\p{Script=Sgnw}` |
-| 1825 | `error: unknown Unicode property name: 'Script=Shaw'` | `^\p{Script=Shaw}` |
-| 2141 | `error: unknown Unicode property name: 'Script=Shaw'` | `^\p{Script=Shaw}` |
-| 1695 | `error: unknown Unicode property name: 'Script=Shrd'` | `^\p{Script=Shrd}` |
-| 2229 | `error: unknown Unicode property name: 'Script=Shrd'` | `^\p{Script=Shrd}` |
-| 1923 | `error: unknown Unicode property name: 'Script=Sidd'` | `^\p{Script=Sidd}` |
-| 2487 | `error: unknown Unicode property name: 'Script=Sidd'` | `^\p{Script=Sidd}` |
-| 1739 | `error: unknown Unicode property name: 'Script=Sind'` | `^\p{Script=Sind}` |
-| 2281 | `error: unknown Unicode property name: 'Script=Sind'` | `^\p{Script=Sind}` |
-| 1579 | `error: unknown Unicode property name: 'Script=Sinh'` | `^\p{Script=Sinh}` |
-| 2049 | `error: unknown Unicode property name: 'Script=Sinh'` | `^\p{Script=Sinh}` |
-| 1771 | `error: unknown Unicode property name: 'Script=Sogd'` | `^\p{Script=Sogd}` |
-| 2329 | `error: unknown Unicode property name: 'Script=Sogd'` | `^\p{Script=Sogd}` |
-| 1957 | `error: unknown Unicode property name: 'Script=Sogo'` | `^\p{Script=Sogo}` |
-| 2513 | `error: unknown Unicode property name: 'Script=Sogo'` | `^\p{Script=Sogo}` |
-| 1901 | `error: unknown Unicode property name: 'Script=Sora'` | `^\p{Script=Sora}` |
-| 2469 | `error: unknown Unicode property name: 'Script=Sora'` | `^\p{Script=Sora}` |
-| 1949 | `error: unknown Unicode property name: 'Script=Soyo'` | `^\p{Script=Soyo}` |
-| 2505 | `error: unknown Unicode property name: 'Script=Soyo'` | `^\p{Script=Soyo}` |
-| 1845 | `error: unknown Unicode property name: 'Script=Sund'` | `^\p{Script=Sund}` |
-| 2429 | `error: unknown Unicode property name: 'Script=Sund'` | `^\p{Script=Sund}` |
-| 2374 | `error: unknown Unicode property name: 'Script=Sunu'` | `^\p{Script=Sunu}` |
-| 1663 | `error: unknown Unicode property name: 'Script=Sylo'` | `^\p{Script=Sylo}` |
-| 2165 | `error: unknown Unicode property name: 'Script=Sylo'` | `^\p{Script=Sylo}` |
-| 1535 | `error: unknown Unicode property name: 'Script=Syrc'` | `^\p{Script=Syrc}` |
-| 2005 | `error: unknown Unicode property name: 'Script=Syrc'` | `^\p{Script=Syrc}` |
-| 1631 | `error: unknown Unicode property name: 'Script=Tagb'` | `^\p{Script=Tagb}` |
-| 2125 | `error: unknown Unicode property name: 'Script=Tagb'` | `^\p{Script=Tagb}` |
-| 1699 | `error: unknown Unicode property name: 'Script=Takr'` | `^\p{Script=Takr}` |
-| 2233 | `error: unknown Unicode property name: 'Script=Takr'` | `^\p{Script=Takr}` |
-| 1639 | `error: unknown Unicode property name: 'Script=Tale'` | `^\p{Script=Tale}` |
-| 2133 | `error: unknown Unicode property name: 'Script=Tale'` | `^\p{Script=Tale}` |
-| 1831 | `error: unknown Unicode property name: 'Script=Talu'` | `^\p{Script=Talu}` |
-| 2417 | `error: unknown Unicode property name: 'Script=Talu'` | `^\p{Script=Talu}` |
-| 1563 | `error: unknown Unicode property name: 'Script=Taml'` | `^\p{Script=Taml}` |
-| 2033 | `error: unknown Unicode property name: 'Script=Taml'` | `^\p{Script=Taml}` |
-| 1945 | `error: unknown Unicode property name: 'Script=Tang'` | `^\p{Script=Tang}` |
-| 2309 | `error: unknown Unicode property name: 'Script=Tang'` | `^\p{Script=Tang}` |
-| 1867 | `error: unknown Unicode property name: 'Script=Tavt'` | `^\p{Script=Tavt}` |
-| 2445 | `error: unknown Unicode property name: 'Script=Tavt'` | `^\p{Script=Tavt}` |
-| 1567 | `error: unknown Unicode property name: 'Script=Telu'` | `^\p{Script=Telu}` |
-| 2037 | `error: unknown Unicode property name: 'Script=Telu'` | `^\p{Script=Telu}` |
-| 1833 | `error: unknown Unicode property name: 'Script=Tfng'` | `^\p{Script=Tfng}` |
-| 2161 | `error: unknown Unicode property name: 'Script=Tfng'` | `^\p{Script=Tfng}` |
-| 1619 | `error: unknown Unicode property name: 'Script=Tglg'` | `^\p{Script=Tglg}` |
-| 2113 | `error: unknown Unicode property name: 'Script=Tglg'` | `^\p{Script=Tglg}` |
-| 1539 | `error: unknown Unicode property name: 'Script=Thaa'` | `^\p{Script=Thaa}` |
-| 2009 | `error: unknown Unicode property name: 'Script=Thaa'` | `^\p{Script=Thaa}` |
-| 1797 | `error: unknown Unicode property name: 'Script=Thai'` | `^\p{Script=Thai}` |
-| 2053 | `error: unknown Unicode property name: 'Script=Thai'` | `^\p{Script=Thai}` |
-| 1801 | `error: unknown Unicode property name: 'Script=Tibt'` | `^\p{Script=Tibt}` |
-| 2057 | `error: unknown Unicode property name: 'Script=Tibt'` | `^\p{Script=Tibt}` |
-| 1743 | `error: unknown Unicode property name: 'Script=Tirh'` | `^\p{Script=Tirh}` |
-| 2285 | `error: unknown Unicode property name: 'Script=Tirh'` | `^\p{Script=Tirh}` |
-| 1971 | `error: unknown Unicode property name: 'Script=Tnsa'` | `^\p{Script=Tnsa}` |
-| 2527 | `error: unknown Unicode property name: 'Script=Tnsa'` | `^\p{Script=Tnsa}` |
-| 2381 | `error: unknown Unicode property name: 'Script=Todr'` | `^\p{Script=Todr}` |
-| 1973 | `error: unknown Unicode property name: 'Script=Toto'` | `^\p{Script=Toto}` |
-| 2349 | `error: unknown Unicode property name: 'Script=Toto'` | `^\p{Script=Toto}` |
-| 2388 | `error: unknown Unicode property name: 'Script=Tutg'` | `^\p{Script=Tutg}` |
-| 1823 | `error: unknown Unicode property name: 'Script=Ugar'` | `^\p{Script=Ugar}` |
-| 2411 | `error: unknown Unicode property name: 'Script=Ugar'` | `^\p{Script=Ugar}` |
-| 1851 | `error: unknown Unicode property name: 'Script=Vaii'` | `^\p{Script=Vaii}` |
-| 2435 | `error: unknown Unicode property name: 'Script=Vaii'` | `^\p{Script=Vaii}` |
-| 1975 | `error: unknown Unicode property name: 'Script=Vith'` | `^\p{Script=Vith}` |
-| 2529 | `error: unknown Unicode property name: 'Script=Vith'` | `^\p{Script=Vith}` |
-| 1925 | `error: unknown Unicode property name: 'Script=Wara'` | `^\p{Script=Wara}` |
-| 2489 | `error: unknown Unicode property name: 'Script=Wara'` | `^\p{Script=Wara}` |
-| 1963 | `error: unknown Unicode property name: 'Script=Wcho'` | `^\p{Script=Wcho}` |
-| 2519 | `error: unknown Unicode property name: 'Script=Wcho'` | `^\p{Script=Wcho}` |
-| 1835 | `error: unknown Unicode property name: 'Script=Xpeo'` | `^\p{Script=Xpeo}` |
-| 2419 | `error: unknown Unicode property name: 'Script=Xpeo'` | `^\p{Script=Xpeo}` |
-| 1841 | `error: unknown Unicode property name: 'Script=Xsux'` | `^\p{Script=Xsux}` |
-| 2425 | `error: unknown Unicode property name: 'Script=Xsux'` | `^\p{Script=Xsux}` |
-| 1779 | `error: unknown Unicode property name: 'Script=Yezi'` | `^\p{Script=Yezi}` |
-| 2337 | `error: unknown Unicode property name: 'Script=Yezi'` | `^\p{Script=Yezi}` |
-| 1615 | `error: unknown Unicode property name: 'Script=Yiii'` | `^\p{Script=Yiii}` |
-| 2105 | `error: unknown Unicode property name: 'Script=Yiii'` | `^\p{Script=Yiii}` |
-| 1951 | `error: unknown Unicode property name: 'Script=Zanb'` | `^\p{Script=Zanb}` |
-| 2507 | `error: unknown Unicode property name: 'Script=Zanb'` | `^\p{Script=Zanb}` |
-| 1821 | `error: unknown Unicode property name: 'Script=Zinh'` | `^\p{Script=Zinh}` |
-| 2409 | `error: unknown Unicode property name: 'Script=Zinh'` | `^\p{Script=Zinh}` |
-| 1791 | `error: unknown Unicode property name: 'Script=Zyyy'` | `^\p{Script=Zyyy}` |
-| 2395 | `error: unknown Unicode property name: 'Script=Zyyy'` | `^\p{Script=Zyyy}` |
-| 2298 | `error: unknown Unicode property name: 'Script_Extensions=Adlm'` | `^\p{Script_Extensions=Adlm}` |
-| 1532 | `error: unknown Unicode property name: 'Script_Extensions=Arab'` | `^\p{Script_Extensions=Arab}` |
-| 2002 | `error: unknown Unicode property name: 'Script_Extensions=Arab'` | `^\p{Script_Extensions=Arab}` |
-| 1994 | `error: unknown Unicode property name: 'Script_Extensions=Armn'` | `^\p{Script_Extensions=Armn}` |
-| 2194 | `error: unknown Unicode property name: 'Script_Extensions=Avst'` | `^\p{Script_Extensions=Avst}` |
-| 1548 | `error: unknown Unicode property name: 'Script_Extensions=Beng'` | `^\p{Script_Extensions=Beng}` |
-| 2018 | `error: unknown Unicode property name: 'Script_Extensions=Beng'` | `^\p{Script_Extensions=Beng}` |
-| 2098 | `error: unknown Unicode property name: 'Script_Extensions=Bopo'` | `^\p{Script_Extensions=Bopo}` |
-| 1652 | `error: unknown Unicode property name: 'Script_Extensions=Bugi'` | `^\p{Script_Extensions=Bugi}` |
-| 1628 | `error: unknown Unicode property name: 'Script_Extensions=Buhd'` | `^\p{Script_Extensions=Buhd}` |
-| 2122 | `error: unknown Unicode property name: 'Script_Extensions=Buhd'` | `^\p{Script_Extensions=Buhd}` |
-| 1692 | `error: unknown Unicode property name: 'Script_Extensions=Cakm'` | `^\p{Script_Extensions=Cakm}` |
-| 2186 | `error: unknown Unicode property name: 'Script_Extensions=Cari'` | `^\p{Script_Extensions=Cari}` |
-| 2154 | `error: unknown Unicode property name: 'Script_Extensions=Copt'` | `^\p{Script_Extensions=Copt}` |
-| 2146 | `error: unknown Unicode property name: 'Script_Extensions=Cprt'` | `^\p{Script_Extensions=Cprt}` |
-| 2242 | `error: unknown Unicode property name: 'Script_Extensions=Dupl'` | `^\p{Script_Extensions=Dupl}` |
-| 2074 | `error: unknown Unicode property name: 'Script_Extensions=Ethi'` | `^\p{Script_Extensions=Ethi}` |
-| 2355 | `error: unknown Unicode property name: 'Script_Extensions=Gara'` | `^\p{Script_Extensions=Gara}` |
-| 1588 | `error: unknown Unicode property name: 'Script_Extensions=Geor'` | `^\p{Script_Extensions=Geor}` |
-| 2066 | `error: unknown Unicode property name: 'Script_Extensions=Geor'` | `^\p{Script_Extensions=Geor}` |
-| 1660 | `error: unknown Unicode property name: 'Script_Extensions=Glag'` | `^\p{Script_Extensions=Glag}` |
-| 1764 | `error: unknown Unicode property name: 'Script_Extensions=Gong'` | `^\p{Script_Extensions=Gong}` |
-| 2322 | `error: unknown Unicode property name: 'Script_Extensions=Gong'` | `^\p{Script_Extensions=Gong}` |
-| 1756 | `error: unknown Unicode property name: 'Script_Extensions=Gonm'` | `^\p{Script_Extensions=Gonm}` |
-| 2314 | `error: unknown Unicode property name: 'Script_Extensions=Gonm'` | `^\p{Script_Extensions=Gonm}` |
-| 1708 | `error: unknown Unicode property name: 'Script_Extensions=Gran'` | `^\p{Script_Extensions=Gran}` |
-| 2250 | `error: unknown Unicode property name: 'Script_Extensions=Gran'` | `^\p{Script_Extensions=Gran}` |
-| 1524 | `error: unknown Unicode property name: 'Script_Extensions=Grek'` | `^\p{Script_Extensions=Grek}` |
-| 1986 | `error: unknown Unicode property name: 'Script_Extensions=Grek'` | `^\p{Script_Extensions=Grek}` |
-| 1556 | `error: unknown Unicode property name: 'Script_Extensions=Gujr'` | `^\p{Script_Extensions=Gujr}` |
-| 2026 | `error: unknown Unicode property name: 'Script_Extensions=Gujr'` | `^\p{Script_Extensions=Gujr}` |
-| 1612 | `error: unknown Unicode property name: 'Script_Extensions=Hani'` | `^\p{Script_Extensions=Hani}` |
-| 2090 | `error: unknown Unicode property name: 'Script_Extensions=Hira'` | `^\p{Script_Extensions=Hira}` |
-| 1676 | `error: unknown Unicode property name: 'Script_Extensions=Kali'` | `^\p{Script_Extensions=Kali}` |
-| 2178 | `error: unknown Unicode property name: 'Script_Extensions=Kali'` | `^\p{Script_Extensions=Kali}` |
-| 1604 | `error: unknown Unicode property name: 'Script_Extensions=Kana'` | `^\p{Script_Extensions=Kana}` |
-| 1572 | `error: unknown Unicode property name: 'Script_Extensions=Knda'` | `^\p{Script_Extensions=Knda}` |
-| 2042 | `error: unknown Unicode property name: 'Script_Extensions=Knda'` | `^\p{Script_Extensions=Knda}` |
-| 1684 | `error: unknown Unicode property name: 'Script_Extensions=Kthi'` | `^\p{Script_Extensions=Kthi}` |
-| 1636 | `error: unknown Unicode property name: 'Script_Extensions=Limb'` | `^\p{Script_Extensions=Limb}` |
-| 2130 | `error: unknown Unicode property name: 'Script_Extensions=Limb'` | `^\p{Script_Extensions=Limb}` |
-| 1716 | `error: unknown Unicode property name: 'Script_Extensions=Lina'` | `^\p{Script_Extensions=Lina}` |
-| 2258 | `error: unknown Unicode property name: 'Script_Extensions=Lina'` | `^\p{Script_Extensions=Lina}` |
-| 1644 | `error: unknown Unicode property name: 'Script_Extensions=Linb'` | `^\p{Script_Extensions=Linb}` |
-| 2138 | `error: unknown Unicode property name: 'Script_Extensions=Linb'` | `^\p{Script_Extensions=Linb}` |
-| 2202 | `error: unknown Unicode property name: 'Script_Extensions=Lisu'` | `^\p{Script_Extensions=Lisu}` |
-| 2218 | `error: unknown Unicode property name: 'Script_Extensions=Mand'` | `^\p{Script_Extensions=Mand}` |
-| 1724 | `error: unknown Unicode property name: 'Script_Extensions=Mani'` | `^\p{Script_Extensions=Mani}` |
-| 2266 | `error: unknown Unicode property name: 'Script_Extensions=Mani'` | `^\p{Script_Extensions=Mani}` |
-| 2226 | `error: unknown Unicode property name: 'Script_Extensions=Mero'` | `^\p{Script_Extensions=Mero}` |
-| 1596 | `error: unknown Unicode property name: 'Script_Extensions=Mong'` | `^\p{Script_Extensions=Mong}` |
-| 1748 | `error: unknown Unicode property name: 'Script_Extensions=Mult'` | `^\p{Script_Extensions=Mult}` |
-| 2290 | `error: unknown Unicode property name: 'Script_Extensions=Mult'` | `^\p{Script_Extensions=Mult}` |
-| 2369 | `error: unknown Unicode property name: 'Script_Extensions=Onao'` | `^\p{Script_Extensions=Onao}` |
-| 2210 | `error: unknown Unicode property name: 'Script_Extensions=Orkh'` | `^\p{Script_Extensions=Orkh}` |
-| 2306 | `error: unknown Unicode property name: 'Script_Extensions=Osge'` | `^\p{Script_Extensions=Osge}` |
-| 1788 | `error: unknown Unicode property name: 'Script_Extensions=Ougr'` | `^\p{Script_Extensions=Ougr}` |
-| 2346 | `error: unknown Unicode property name: 'Script_Extensions=Ougr'` | `^\p{Script_Extensions=Ougr}` |
-| 1732 | `error: unknown Unicode property name: 'Script_Extensions=Perm'` | `^\p{Script_Extensions=Perm}` |
-| 2274 | `error: unknown Unicode property name: 'Script_Extensions=Perm'` | `^\p{Script_Extensions=Perm}` |
-| 1668 | `error: unknown Unicode property name: 'Script_Extensions=Phag'` | `^\p{Script_Extensions=Phag}` |
-| 2170 | `error: unknown Unicode property name: 'Script_Extensions=Phag'` | `^\p{Script_Extensions=Phag}` |
-| 2082 | `error: unknown Unicode property name: 'Script_Extensions=Runr'` | `^\p{Script_Extensions=Runr}` |
-| 1740 | `error: unknown Unicode property name: 'Script_Extensions=Sind'` | `^\p{Script_Extensions=Sind}` |
-| 2282 | `error: unknown Unicode property name: 'Script_Extensions=Sind'` | `^\p{Script_Extensions=Sind}` |
-| 1580 | `error: unknown Unicode property name: 'Script_Extensions=Sinh'` | `^\p{Script_Extensions=Sinh}` |
-| 2050 | `error: unknown Unicode property name: 'Script_Extensions=Sinh'` | `^\p{Script_Extensions=Sinh}` |
-| 1772 | `error: unknown Unicode property name: 'Script_Extensions=Sogd'` | `^\p{Script_Extensions=Sogd}` |
-| 2330 | `error: unknown Unicode property name: 'Script_Extensions=Sogd'` | `^\p{Script_Extensions=Sogd}` |
-| 1700 | `error: unknown Unicode property name: 'Script_Extensions=Takr'` | `^\p{Script_Extensions=Takr}` |
-| 2234 | `error: unknown Unicode property name: 'Script_Extensions=Takr'` | `^\p{Script_Extensions=Takr}` |
-| 1564 | `error: unknown Unicode property name: 'Script_Extensions=Taml'` | `^\p{Script_Extensions=Taml}` |
-| 2034 | `error: unknown Unicode property name: 'Script_Extensions=Taml'` | `^\p{Script_Extensions=Taml}` |
-| 2162 | `error: unknown Unicode property name: 'Script_Extensions=Tfng'` | `^\p{Script_Extensions=Tfng}` |
-| 1620 | `error: unknown Unicode property name: 'Script_Extensions=Tglg'` | `^\p{Script_Extensions=Tglg}` |
-| 2114 | `error: unknown Unicode property name: 'Script_Extensions=Tglg'` | `^\p{Script_Extensions=Tglg}` |
-| 1540 | `error: unknown Unicode property name: 'Script_Extensions=Thaa'` | `^\p{Script_Extensions=Thaa}` |
-| 2010 | `error: unknown Unicode property name: 'Script_Extensions=Thaa'` | `^\p{Script_Extensions=Thaa}` |
-| 2058 | `error: unknown Unicode property name: 'Script_Extensions=Tibt'` | `^\p{Script_Extensions=Tibt}` |
-| 2383 | `error: unknown Unicode property name: 'Script_Extensions=Todr'` | `^\p{Script_Extensions=Todr}` |
-| 1780 | `error: unknown Unicode property name: 'Script_Extensions=Yezi'` | `^\p{Script_Extensions=Yezi}` |
-| 2338 | `error: unknown Unicode property name: 'Script_Extensions=Yezi'` | `^\p{Script_Extensions=Yezi}` |
-| 2106 | `error: unknown Unicode property name: 'Script_Extensions=Yiii'` | `^\p{Script_Extensions=Yiii}` |
+| 1747 | `error: unknown Unicode property name: 'Script=Adlm'` | `^\p{Script=Adlm}` |
+| 2293 | `error: unknown Unicode property name: 'Script=Adlm'` | `^\p{Script=Adlm}` |
+| 1899 | `error: unknown Unicode property name: 'Script=Aghb'` | `^\p{Script=Aghb}` |
+| 2233 | `error: unknown Unicode property name: 'Script=Aghb'` | `^\p{Script=Aghb}` |
+| 1923 | `error: unknown Unicode property name: 'Script=Ahom'` | `^\p{Script=Ahom}` |
+| 2487 | `error: unknown Unicode property name: 'Script=Ahom'` | `^\p{Script=Ahom}` |
+| 1527 | `error: unknown Unicode property name: 'Script=Arab'` | `^\p{Script=Arab}` |
+| 1997 | `error: unknown Unicode property name: 'Script=Arab'` | `^\p{Script=Arab}` |
+| 1877 | `error: unknown Unicode property name: 'Script=Armi'` | `^\p{Script=Armi}` |
+| 2449 | `error: unknown Unicode property name: 'Script=Armi'` | `^\p{Script=Armi}` |
+| 1789 | `error: unknown Unicode property name: 'Script=Armn'` | `^\p{Script=Armn}` |
+| 1989 | `error: unknown Unicode property name: 'Script=Armn'` | `^\p{Script=Armn}` |
+| 1865 | `error: unknown Unicode property name: 'Script=Avst'` | `^\p{Script=Avst}` |
+| 2189 | `error: unknown Unicode property name: 'Script=Avst'` | `^\p{Script=Avst}` |
+| 1835 | `error: unknown Unicode property name: 'Script=Bali'` | `^\p{Script=Bali}` |
+| 2419 | `error: unknown Unicode property name: 'Script=Bali'` | `^\p{Script=Bali}` |
+| 1873 | `error: unknown Unicode property name: 'Script=Bamu'` | `^\p{Script=Bamu}` |
+| 2445 | `error: unknown Unicode property name: 'Script=Bamu'` | `^\p{Script=Bamu}` |
+| 1901 | `error: unknown Unicode property name: 'Script=Bass'` | `^\p{Script=Bass}` |
+| 2467 | `error: unknown Unicode property name: 'Script=Bass'` | `^\p{Script=Bass}` |
+| 1887 | `error: unknown Unicode property name: 'Script=Batk'` | `^\p{Script=Batk}` |
+| 2457 | `error: unknown Unicode property name: 'Script=Batk'` | `^\p{Script=Batk}` |
+| 1543 | `error: unknown Unicode property name: 'Script=Beng'` | `^\p{Script=Beng}` |
+| 2013 | `error: unknown Unicode property name: 'Script=Beng'` | `^\p{Script=Beng}` |
+| 1933 | `error: unknown Unicode property name: 'Script=Bhks'` | `^\p{Script=Bhks}` |
+| 2495 | `error: unknown Unicode property name: 'Script=Bhks'` | `^\p{Script=Bhks}` |
+| 1603 | `error: unknown Unicode property name: 'Script=Bopo'` | `^\p{Script=Bopo}` |
+| 2093 | `error: unknown Unicode property name: 'Script=Bopo'` | `^\p{Script=Bopo}` |
+| 1889 | `error: unknown Unicode property name: 'Script=Brah'` | `^\p{Script=Brah}` |
+| 2459 | `error: unknown Unicode property name: 'Script=Brah'` | `^\p{Script=Brah}` |
+| 1825 | `error: unknown Unicode property name: 'Script=Brai'` | `^\p{Script=Brai}` |
+| 2411 | `error: unknown Unicode property name: 'Script=Brai'` | `^\p{Script=Brai}` |
+| 1647 | `error: unknown Unicode property name: 'Script=Bugi'` | `^\p{Script=Bugi}` |
+| 2145 | `error: unknown Unicode property name: 'Script=Bugi'` | `^\p{Script=Bugi}` |
+| 1623 | `error: unknown Unicode property name: 'Script=Buhd'` | `^\p{Script=Buhd}` |
+| 2117 | `error: unknown Unicode property name: 'Script=Buhd'` | `^\p{Script=Buhd}` |
+| 1687 | `error: unknown Unicode property name: 'Script=Cakm'` | `^\p{Script=Cakm}` |
+| 2217 | `error: unknown Unicode property name: 'Script=Cakm'` | `^\p{Script=Cakm}` |
+| 1803 | `error: unknown Unicode property name: 'Script=Cans'` | `^\p{Script=Cans}` |
+| 2395 | `error: unknown Unicode property name: 'Script=Cans'` | `^\p{Script=Cans}` |
+| 1855 | `error: unknown Unicode property name: 'Script=Cari'` | `^\p{Script=Cari}` |
+| 2181 | `error: unknown Unicode property name: 'Script=Cari'` | `^\p{Script=Cari}` |
+| 1859 | `error: unknown Unicode property name: 'Script=Cham'` | `^\p{Script=Cham}` |
+| 2437 | `error: unknown Unicode property name: 'Script=Cham'` | `^\p{Script=Cham}` |
+| 1801 | `error: unknown Unicode property name: 'Script=Cher'` | `^\p{Script=Cher}` |
+| 2073 | `error: unknown Unicode property name: 'Script=Cher'` | `^\p{Script=Cher}` |
+| 1961 | `error: unknown Unicode property name: 'Script=Chrs'` | `^\p{Script=Chrs}` |
+| 2517 | `error: unknown Unicode property name: 'Script=Chrs'` | `^\p{Script=Chrs}` |
+| 1651 | `error: unknown Unicode property name: 'Script=Copt'` | `^\p{Script=Copt}` |
+| 2149 | `error: unknown Unicode property name: 'Script=Copt'` | `^\p{Script=Copt}` |
+| 1779 | `error: unknown Unicode property name: 'Script=Cpmn'` | `^\p{Script=Cpmn}` |
+| 2337 | `error: unknown Unicode property name: 'Script=Cpmn'` | `^\p{Script=Cpmn}` |
+| 1643 | `error: unknown Unicode property name: 'Script=Cprt'` | `^\p{Script=Cprt}` |
+| 2141 | `error: unknown Unicode property name: 'Script=Cprt'` | `^\p{Script=Cprt}` |
+| 1523 | `error: unknown Unicode property name: 'Script=Cyrl'` | `^\p{Script=Cyrl}` |
+| 1985 | `error: unknown Unicode property name: 'Script=Cyrl'` | `^\p{Script=Cyrl}` |
+| 1539 | `error: unknown Unicode property name: 'Script=Deva'` | `^\p{Script=Deva}` |
+| 2009 | `error: unknown Unicode property name: 'Script=Deva'` | `^\p{Script=Deva}` |
+| 1963 | `error: unknown Unicode property name: 'Script=Diak'` | `^\p{Script=Diak}` |
+| 2519 | `error: unknown Unicode property name: 'Script=Diak'` | `^\p{Script=Diak}` |
+| 1755 | `error: unknown Unicode property name: 'Script=Dogr'` | `^\p{Script=Dogr}` |
+| 2313 | `error: unknown Unicode property name: 'Script=Dogr'` | `^\p{Script=Dogr}` |
+| 1815 | `error: unknown Unicode property name: 'Script=Dsrt'` | `^\p{Script=Dsrt}` |
+| 2403 | `error: unknown Unicode property name: 'Script=Dsrt'` | `^\p{Script=Dsrt}` |
+| 1699 | `error: unknown Unicode property name: 'Script=Dupl'` | `^\p{Script=Dupl}` |
+| 2237 | `error: unknown Unicode property name: 'Script=Dupl'` | `^\p{Script=Dupl}` |
+| 1867 | `error: unknown Unicode property name: 'Script=Egyp'` | `^\p{Script=Egyp}` |
+| 2443 | `error: unknown Unicode property name: 'Script=Egyp'` | `^\p{Script=Egyp}` |
+| 1903 | `error: unknown Unicode property name: 'Script=Elba'` | `^\p{Script=Elba}` |
+| 2241 | `error: unknown Unicode property name: 'Script=Elba'` | `^\p{Script=Elba}` |
+| 1955 | `error: unknown Unicode property name: 'Script=Elym'` | `^\p{Script=Elym}` |
+| 2511 | `error: unknown Unicode property name: 'Script=Elym'` | `^\p{Script=Elym}` |
+| 1799 | `error: unknown Unicode property name: 'Script=Ethi'` | `^\p{Script=Ethi}` |
+| 2069 | `error: unknown Unicode property name: 'Script=Ethi'` | `^\p{Script=Ethi}` |
+| 2349 | `error: unknown Unicode property name: 'Script=Gara'` | `^\p{Script=Gara}` |
+| 1583 | `error: unknown Unicode property name: 'Script=Geor'` | `^\p{Script=Geor}` |
+| 2061 | `error: unknown Unicode property name: 'Script=Geor'` | `^\p{Script=Geor}` |
+| 1655 | `error: unknown Unicode property name: 'Script=Glag'` | `^\p{Script=Glag}` |
+| 2153 | `error: unknown Unicode property name: 'Script=Glag'` | `^\p{Script=Glag}` |
+| 1759 | `error: unknown Unicode property name: 'Script=Gong'` | `^\p{Script=Gong}` |
+| 2317 | `error: unknown Unicode property name: 'Script=Gong'` | `^\p{Script=Gong}` |
+| 1751 | `error: unknown Unicode property name: 'Script=Gonm'` | `^\p{Script=Gonm}` |
+| 2309 | `error: unknown Unicode property name: 'Script=Gonm'` | `^\p{Script=Gonm}` |
+| 1813 | `error: unknown Unicode property name: 'Script=Goth'` | `^\p{Script=Goth}` |
+| 2105 | `error: unknown Unicode property name: 'Script=Goth'` | `^\p{Script=Goth}` |
+| 1703 | `error: unknown Unicode property name: 'Script=Gran'` | `^\p{Script=Gran}` |
+| 2245 | `error: unknown Unicode property name: 'Script=Gran'` | `^\p{Script=Gran}` |
+| 1519 | `error: unknown Unicode property name: 'Script=Grek'` | `^\p{Script=Grek}` |
+| 1981 | `error: unknown Unicode property name: 'Script=Grek'` | `^\p{Script=Grek}` |
+| 1551 | `error: unknown Unicode property name: 'Script=Gujr'` | `^\p{Script=Gujr}` |
+| 2021 | `error: unknown Unicode property name: 'Script=Gujr'` | `^\p{Script=Gujr}` |
+| 2356 | `error: unknown Unicode property name: 'Script=Gukh'` | `^\p{Script=Gukh}` |
+| 1547 | `error: unknown Unicode property name: 'Script=Guru'` | `^\p{Script=Guru}` |
+| 2017 | `error: unknown Unicode property name: 'Script=Guru'` | `^\p{Script=Guru}` |
+| 1587 | `error: unknown Unicode property name: 'Script=Hang'` | `^\p{Script=Hang}` |
+| 2065 | `error: unknown Unicode property name: 'Script=Hang'` | `^\p{Script=Hang}` |
+| 1607 | `error: unknown Unicode property name: 'Script=Hani'` | `^\p{Script=Hani}` |
+| 2097 | `error: unknown Unicode property name: 'Script=Hani'` | `^\p{Script=Hani}` |
+| 1619 | `error: unknown Unicode property name: 'Script=Hano'` | `^\p{Script=Hano}` |
+| 2113 | `error: unknown Unicode property name: 'Script=Hano'` | `^\p{Script=Hano}` |
+| 1927 | `error: unknown Unicode property name: 'Script=Hatr'` | `^\p{Script=Hatr}` |
+| 2491 | `error: unknown Unicode property name: 'Script=Hatr'` | `^\p{Script=Hatr}` |
+| 1791 | `error: unknown Unicode property name: 'Script=Hebr'` | `^\p{Script=Hebr}` |
+| 1993 | `error: unknown Unicode property name: 'Script=Hebr'` | `^\p{Script=Hebr}` |
+| 1595 | `error: unknown Unicode property name: 'Script=Hira'` | `^\p{Script=Hira}` |
+| 2085 | `error: unknown Unicode property name: 'Script=Hira'` | `^\p{Script=Hira}` |
+| 1925 | `error: unknown Unicode property name: 'Script=Hluw'` | `^\p{Script=Hluw}` |
+| 2489 | `error: unknown Unicode property name: 'Script=Hluw'` | `^\p{Script=Hluw}` |
+| 1905 | `error: unknown Unicode property name: 'Script=Hmng'` | `^\p{Script=Hmng}` |
+| 2469 | `error: unknown Unicode property name: 'Script=Hmng'` | `^\p{Script=Hmng}` |
+| 1957 | `error: unknown Unicode property name: 'Script=Hmnp'` | `^\p{Script=Hmnp}` |
+| 2513 | `error: unknown Unicode property name: 'Script=Hmnp'` | `^\p{Script=Hmnp}` |
+| 1929 | `error: unknown Unicode property name: 'Script=Hung'` | `^\p{Script=Hung}` |
+| 2289 | `error: unknown Unicode property name: 'Script=Hung'` | `^\p{Script=Hung}` |
+| 1811 | `error: unknown Unicode property name: 'Script=Ital'` | `^\p{Script=Ital}` |
+| 2401 | `error: unknown Unicode property name: 'Script=Ital'` | `^\p{Script=Ital}` |
+| 1675 | `error: unknown Unicode property name: 'Script=Java'` | `^\p{Script=Java}` |
+| 2201 | `error: unknown Unicode property name: 'Script=Java'` | `^\p{Script=Java}` |
+| 1671 | `error: unknown Unicode property name: 'Script=Kali'` | `^\p{Script=Kali}` |
+| 2173 | `error: unknown Unicode property name: 'Script=Kali'` | `^\p{Script=Kali}` |
+| 1599 | `error: unknown Unicode property name: 'Script=Kana'` | `^\p{Script=Kana}` |
+| 2089 | `error: unknown Unicode property name: 'Script=Kana'` | `^\p{Script=Kana}` |
+| 1973 | `error: unknown Unicode property name: 'Script=Kawi'` | `^\p{Script=Kawi}` |
+| 2527 | `error: unknown Unicode property name: 'Script=Kawi'` | `^\p{Script=Kawi}` |
+| 1833 | `error: unknown Unicode property name: 'Script=Khar'` | `^\p{Script=Khar}` |
+| 2417 | `error: unknown Unicode property name: 'Script=Khar'` | `^\p{Script=Khar}` |
+| 1809 | `error: unknown Unicode property name: 'Script=Khmr'` | `^\p{Script=Khmr}` |
+| 2399 | `error: unknown Unicode property name: 'Script=Khmr'` | `^\p{Script=Khmr}` |
+| 1707 | `error: unknown Unicode property name: 'Script=Khoj'` | `^\p{Script=Khoj}` |
+| 2249 | `error: unknown Unicode property name: 'Script=Khoj'` | `^\p{Script=Khoj}` |
+| 1965 | `error: unknown Unicode property name: 'Script=Kits'` | `^\p{Script=Kits}` |
+| 2521 | `error: unknown Unicode property name: 'Script=Kits'` | `^\p{Script=Kits}` |
+| 1567 | `error: unknown Unicode property name: 'Script=Knda'` | `^\p{Script=Knda}` |
+| 2037 | `error: unknown Unicode property name: 'Script=Knda'` | `^\p{Script=Knda}` |
+| 2531 | `error: unknown Unicode property name: 'Script=Krai'` | `^\p{Script=Krai}` |
+| 1679 | `error: unknown Unicode property name: 'Script=Kthi'` | `^\p{Script=Kthi}` |
+| 2209 | `error: unknown Unicode property name: 'Script=Kthi'` | `^\p{Script=Kthi}` |
+| 1861 | `error: unknown Unicode property name: 'Script=Lana'` | `^\p{Script=Lana}` |
+| 2439 | `error: unknown Unicode property name: 'Script=Lana'` | `^\p{Script=Lana}` |
+| 1795 | `error: unknown Unicode property name: 'Script=Laoo'` | `^\p{Script=Laoo}` |
+| 2393 | `error: unknown Unicode property name: 'Script=Laoo'` | `^\p{Script=Laoo}` |
+| 1515 | `error: unknown Unicode property name: 'Script=Latn'` | `^\p{Script=Latn}` |
+| 1977 | `error: unknown Unicode property name: 'Script=Latn'` | `^\p{Script=Latn}` |
+| 1843 | `error: unknown Unicode property name: 'Script=Lepc'` | `^\p{Script=Lepc}` |
+| 2427 | `error: unknown Unicode property name: 'Script=Lepc'` | `^\p{Script=Lepc}` |
+| 1631 | `error: unknown Unicode property name: 'Script=Limb'` | `^\p{Script=Limb}` |
+| 2125 | `error: unknown Unicode property name: 'Script=Limb'` | `^\p{Script=Limb}` |
+| 1711 | `error: unknown Unicode property name: 'Script=Lina'` | `^\p{Script=Lina}` |
+| 2253 | `error: unknown Unicode property name: 'Script=Lina'` | `^\p{Script=Lina}` |
+| 1639 | `error: unknown Unicode property name: 'Script=Linb'` | `^\p{Script=Linb}` |
+| 2133 | `error: unknown Unicode property name: 'Script=Linb'` | `^\p{Script=Linb}` |
+| 1871 | `error: unknown Unicode property name: 'Script=Lisu'` | `^\p{Script=Lisu}` |
+| 2197 | `error: unknown Unicode property name: 'Script=Lisu'` | `^\p{Script=Lisu}` |
+| 1853 | `error: unknown Unicode property name: 'Script=Lyci'` | `^\p{Script=Lyci}` |
+| 2177 | `error: unknown Unicode property name: 'Script=Lyci'` | `^\p{Script=Lyci}` |
+| 1857 | `error: unknown Unicode property name: 'Script=Lydi'` | `^\p{Script=Lydi}` |
+| 2185 | `error: unknown Unicode property name: 'Script=Lydi'` | `^\p{Script=Lydi}` |
+| 1715 | `error: unknown Unicode property name: 'Script=Mahj'` | `^\p{Script=Mahj}` |
+| 2257 | `error: unknown Unicode property name: 'Script=Mahj'` | `^\p{Script=Mahj}` |
+| 1949 | `error: unknown Unicode property name: 'Script=Maka'` | `^\p{Script=Maka}` |
+| 2505 | `error: unknown Unicode property name: 'Script=Maka'` | `^\p{Script=Maka}` |
+| 1683 | `error: unknown Unicode property name: 'Script=Mand'` | `^\p{Script=Mand}` |
+| 2213 | `error: unknown Unicode property name: 'Script=Mand'` | `^\p{Script=Mand}` |
+| 1719 | `error: unknown Unicode property name: 'Script=Mani'` | `^\p{Script=Mani}` |
+| 2261 | `error: unknown Unicode property name: 'Script=Mani'` | `^\p{Script=Mani}` |
+| 1935 | `error: unknown Unicode property name: 'Script=Marc'` | `^\p{Script=Marc}` |
+| 2497 | `error: unknown Unicode property name: 'Script=Marc'` | `^\p{Script=Marc}` |
+| 1951 | `error: unknown Unicode property name: 'Script=Medf'` | `^\p{Script=Medf}` |
+| 2507 | `error: unknown Unicode property name: 'Script=Medf'` | `^\p{Script=Medf}` |
+| 1907 | `error: unknown Unicode property name: 'Script=Mend'` | `^\p{Script=Mend}` |
+| 2471 | `error: unknown Unicode property name: 'Script=Mend'` | `^\p{Script=Mend}` |
+| 1891 | `error: unknown Unicode property name: 'Script=Merc'` | `^\p{Script=Merc}` |
+| 2461 | `error: unknown Unicode property name: 'Script=Merc'` | `^\p{Script=Merc}` |
+| 1893 | `error: unknown Unicode property name: 'Script=Mero'` | `^\p{Script=Mero}` |
+| 2221 | `error: unknown Unicode property name: 'Script=Mero'` | `^\p{Script=Mero}` |
+| 1571 | `error: unknown Unicode property name: 'Script=Mlym'` | `^\p{Script=Mlym}` |
+| 2041 | `error: unknown Unicode property name: 'Script=Mlym'` | `^\p{Script=Mlym}` |
+| 1723 | `error: unknown Unicode property name: 'Script=Modi'` | `^\p{Script=Modi}` |
+| 2265 | `error: unknown Unicode property name: 'Script=Modi'` | `^\p{Script=Modi}` |
+| 1591 | `error: unknown Unicode property name: 'Script=Mong'` | `^\p{Script=Mong}` |
+| 2081 | `error: unknown Unicode property name: 'Script=Mong'` | `^\p{Script=Mong}` |
+| 1909 | `error: unknown Unicode property name: 'Script=Mroo'` | `^\p{Script=Mroo}` |
+| 2473 | `error: unknown Unicode property name: 'Script=Mroo'` | `^\p{Script=Mroo}` |
+| 1875 | `error: unknown Unicode property name: 'Script=Mtei'` | `^\p{Script=Mtei}` |
+| 2447 | `error: unknown Unicode property name: 'Script=Mtei'` | `^\p{Script=Mtei}` |
+| 1743 | `error: unknown Unicode property name: 'Script=Mult'` | `^\p{Script=Mult}` |
+| 2285 | `error: unknown Unicode property name: 'Script=Mult'` | `^\p{Script=Mult}` |
+| 1579 | `error: unknown Unicode property name: 'Script=Mymr'` | `^\p{Script=Mymr}` |
+| 2057 | `error: unknown Unicode property name: 'Script=Mymr'` | `^\p{Script=Mymr}` |
+| 1975 | `error: unknown Unicode property name: 'Script=Nagm'` | `^\p{Script=Nagm}` |
+| 2529 | `error: unknown Unicode property name: 'Script=Nagm'` | `^\p{Script=Nagm}` |
+| 1771 | `error: unknown Unicode property name: 'Script=Nand'` | `^\p{Script=Nand}` |
+| 2329 | `error: unknown Unicode property name: 'Script=Nand'` | `^\p{Script=Nand}` |
+| 1911 | `error: unknown Unicode property name: 'Script=Narb'` | `^\p{Script=Narb}` |
+| 2475 | `error: unknown Unicode property name: 'Script=Narb'` | `^\p{Script=Narb}` |
+| 1913 | `error: unknown Unicode property name: 'Script=Nbat'` | `^\p{Script=Nbat}` |
+| 2477 | `error: unknown Unicode property name: 'Script=Nbat'` | `^\p{Script=Nbat}` |
+| 1937 | `error: unknown Unicode property name: 'Script=Newa'` | `^\p{Script=Newa}` |
+| 2297 | `error: unknown Unicode property name: 'Script=Newa'` | `^\p{Script=Newa}` |
+| 1667 | `error: unknown Unicode property name: 'Script=Nkoo'` | `^\p{Script=Nkoo}` |
+| 2169 | `error: unknown Unicode property name: 'Script=Nkoo'` | `^\p{Script=Nkoo}` |
+| 1943 | `error: unknown Unicode property name: 'Script=Nshu'` | `^\p{Script=Nshu}` |
+| 2499 | `error: unknown Unicode property name: 'Script=Nshu'` | `^\p{Script=Nshu}` |
+| 1805 | `error: unknown Unicode property name: 'Script=Ogam'` | `^\p{Script=Ogam}` |
+| 2397 | `error: unknown Unicode property name: 'Script=Ogam'` | `^\p{Script=Ogam}` |
+| 1845 | `error: unknown Unicode property name: 'Script=Olck'` | `^\p{Script=Olck}` |
+| 2429 | `error: unknown Unicode property name: 'Script=Olck'` | `^\p{Script=Olck}` |
+| 2363 | `error: unknown Unicode property name: 'Script=Onao'` | `^\p{Script=Onao}` |
+| 1885 | `error: unknown Unicode property name: 'Script=Orkh'` | `^\p{Script=Orkh}` |
+| 2205 | `error: unknown Unicode property name: 'Script=Orkh'` | `^\p{Script=Orkh}` |
+| 1555 | `error: unknown Unicode property name: 'Script=Orya'` | `^\p{Script=Orya}` |
+| 2025 | `error: unknown Unicode property name: 'Script=Orya'` | `^\p{Script=Orya}` |
+| 1939 | `error: unknown Unicode property name: 'Script=Osge'` | `^\p{Script=Osge}` |
+| 2301 | `error: unknown Unicode property name: 'Script=Osge'` | `^\p{Script=Osge}` |
+| 1823 | `error: unknown Unicode property name: 'Script=Osma'` | `^\p{Script=Osma}` |
+| 2409 | `error: unknown Unicode property name: 'Script=Osma'` | `^\p{Script=Osma}` |
+| 1783 | `error: unknown Unicode property name: 'Script=Ougr'` | `^\p{Script=Ougr}` |
+| 2341 | `error: unknown Unicode property name: 'Script=Ougr'` | `^\p{Script=Ougr}` |
+| 1915 | `error: unknown Unicode property name: 'Script=Palm'` | `^\p{Script=Palm}` |
+| 2479 | `error: unknown Unicode property name: 'Script=Palm'` | `^\p{Script=Palm}` |
+| 1917 | `error: unknown Unicode property name: 'Script=Pauc'` | `^\p{Script=Pauc}` |
+| 2481 | `error: unknown Unicode property name: 'Script=Pauc'` | `^\p{Script=Pauc}` |
+| 1727 | `error: unknown Unicode property name: 'Script=Perm'` | `^\p{Script=Perm}` |
+| 2269 | `error: unknown Unicode property name: 'Script=Perm'` | `^\p{Script=Perm}` |
+| 1663 | `error: unknown Unicode property name: 'Script=Phag'` | `^\p{Script=Phag}` |
+| 2165 | `error: unknown Unicode property name: 'Script=Phag'` | `^\p{Script=Phag}` |
+| 1883 | `error: unknown Unicode property name: 'Script=Phli'` | `^\p{Script=Phli}` |
+| 2455 | `error: unknown Unicode property name: 'Script=Phli'` | `^\p{Script=Phli}` |
+| 1731 | `error: unknown Unicode property name: 'Script=Phlp'` | `^\p{Script=Phlp}` |
+| 2273 | `error: unknown Unicode property name: 'Script=Phlp'` | `^\p{Script=Phlp}` |
+| 1839 | `error: unknown Unicode property name: 'Script=Phnx'` | `^\p{Script=Phnx}` |
+| 2423 | `error: unknown Unicode property name: 'Script=Phnx'` | `^\p{Script=Phnx}` |
+| 1895 | `error: unknown Unicode property name: 'Script=Plrd'` | `^\p{Script=Plrd}` |
+| 2463 | `error: unknown Unicode property name: 'Script=Plrd'` | `^\p{Script=Plrd}` |
+| 1881 | `error: unknown Unicode property name: 'Script=Prti'` | `^\p{Script=Prti}` |
+| 2453 | `error: unknown Unicode property name: 'Script=Prti'` | `^\p{Script=Prti}` |
+| 1851 | `error: unknown Unicode property name: 'Script=Rjng'` | `^\p{Script=Rjng}` |
+| 2435 | `error: unknown Unicode property name: 'Script=Rjng'` | `^\p{Script=Rjng}` |
+| 1763 | `error: unknown Unicode property name: 'Script=Rohg'` | `^\p{Script=Rohg}` |
+| 2321 | `error: unknown Unicode property name: 'Script=Rohg'` | `^\p{Script=Rohg}` |
+| 1807 | `error: unknown Unicode property name: 'Script=Runr'` | `^\p{Script=Runr}` |
+| 2077 | `error: unknown Unicode property name: 'Script=Runr'` | `^\p{Script=Runr}` |
+| 1869 | `error: unknown Unicode property name: 'Script=Samr'` | `^\p{Script=Samr}` |
+| 2193 | `error: unknown Unicode property name: 'Script=Samr'` | `^\p{Script=Samr}` |
+| 1879 | `error: unknown Unicode property name: 'Script=Sarb'` | `^\p{Script=Sarb}` |
+| 2451 | `error: unknown Unicode property name: 'Script=Sarb'` | `^\p{Script=Sarb}` |
+| 1849 | `error: unknown Unicode property name: 'Script=Saur'` | `^\p{Script=Saur}` |
+| 2433 | `error: unknown Unicode property name: 'Script=Saur'` | `^\p{Script=Saur}` |
+| 1931 | `error: unknown Unicode property name: 'Script=Sgnw'` | `^\p{Script=Sgnw}` |
+| 2493 | `error: unknown Unicode property name: 'Script=Sgnw'` | `^\p{Script=Sgnw}` |
+| 1821 | `error: unknown Unicode property name: 'Script=Shaw'` | `^\p{Script=Shaw}` |
+| 2137 | `error: unknown Unicode property name: 'Script=Shaw'` | `^\p{Script=Shaw}` |
+| 1691 | `error: unknown Unicode property name: 'Script=Shrd'` | `^\p{Script=Shrd}` |
+| 2225 | `error: unknown Unicode property name: 'Script=Shrd'` | `^\p{Script=Shrd}` |
+| 1919 | `error: unknown Unicode property name: 'Script=Sidd'` | `^\p{Script=Sidd}` |
+| 2483 | `error: unknown Unicode property name: 'Script=Sidd'` | `^\p{Script=Sidd}` |
+| 1735 | `error: unknown Unicode property name: 'Script=Sind'` | `^\p{Script=Sind}` |
+| 2277 | `error: unknown Unicode property name: 'Script=Sind'` | `^\p{Script=Sind}` |
+| 1575 | `error: unknown Unicode property name: 'Script=Sinh'` | `^\p{Script=Sinh}` |
+| 2045 | `error: unknown Unicode property name: 'Script=Sinh'` | `^\p{Script=Sinh}` |
+| 1767 | `error: unknown Unicode property name: 'Script=Sogd'` | `^\p{Script=Sogd}` |
+| 2325 | `error: unknown Unicode property name: 'Script=Sogd'` | `^\p{Script=Sogd}` |
+| 1953 | `error: unknown Unicode property name: 'Script=Sogo'` | `^\p{Script=Sogo}` |
+| 2509 | `error: unknown Unicode property name: 'Script=Sogo'` | `^\p{Script=Sogo}` |
+| 1897 | `error: unknown Unicode property name: 'Script=Sora'` | `^\p{Script=Sora}` |
+| 2465 | `error: unknown Unicode property name: 'Script=Sora'` | `^\p{Script=Sora}` |
+| 1945 | `error: unknown Unicode property name: 'Script=Soyo'` | `^\p{Script=Soyo}` |
+| 2501 | `error: unknown Unicode property name: 'Script=Soyo'` | `^\p{Script=Soyo}` |
+| 1841 | `error: unknown Unicode property name: 'Script=Sund'` | `^\p{Script=Sund}` |
+| 2425 | `error: unknown Unicode property name: 'Script=Sund'` | `^\p{Script=Sund}` |
+| 2370 | `error: unknown Unicode property name: 'Script=Sunu'` | `^\p{Script=Sunu}` |
+| 1659 | `error: unknown Unicode property name: 'Script=Sylo'` | `^\p{Script=Sylo}` |
+| 2161 | `error: unknown Unicode property name: 'Script=Sylo'` | `^\p{Script=Sylo}` |
+| 1531 | `error: unknown Unicode property name: 'Script=Syrc'` | `^\p{Script=Syrc}` |
+| 2001 | `error: unknown Unicode property name: 'Script=Syrc'` | `^\p{Script=Syrc}` |
+| 1627 | `error: unknown Unicode property name: 'Script=Tagb'` | `^\p{Script=Tagb}` |
+| 2121 | `error: unknown Unicode property name: 'Script=Tagb'` | `^\p{Script=Tagb}` |
+| 1695 | `error: unknown Unicode property name: 'Script=Takr'` | `^\p{Script=Takr}` |
+| 2229 | `error: unknown Unicode property name: 'Script=Takr'` | `^\p{Script=Takr}` |
+| 1635 | `error: unknown Unicode property name: 'Script=Tale'` | `^\p{Script=Tale}` |
+| 2129 | `error: unknown Unicode property name: 'Script=Tale'` | `^\p{Script=Tale}` |
+| 1827 | `error: unknown Unicode property name: 'Script=Talu'` | `^\p{Script=Talu}` |
+| 2413 | `error: unknown Unicode property name: 'Script=Talu'` | `^\p{Script=Talu}` |
+| 1559 | `error: unknown Unicode property name: 'Script=Taml'` | `^\p{Script=Taml}` |
+| 2029 | `error: unknown Unicode property name: 'Script=Taml'` | `^\p{Script=Taml}` |
+| 1941 | `error: unknown Unicode property name: 'Script=Tang'` | `^\p{Script=Tang}` |
+| 2305 | `error: unknown Unicode property name: 'Script=Tang'` | `^\p{Script=Tang}` |
+| 1863 | `error: unknown Unicode property name: 'Script=Tavt'` | `^\p{Script=Tavt}` |
+| 2441 | `error: unknown Unicode property name: 'Script=Tavt'` | `^\p{Script=Tavt}` |
+| 1563 | `error: unknown Unicode property name: 'Script=Telu'` | `^\p{Script=Telu}` |
+| 2033 | `error: unknown Unicode property name: 'Script=Telu'` | `^\p{Script=Telu}` |
+| 1829 | `error: unknown Unicode property name: 'Script=Tfng'` | `^\p{Script=Tfng}` |
+| 2157 | `error: unknown Unicode property name: 'Script=Tfng'` | `^\p{Script=Tfng}` |
+| 1615 | `error: unknown Unicode property name: 'Script=Tglg'` | `^\p{Script=Tglg}` |
+| 2109 | `error: unknown Unicode property name: 'Script=Tglg'` | `^\p{Script=Tglg}` |
+| 1535 | `error: unknown Unicode property name: 'Script=Thaa'` | `^\p{Script=Thaa}` |
+| 2005 | `error: unknown Unicode property name: 'Script=Thaa'` | `^\p{Script=Thaa}` |
+| 1793 | `error: unknown Unicode property name: 'Script=Thai'` | `^\p{Script=Thai}` |
+| 2049 | `error: unknown Unicode property name: 'Script=Thai'` | `^\p{Script=Thai}` |
+| 1797 | `error: unknown Unicode property name: 'Script=Tibt'` | `^\p{Script=Tibt}` |
+| 2053 | `error: unknown Unicode property name: 'Script=Tibt'` | `^\p{Script=Tibt}` |
+| 1739 | `error: unknown Unicode property name: 'Script=Tirh'` | `^\p{Script=Tirh}` |
+| 2281 | `error: unknown Unicode property name: 'Script=Tirh'` | `^\p{Script=Tirh}` |
+| 1967 | `error: unknown Unicode property name: 'Script=Tnsa'` | `^\p{Script=Tnsa}` |
+| 2523 | `error: unknown Unicode property name: 'Script=Tnsa'` | `^\p{Script=Tnsa}` |
+| 2377 | `error: unknown Unicode property name: 'Script=Todr'` | `^\p{Script=Todr}` |
+| 1969 | `error: unknown Unicode property name: 'Script=Toto'` | `^\p{Script=Toto}` |
+| 2345 | `error: unknown Unicode property name: 'Script=Toto'` | `^\p{Script=Toto}` |
+| 2384 | `error: unknown Unicode property name: 'Script=Tutg'` | `^\p{Script=Tutg}` |
+| 1819 | `error: unknown Unicode property name: 'Script=Ugar'` | `^\p{Script=Ugar}` |
+| 2407 | `error: unknown Unicode property name: 'Script=Ugar'` | `^\p{Script=Ugar}` |
+| 1847 | `error: unknown Unicode property name: 'Script=Vaii'` | `^\p{Script=Vaii}` |
+| 2431 | `error: unknown Unicode property name: 'Script=Vaii'` | `^\p{Script=Vaii}` |
+| 1971 | `error: unknown Unicode property name: 'Script=Vith'` | `^\p{Script=Vith}` |
+| 2525 | `error: unknown Unicode property name: 'Script=Vith'` | `^\p{Script=Vith}` |
+| 1921 | `error: unknown Unicode property name: 'Script=Wara'` | `^\p{Script=Wara}` |
+| 2485 | `error: unknown Unicode property name: 'Script=Wara'` | `^\p{Script=Wara}` |
+| 1959 | `error: unknown Unicode property name: 'Script=Wcho'` | `^\p{Script=Wcho}` |
+| 2515 | `error: unknown Unicode property name: 'Script=Wcho'` | `^\p{Script=Wcho}` |
+| 1831 | `error: unknown Unicode property name: 'Script=Xpeo'` | `^\p{Script=Xpeo}` |
+| 2415 | `error: unknown Unicode property name: 'Script=Xpeo'` | `^\p{Script=Xpeo}` |
+| 1837 | `error: unknown Unicode property name: 'Script=Xsux'` | `^\p{Script=Xsux}` |
+| 2421 | `error: unknown Unicode property name: 'Script=Xsux'` | `^\p{Script=Xsux}` |
+| 1775 | `error: unknown Unicode property name: 'Script=Yezi'` | `^\p{Script=Yezi}` |
+| 2333 | `error: unknown Unicode property name: 'Script=Yezi'` | `^\p{Script=Yezi}` |
+| 1611 | `error: unknown Unicode property name: 'Script=Yiii'` | `^\p{Script=Yiii}` |
+| 2101 | `error: unknown Unicode property name: 'Script=Yiii'` | `^\p{Script=Yiii}` |
+| 1947 | `error: unknown Unicode property name: 'Script=Zanb'` | `^\p{Script=Zanb}` |
+| 2503 | `error: unknown Unicode property name: 'Script=Zanb'` | `^\p{Script=Zanb}` |
+| 1817 | `error: unknown Unicode property name: 'Script=Zinh'` | `^\p{Script=Zinh}` |
+| 2405 | `error: unknown Unicode property name: 'Script=Zinh'` | `^\p{Script=Zinh}` |
+| 1787 | `error: unknown Unicode property name: 'Script=Zyyy'` | `^\p{Script=Zyyy}` |
+| 2391 | `error: unknown Unicode property name: 'Script=Zyyy'` | `^\p{Script=Zyyy}` |
+| 2294 | `error: unknown Unicode property name: 'Script_Extensions=Adlm'` | `^\p{Script_Extensions=Adlm}` |
+| 1528 | `error: unknown Unicode property name: 'Script_Extensions=Arab'` | `^\p{Script_Extensions=Arab}` |
+| 1998 | `error: unknown Unicode property name: 'Script_Extensions=Arab'` | `^\p{Script_Extensions=Arab}` |
+| 1990 | `error: unknown Unicode property name: 'Script_Extensions=Armn'` | `^\p{Script_Extensions=Armn}` |
+| 2190 | `error: unknown Unicode property name: 'Script_Extensions=Avst'` | `^\p{Script_Extensions=Avst}` |
+| 1544 | `error: unknown Unicode property name: 'Script_Extensions=Beng'` | `^\p{Script_Extensions=Beng}` |
+| 2014 | `error: unknown Unicode property name: 'Script_Extensions=Beng'` | `^\p{Script_Extensions=Beng}` |
+| 2094 | `error: unknown Unicode property name: 'Script_Extensions=Bopo'` | `^\p{Script_Extensions=Bopo}` |
+| 1648 | `error: unknown Unicode property name: 'Script_Extensions=Bugi'` | `^\p{Script_Extensions=Bugi}` |
+| 1624 | `error: unknown Unicode property name: 'Script_Extensions=Buhd'` | `^\p{Script_Extensions=Buhd}` |
+| 2118 | `error: unknown Unicode property name: 'Script_Extensions=Buhd'` | `^\p{Script_Extensions=Buhd}` |
+| 1688 | `error: unknown Unicode property name: 'Script_Extensions=Cakm'` | `^\p{Script_Extensions=Cakm}` |
+| 2182 | `error: unknown Unicode property name: 'Script_Extensions=Cari'` | `^\p{Script_Extensions=Cari}` |
+| 2150 | `error: unknown Unicode property name: 'Script_Extensions=Copt'` | `^\p{Script_Extensions=Copt}` |
+| 2142 | `error: unknown Unicode property name: 'Script_Extensions=Cprt'` | `^\p{Script_Extensions=Cprt}` |
+| 2238 | `error: unknown Unicode property name: 'Script_Extensions=Dupl'` | `^\p{Script_Extensions=Dupl}` |
+| 2070 | `error: unknown Unicode property name: 'Script_Extensions=Ethi'` | `^\p{Script_Extensions=Ethi}` |
+| 2351 | `error: unknown Unicode property name: 'Script_Extensions=Gara'` | `^\p{Script_Extensions=Gara}` |
+| 1584 | `error: unknown Unicode property name: 'Script_Extensions=Geor'` | `^\p{Script_Extensions=Geor}` |
+| 2062 | `error: unknown Unicode property name: 'Script_Extensions=Geor'` | `^\p{Script_Extensions=Geor}` |
+| 1656 | `error: unknown Unicode property name: 'Script_Extensions=Glag'` | `^\p{Script_Extensions=Glag}` |
+| 1760 | `error: unknown Unicode property name: 'Script_Extensions=Gong'` | `^\p{Script_Extensions=Gong}` |
+| 2318 | `error: unknown Unicode property name: 'Script_Extensions=Gong'` | `^\p{Script_Extensions=Gong}` |
+| 1752 | `error: unknown Unicode property name: 'Script_Extensions=Gonm'` | `^\p{Script_Extensions=Gonm}` |
+| 2310 | `error: unknown Unicode property name: 'Script_Extensions=Gonm'` | `^\p{Script_Extensions=Gonm}` |
+| 1704 | `error: unknown Unicode property name: 'Script_Extensions=Gran'` | `^\p{Script_Extensions=Gran}` |
+| 2246 | `error: unknown Unicode property name: 'Script_Extensions=Gran'` | `^\p{Script_Extensions=Gran}` |
+| 1520 | `error: unknown Unicode property name: 'Script_Extensions=Grek'` | `^\p{Script_Extensions=Grek}` |
+| 1982 | `error: unknown Unicode property name: 'Script_Extensions=Grek'` | `^\p{Script_Extensions=Grek}` |
+| 1552 | `error: unknown Unicode property name: 'Script_Extensions=Gujr'` | `^\p{Script_Extensions=Gujr}` |
+| 2022 | `error: unknown Unicode property name: 'Script_Extensions=Gujr'` | `^\p{Script_Extensions=Gujr}` |
+| 1608 | `error: unknown Unicode property name: 'Script_Extensions=Hani'` | `^\p{Script_Extensions=Hani}` |
+| 2086 | `error: unknown Unicode property name: 'Script_Extensions=Hira'` | `^\p{Script_Extensions=Hira}` |
+| 1672 | `error: unknown Unicode property name: 'Script_Extensions=Kali'` | `^\p{Script_Extensions=Kali}` |
+| 2174 | `error: unknown Unicode property name: 'Script_Extensions=Kali'` | `^\p{Script_Extensions=Kali}` |
+| 1600 | `error: unknown Unicode property name: 'Script_Extensions=Kana'` | `^\p{Script_Extensions=Kana}` |
+| 1568 | `error: unknown Unicode property name: 'Script_Extensions=Knda'` | `^\p{Script_Extensions=Knda}` |
+| 2038 | `error: unknown Unicode property name: 'Script_Extensions=Knda'` | `^\p{Script_Extensions=Knda}` |
+| 1680 | `error: unknown Unicode property name: 'Script_Extensions=Kthi'` | `^\p{Script_Extensions=Kthi}` |
+| 1632 | `error: unknown Unicode property name: 'Script_Extensions=Limb'` | `^\p{Script_Extensions=Limb}` |
+| 2126 | `error: unknown Unicode property name: 'Script_Extensions=Limb'` | `^\p{Script_Extensions=Limb}` |
+| 1712 | `error: unknown Unicode property name: 'Script_Extensions=Lina'` | `^\p{Script_Extensions=Lina}` |
+| 2254 | `error: unknown Unicode property name: 'Script_Extensions=Lina'` | `^\p{Script_Extensions=Lina}` |
+| 1640 | `error: unknown Unicode property name: 'Script_Extensions=Linb'` | `^\p{Script_Extensions=Linb}` |
+| 2134 | `error: unknown Unicode property name: 'Script_Extensions=Linb'` | `^\p{Script_Extensions=Linb}` |
+| 2198 | `error: unknown Unicode property name: 'Script_Extensions=Lisu'` | `^\p{Script_Extensions=Lisu}` |
+| 2214 | `error: unknown Unicode property name: 'Script_Extensions=Mand'` | `^\p{Script_Extensions=Mand}` |
+| 1720 | `error: unknown Unicode property name: 'Script_Extensions=Mani'` | `^\p{Script_Extensions=Mani}` |
+| 2262 | `error: unknown Unicode property name: 'Script_Extensions=Mani'` | `^\p{Script_Extensions=Mani}` |
+| 2222 | `error: unknown Unicode property name: 'Script_Extensions=Mero'` | `^\p{Script_Extensions=Mero}` |
+| 1592 | `error: unknown Unicode property name: 'Script_Extensions=Mong'` | `^\p{Script_Extensions=Mong}` |
+| 1744 | `error: unknown Unicode property name: 'Script_Extensions=Mult'` | `^\p{Script_Extensions=Mult}` |
+| 2286 | `error: unknown Unicode property name: 'Script_Extensions=Mult'` | `^\p{Script_Extensions=Mult}` |
+| 2365 | `error: unknown Unicode property name: 'Script_Extensions=Onao'` | `^\p{Script_Extensions=Onao}` |
+| 2206 | `error: unknown Unicode property name: 'Script_Extensions=Orkh'` | `^\p{Script_Extensions=Orkh}` |
+| 2302 | `error: unknown Unicode property name: 'Script_Extensions=Osge'` | `^\p{Script_Extensions=Osge}` |
+| 1784 | `error: unknown Unicode property name: 'Script_Extensions=Ougr'` | `^\p{Script_Extensions=Ougr}` |
+| 2342 | `error: unknown Unicode property name: 'Script_Extensions=Ougr'` | `^\p{Script_Extensions=Ougr}` |
+| 1728 | `error: unknown Unicode property name: 'Script_Extensions=Perm'` | `^\p{Script_Extensions=Perm}` |
+| 2270 | `error: unknown Unicode property name: 'Script_Extensions=Perm'` | `^\p{Script_Extensions=Perm}` |
+| 1664 | `error: unknown Unicode property name: 'Script_Extensions=Phag'` | `^\p{Script_Extensions=Phag}` |
+| 2166 | `error: unknown Unicode property name: 'Script_Extensions=Phag'` | `^\p{Script_Extensions=Phag}` |
+| 2078 | `error: unknown Unicode property name: 'Script_Extensions=Runr'` | `^\p{Script_Extensions=Runr}` |
+| 1736 | `error: unknown Unicode property name: 'Script_Extensions=Sind'` | `^\p{Script_Extensions=Sind}` |
+| 2278 | `error: unknown Unicode property name: 'Script_Extensions=Sind'` | `^\p{Script_Extensions=Sind}` |
+| 1576 | `error: unknown Unicode property name: 'Script_Extensions=Sinh'` | `^\p{Script_Extensions=Sinh}` |
+| 2046 | `error: unknown Unicode property name: 'Script_Extensions=Sinh'` | `^\p{Script_Extensions=Sinh}` |
+| 1768 | `error: unknown Unicode property name: 'Script_Extensions=Sogd'` | `^\p{Script_Extensions=Sogd}` |
+| 2326 | `error: unknown Unicode property name: 'Script_Extensions=Sogd'` | `^\p{Script_Extensions=Sogd}` |
+| 1696 | `error: unknown Unicode property name: 'Script_Extensions=Takr'` | `^\p{Script_Extensions=Takr}` |
+| 2230 | `error: unknown Unicode property name: 'Script_Extensions=Takr'` | `^\p{Script_Extensions=Takr}` |
+| 1560 | `error: unknown Unicode property name: 'Script_Extensions=Taml'` | `^\p{Script_Extensions=Taml}` |
+| 2030 | `error: unknown Unicode property name: 'Script_Extensions=Taml'` | `^\p{Script_Extensions=Taml}` |
+| 2158 | `error: unknown Unicode property name: 'Script_Extensions=Tfng'` | `^\p{Script_Extensions=Tfng}` |
+| 1616 | `error: unknown Unicode property name: 'Script_Extensions=Tglg'` | `^\p{Script_Extensions=Tglg}` |
+| 2110 | `error: unknown Unicode property name: 'Script_Extensions=Tglg'` | `^\p{Script_Extensions=Tglg}` |
+| 1536 | `error: unknown Unicode property name: 'Script_Extensions=Thaa'` | `^\p{Script_Extensions=Thaa}` |
+| 2006 | `error: unknown Unicode property name: 'Script_Extensions=Thaa'` | `^\p{Script_Extensions=Thaa}` |
+| 2054 | `error: unknown Unicode property name: 'Script_Extensions=Tibt'` | `^\p{Script_Extensions=Tibt}` |
+| 2379 | `error: unknown Unicode property name: 'Script_Extensions=Todr'` | `^\p{Script_Extensions=Todr}` |
+| 1776 | `error: unknown Unicode property name: 'Script_Extensions=Yezi'` | `^\p{Script_Extensions=Yezi}` |
+| 2334 | `error: unknown Unicode property name: 'Script_Extensions=Yezi'` | `^\p{Script_Extensions=Yezi}` |
+| 2102 | `error: unknown Unicode property name: 'Script_Extensions=Yiii'` | `^\p{Script_Extensions=Yiii}` |
+| 2371 | `error: unknown Unicode property name: 'Sunuwar'` | `^\p{Sunuwar}` |
+| 2373 | `error: unknown Unicode property name: 'Sunuwar'` | `^\p{Sunuwar}` |
 | 2375 | `error: unknown Unicode property name: 'Sunuwar'` | `^\p{Sunuwar}` |
-| 2377 | `error: unknown Unicode property name: 'Sunuwar'` | `^\p{Sunuwar}` |
-| 2379 | `error: unknown Unicode property name: 'Sunuwar'` | `^\p{Sunuwar}` |
+| 2378 | `error: unknown Unicode property name: 'Todhri'` | `^\p{Todhri}` |
+| 2380 | `error: unknown Unicode property name: 'Todhri'` | `^\p{Todhri}` |
 | 2382 | `error: unknown Unicode property name: 'Todhri'` | `^\p{Todhri}` |
-| 2384 | `error: unknown Unicode property name: 'Todhri'` | `^\p{Todhri}` |
-| 2386 | `error: unknown Unicode property name: 'Todhri'` | `^\p{Todhri}` |
+| 2385 | `error: unknown Unicode property name: 'Tulu_Tigalari'` | `^\p{Tulu_Tigalari}` |
+| 2387 | `error: unknown Unicode property name: 'Tulu_Tigalari'` | `^\p{Tulu_Tigalari}` |
 | 2389 | `error: unknown Unicode property name: 'Tulu_Tigalari'` | `^\p{Tulu_Tigalari}` |
-| 2391 | `error: unknown Unicode property name: 'Tulu_Tigalari'` | `^\p{Tulu_Tigalari}` |
-| 2393 | `error: unknown Unicode property name: 'Tulu_Tigalari'` | `^\p{Tulu_Tigalari}` |
-| 2754 | `error: unknown Unicode property name: 'UPPERcase'` | `\p{UPPERcase}\p{upper}` |
-| 2856 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}` |
-| 2857 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}+` |
-| 2858 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}+?` |
-| 2859 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}*` |
-| 2860 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}{2,9}` |
-| 2861 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}{2,9}?` |
-| 2862 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]` |
-| 2863 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]+` |
-| 2959 | `error: unknown Unicode property name: 'Xan'` | `^X\p{Xan}+?` |
-| 2968 | `error: unknown Unicode property name: 'Xan'` | `^X\p{Xan}{1,3}?Z` |
-| 2980 | `error: unknown Unicode property name: 'Xan'` | `^X\p{Xan}{1,3}Z` |
-| 3341 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}` |
-| 3342 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}+` |
-| 3343 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}*` |
-| 3344 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}{2,9}` |
-| 3345 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]` |
-| 3346 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]+` |
-| 2872 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}` |
-| 2873 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+` |
-| 2874 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+?` |
-| 2875 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}*` |
-| 2876 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}` |
-| 2877 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}?` |
-| 2878 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]` |
-| 2879 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]+` |
-| 3353 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}` |
-| 3354 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+` |
-| 3355 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+?` |
-| 3356 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}*` |
-| 3357 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}` |
-| 3358 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}?` |
-| 3359 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]` |
-| 3360 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]+` |
-| 2864 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}` |
-| 2865 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}+` |
-| 2866 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}+?` |
-| 2867 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}*` |
-| 2868 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}{2,9}` |
-| 2869 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}{2,9}?` |
-| 2870 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]` |
-| 2871 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]+` |
-| 2969 | `error: unknown Unicode property name: 'Xsp'` | `^X\p{Xsp}{1,3}?Z` |
-| 2970 | `error: unknown Unicode property name: 'Xsp'` | `^X\P{Xsp}{1,3}?Z` |
-| 2981 | `error: unknown Unicode property name: 'Xsp'` | `^X\P{Xsp}{1,3}Z` |
-| 3347 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}` |
-| 3348 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}+` |
-| 3349 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}*` |
-| 3350 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}{2,9}` |
-| 3351 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]` |
-| 3352 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]+` |
-| 2939 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}` |
-| 2940 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+` |
-| 2941 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?` |
-| 2942 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?\*` |
-| 2943 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}++` |
-| 2944 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}` |
-| 2945 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}?` |
-| 2946 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]` |
-| 2947 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]+` |
-| 2948 | `error: unknown Unicode property name: 'Xuc'` | `^\P{Xuc}` |
-| 2949 | `error: unknown Unicode property name: 'Xuc'` | `^[\P{Xuc}]` |
-| 2963 | `error: unknown Unicode property name: 'Xuc'` | `^X\p{Xuc}+?` |
-| 2972 | `error: unknown Unicode property name: 'Xuc'` | `^X\p{Xuc}+?Z` |
-| 2982 | `error: unknown Unicode property name: 'Xuc'` | `^X\p{Xuc}+Z` |
-| 3378 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}` |
-| 3379 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+` |
-| 3380 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?` |
-| 3381 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?\*` |
-| 3382 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}++` |
-| 3383 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}` |
-| 3384 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}?` |
-| 3385 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]` |
-| 3386 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]+` |
-| 3387 | `error: unknown Unicode property name: 'Xuc'` | `^\P{Xuc}` |
-| 3388 | `error: unknown Unicode property name: 'Xuc'` | `^[\P{Xuc}]` |
-| 2880 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}` |
-| 2881 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}+` |
-| 2882 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}+?` |
-| 2883 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}*` |
-| 2884 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}{2,9}` |
-| 2885 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}{2,9}?` |
-| 2886 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]` |
-| 2887 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]+` |
-| 2888 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]+` |
-| 2889 | `error: unknown Unicode property name: 'Xwd'` | `^[\P{Xwd}]+` |
-| 2890 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{^Xwd}]+` |
-| 2971 | `error: unknown Unicode property name: 'Xwd'` | `^X\p{Xwd}{1,3}?Z` |
-| 3361 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}` |
-| 3362 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}+` |
-| 3363 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}*` |
-| 3364 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}{2,9}` |
-| 3365 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]` |
-| 3366 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]+` |
-| 2710 | `error: unknown Unicode property name: 'ahex'` | `\p{ahex}\p{asciihexdigit}` |
-| 2711 | `error: unknown Unicode property name: 'alpha'` | `\p{alpha}\p{alphabetic}` |
-| 2712 | `error: unknown Unicode property name: 'ascii'` | `\p{ascii}\p{ascii}` |
-| 2691 | `error: unknown Unicode property name: 'b_c = aN'` | `\p{b_c = aN}+` |
-| 2688 | `error: unknown Unicode property name: 'bc = al'` | `\p{bc = al}+` |
-| 2692 | `error: unknown Unicode property name: 'bidi class = B'` | `\p{bidi class = B}+` |
-| 3408 | `error: unknown Unicode property name: 'bidi class = B'` | `\p{bidi class = B}+` |
-| 3407 | `error: unknown Unicode property name: 'bidi class = aN'` | `\p{bidi class = aN}+` |
-| 2687 | `error: unknown Unicode property name: 'bidi class = al'` | `\p{bidi class = al}` |
-| 3403 | `error: unknown Unicode property name: 'bidi class = al'` | `\p{bidi class = al}` |
-| 3404 | `error: unknown Unicode property name: 'bidi class = al'` | `\p{bidi class = al}+` |
-| 2693 | `error: unknown Unicode property name: 'bidi class:BN'` | `\p{bidi class:BN}+` |
-| 3409 | `error: unknown Unicode property name: 'bidi class:BN'` | `\p{bidi class:BN}+` |
-| 2699 | `error: unknown Unicode property name: 'bidi class:L'` | `\p{bidi class:L}+` |
-| 2700 | `error: unknown Unicode property name: 'bidi class:L'` | `\P{bidi class:L}+` |
-| 3415 | `error: unknown Unicode property name: 'bidi class:L'` | `\p{bidi class:L}+` |
-| 3416 | `error: unknown Unicode property name: 'bidi class:L'` | `\P{bidi class:L}+` |
-| 2701 | `error: unknown Unicode property name: 'bidi class:LRE'` | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{bidiclass:lro}` |
-| 3417 | `error: unknown Unicode property name: 'bidi class:LRE'` | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{bidiclass:lro}` |
-| 2702 | `error: unknown Unicode property name: 'bidi class:NSM'` | `\p{bidi class:NSM}+` |
-| 3418 | `error: unknown Unicode property name: 'bidi class:NSM'` | `\p{bidi class:NSM}+` |
-| 2703 | `error: unknown Unicode property name: 'bidi class:ON'` | `\p{bidi class:ON}+` |
-| 3419 | `error: unknown Unicode property name: 'bidi class:ON'` | `\p{bidi class:ON}+` |
-| 2705 | `error: unknown Unicode property name: 'bidi class:R'` | `\p{bidi class:R}+` |
-| 3421 | `error: unknown Unicode property name: 'bidi class:R'` | `\p{bidi class:R}+` |
-| 2706 | `error: unknown Unicode property name: 'bidi class:RLE'` | `\p{bidi class:RLE}+\p{bidi class:RLI}*\p{bidi class:RLO}+` |
-| 3422 | `error: unknown Unicode property name: 'bidi class:RLE'` | `\p{bidi class:RLE}+\p{bidi class:RLI}*\p{bidi class:RLO}+` |
-| 2707 | `error: unknown Unicode property name: 'bidi class:S'` | `\p{bidi class:S}+\p{bidiclass:WS}+` |
-| 3423 | `error: unknown Unicode property name: 'bidi class:S'` | `\p{bidi class:S}+\p{bidiclass:WS}+` |
-| 2680 | `error: unknown Unicode property name: 'bidi_c'` | `[\p{bidi_c}]` |
-| 2689 | `error: unknown Unicode property name: 'bidi_class : AL'` | `\p{bidi_class : AL}+?` |
-| 3405 | `error: unknown Unicode property name: 'bidi_class : AL'` | `\p{bidi_class : AL}+?` |
-| 2679 | `error: unknown Unicode property name: 'bidi_control'` | `\p{bidi_control}++` |
-| 3396 | `error: unknown Unicode property name: 'bidi_control'` | `[\p{bidi_control}]` |
-| 2678 | `error: unknown Unicode property name: 'bidic'` | `\p{bidic}+?` |
-| 2695 | `error: unknown Unicode property name: 'bidiclass:En'` | `\p{bidiclass:En}+` |
-| 3411 | `error: unknown Unicode property name: 'bidiclass:En'` | `\p{bidiclass:En}+` |
-| 2698 | `error: unknown Unicode property name: 'bidiclass:FSI'` | `\p{bidiclass:FSI}+` |
-| 3414 | `error: unknown Unicode property name: 'bidiclass:FSI'` | `\p{bidiclass:FSI}+` |
-| 2694 | `error: unknown Unicode property name: 'bidiclass:cs'` | `\p{bidiclass:cs}+` |
-| 3410 | `error: unknown Unicode property name: 'bidiclass:cs'` | `\p{bidiclass:cs}+` |
-| 2696 | `error: unknown Unicode property name: 'bidiclass:es'` | `\p{bidiclass:es}+` |
-| 3412 | `error: unknown Unicode property name: 'bidiclass:es'` | `\p{bidiclass:es}+` |
-| 2697 | `error: unknown Unicode property name: 'bidiclass:et'` | `\p{bidiclass:et}+` |
-| 3413 | `error: unknown Unicode property name: 'bidiclass:et'` | `\p{bidiclass:et}+` |
-| 2704 | `error: unknown Unicode property name: 'bidiclass:pdf'` | `\p{bidiclass:pdf}\p{bidiclass:pdi}` |
-| 3420 | `error: unknown Unicode property name: 'bidiclass:pdf'` | `\p{bidiclass:pdf}\p{bidiclass:pdi}` |
-| 2677 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}+` |
-| 2681 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+` |
-| 2682 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+?` |
-| 2683 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]++` |
-| 2684 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}<>]+` |
-| 2685 | `error: unknown Unicode property name: 'bidicontrol'` | `\P{bidicontrol}+` |
-| 2686 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{^bidicontrol}+` |
-| 3393 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}+` |
-| 3394 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}+?` |
-| 3395 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}++` |
-| 3397 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+` |
-| 3398 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+?` |
-| 3399 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]++` |
-| 3400 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}<>]+` |
-| 3401 | `error: unknown Unicode property name: 'bidicontrol'` | `\P{bidicontrol}+` |
-| 3402 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{^bidicontrol}+` |
-| 2715 | `error: unknown Unicode property name: 'cased'` | `\p{cased}\p{cased}` |
-| 2716 | `error: unknown Unicode property name: 'caseignorable'` | `\p{caseignorable}\p{ci}` |
-| 2717 | `error: unknown Unicode property name: 'changeswhencasefolded'` | `\p{changeswhencasefolded}\p{cwcf}` |
-| 2718 | `error: unknown Unicode property name: 'changeswhencasemapped'` | `\p{changeswhencasemapped}\p{cwcm}` |
-| 2719 | `error: unknown Unicode property name: 'changeswhenlowercased'` | `\p{changeswhenlowercased}\p{cwl}` |
-| 2721 | `error: unknown Unicode property name: 'changeswhentitlecased'` | `\p{changeswhentitlecased}\p{cwt}` |
-| 2720 | `error: unknown Unicode property name: 'changeswhenuppercased'` | `\p{changeswhenuppercased}\p{cwu}` |
-| 2722 | `error: unknown Unicode property name: 'dash'` | `\p{dash}\p{dash}` |
-| 2723 | `error: unknown Unicode property name: 'defaultignorablecodepoint'` | `\p{defaultignorablecodepoint}\p{di}` |
-| 2724 | `error: unknown Unicode property name: 'deprecated'` | `\p{deprecated}\p{dep}` |
-| 2725 | `error: unknown Unicode property name: 'diacritic'` | `\p{diacritic}\p{dia}` |
-| 2726 | `error: unknown Unicode property name: 'emojicomponent'` | `\p{emojicomponent}\p{ecomp}` |
-| 2727 | `error: unknown Unicode property name: 'emojimodifier'` | `\p{emojimodifier}\p{emod}` |
-| 2995 | `error: unknown Unicode property name: 'emojimodifierbase'` | `\p{emojimodifierbase}\p{ebase}` |
-| 2728 | `error: unknown Unicode property name: 'emojipresentation'` | `\p{emojipresentation}\p{epres}` |
-| 2730 | `error: unknown Unicode property name: 'extendedpictographic'` | `\p{extendedpictographic}\p{extpict}` |
-| 2729 | `error: unknown Unicode property name: 'extender'` | `\p{extender}\p{ext}` |
-| 2731 | `error: unknown Unicode property name: 'graphemebase'` | `\p{graphemebase}\p{grbase}` |
-| 2732 | `error: unknown Unicode property name: 'graphemeextend'` | `\p{graphemeextend}\p{grext}` |
-| 2996 | `error: unknown Unicode property name: 'graphemelink'` | `\p{graphemelink}\p{grlink}` |
-| 2733 | `error: unknown Unicode property name: 'hexdigit'` | `\p{hexdigit}\p{hex}` |
-| 2734 | `error: unknown Unicode property name: 'idcontinue'` | `\p{idcontinue}\p{idc}` |
-| 2735 | `error: unknown Unicode property name: 'ideographic'` | `\p{ideographic}\p{ideo}` |
-| 2737 | `error: unknown Unicode property name: 'idsbinaryoperator'` | `\p{idsbinaryoperator}\p{idsb}` |
-| 2736 | `error: unknown Unicode property name: 'idstart'` | `\p{idstart}\p{ids}` |
-| 2738 | `error: unknown Unicode property name: 'idstrinaryoperator'` | `\p{idstrinaryoperator}\p{idst}` |
-| 2592 | `error: unknown Unicode property name: 'katakana'` | `\p{katakana}` |
-| 3424 | `error: unknown Unicode property name: 'katakana'` | `\p{katakana}` |
-| 2740 | `error: unknown Unicode property name: 'logical_order_exception'` | `\p{logical_order_exception}\p{loe}` |
-| 2742 | `error: unknown Unicode property name: 'math'` | `\p{math}\p{math}` |
-| 2744 | `error: unknown Unicode property name: 'patternsyntax'` | `\p{patternsyntax}\p{patsyn}` |
-| 2745 | `error: unknown Unicode property name: 'patternwhitespace'` | `\p{patternwhitespace}\p{patws}` |
-| 2746 | `error: unknown Unicode property name: 'prependedconcatenationmark'` | `\p{prependedconcatenationmark}\p{pcm}` |
-| 2747 | `error: unknown Unicode property name: 'quotationmark'` | `\p{quotationmark}\p{qmark}` |
-| 2748 | `error: unknown Unicode property name: 'radical'` | `\p{radical}\p{radical}` |
-| 2749 | `error: unknown Unicode property name: 'regionalindicator'` | `\p{regionalindicator}\p{ri}` |
-| 2709 | `error: unknown Unicode property name: 'sc:Arabic'` | `^[\p{sc:Arabic}]` |
-| 2595 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}` |
-| 2597 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}` |
-| 2598 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}?` |
-| 3427 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}` |
-| 3429 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}` |
-| 3430 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}?` |
-| 1750 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
-| 1753 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
-| 2296 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
-| 2299 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
-| 1926 | `error: unknown Unicode property name: 'sc=Ahom'` | `^\p{sc=Ahom}` |
-| 2490 | `error: unknown Unicode property name: 'sc=Ahom'` | `^\p{sc=Ahom}` |
-| 1928 | `error: unknown Unicode property name: 'sc=Anatolian_Hieroglyphs'` | `^\p{sc=Anatolian_Hieroglyphs}` |
-| 2492 | `error: unknown Unicode property name: 'sc=Anatolian_Hieroglyphs'` | `^\p{sc=Anatolian_Hieroglyphs}` |
-| 1530 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
-| 1533 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
-| 2000 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
-| 2003 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
-| 1792 | `error: unknown Unicode property name: 'sc=Armenian'` | `^\p{sc=Armenian}` |
-| 1992 | `error: unknown Unicode property name: 'sc=Armenian'` | `^\p{sc=Armenian}` |
-| 1995 | `error: unknown Unicode property name: 'sc=Armenian'` | `^\p{sc=Armenian}` |
-| 1868 | `error: unknown Unicode property name: 'sc=Avestan'` | `^\p{sc=Avestan}` |
-| 2192 | `error: unknown Unicode property name: 'sc=Avestan'` | `^\p{sc=Avestan}` |
-| 2195 | `error: unknown Unicode property name: 'sc=Avestan'` | `^\p{sc=Avestan}` |
-| 1838 | `error: unknown Unicode property name: 'sc=Balinese'` | `^\p{sc=Balinese}` |
-| 2422 | `error: unknown Unicode property name: 'sc=Balinese'` | `^\p{sc=Balinese}` |
-| 1876 | `error: unknown Unicode property name: 'sc=Bamum'` | `^\p{sc=Bamum}` |
-| 2448 | `error: unknown Unicode property name: 'sc=Bamum'` | `^\p{sc=Bamum}` |
-| 1904 | `error: unknown Unicode property name: 'sc=Bassa_Vah'` | `^\p{sc=Bassa_Vah}` |
-| 2470 | `error: unknown Unicode property name: 'sc=Bassa_Vah'` | `^\p{sc=Bassa_Vah}` |
-| 1890 | `error: unknown Unicode property name: 'sc=Batak'` | `^\p{sc=Batak}` |
-| 2460 | `error: unknown Unicode property name: 'sc=Batak'` | `^\p{sc=Batak}` |
-| 1546 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
-| 1549 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
-| 2016 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
-| 2019 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
-| 1936 | `error: unknown Unicode property name: 'sc=Bhaiksuki'` | `^\p{sc=Bhaiksuki}` |
-| 2498 | `error: unknown Unicode property name: 'sc=Bhaiksuki'` | `^\p{sc=Bhaiksuki}` |
-| 1606 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
-| 1609 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
-| 2096 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
-| 2099 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
-| 1892 | `error: unknown Unicode property name: 'sc=Brahmi'` | `^\p{sc=Brahmi}` |
-| 2462 | `error: unknown Unicode property name: 'sc=Brahmi'` | `^\p{sc=Brahmi}` |
-| 1828 | `error: unknown Unicode property name: 'sc=Braille'` | `^\p{sc=Braille}` |
-| 2414 | `error: unknown Unicode property name: 'sc=Braille'` | `^\p{sc=Braille}` |
-| 1650 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
-| 1653 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
-| 2148 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
-| 2151 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
-| 1626 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
-| 1629 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
-| 2120 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
-| 2123 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
-| 1806 | `error: unknown Unicode property name: 'sc=Canadian_Aboriginal'` | `^\p{sc=Canadian_Aboriginal}` |
-| 2398 | `error: unknown Unicode property name: 'sc=Canadian_Aboriginal'` | `^\p{sc=Canadian_Aboriginal}` |
-| 1858 | `error: unknown Unicode property name: 'sc=Carian'` | `^\p{sc=Carian}` |
-| 2184 | `error: unknown Unicode property name: 'sc=Carian'` | `^\p{sc=Carian}` |
-| 2187 | `error: unknown Unicode property name: 'sc=Carian'` | `^\p{sc=Carian}` |
-| 1902 | `error: unknown Unicode property name: 'sc=Caucasian_Albanian'` | `^\p{sc=Caucasian_Albanian}` |
-| 2236 | `error: unknown Unicode property name: 'sc=Caucasian_Albanian'` | `^\p{sc=Caucasian_Albanian}` |
-| 2239 | `error: unknown Unicode property name: 'sc=Caucasian_Albanian'` | `^\p{sc=Caucasian_Albanian}` |
-| 1690 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
-| 1693 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
-| 2220 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
-| 2223 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
-| 1862 | `error: unknown Unicode property name: 'sc=Cham'` | `^\p{sc=Cham}` |
-| 2440 | `error: unknown Unicode property name: 'sc=Cham'` | `^\p{sc=Cham}` |
-| 1804 | `error: unknown Unicode property name: 'sc=Cherokee'` | `^\p{sc=Cherokee}` |
-| 2076 | `error: unknown Unicode property name: 'sc=Cherokee'` | `^\p{sc=Cherokee}` |
-| 2079 | `error: unknown Unicode property name: 'sc=Cherokee'` | `^\p{sc=Cherokee}` |
-| 1964 | `error: unknown Unicode property name: 'sc=Chorasmian'` | `^\p{sc=Chorasmian}` |
-| 2520 | `error: unknown Unicode property name: 'sc=Chorasmian'` | `^\p{sc=Chorasmian}` |
-| 1790 | `error: unknown Unicode property name: 'sc=Common'` | `^\p{sc=Common}` |
-| 2394 | `error: unknown Unicode property name: 'sc=Common'` | `^\p{sc=Common}` |
-| 1654 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
-| 1657 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
-| 2152 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
-| 2155 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
-| 1840 | `error: unknown Unicode property name: 'sc=Cuneiform'` | `^\p{sc=Cuneiform}` |
-| 2424 | `error: unknown Unicode property name: 'sc=Cuneiform'` | `^\p{sc=Cuneiform}` |
-| 1646 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
-| 1649 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
-| 2144 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
-| 2147 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
-| 1782 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
-| 1785 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
-| 2340 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
-| 2343 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
-| 1526 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
-| 1529 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
-| 1988 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
-| 1991 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
-| 1818 | `error: unknown Unicode property name: 'sc=Deseret'` | `^\p{sc=Deseret}` |
-| 2406 | `error: unknown Unicode property name: 'sc=Deseret'` | `^\p{sc=Deseret}` |
-| 1542 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
-| 1545 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
-| 2012 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
-| 2015 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
-| 1966 | `error: unknown Unicode property name: 'sc=Dives_Akuru'` | `^\p{sc=Dives_Akuru}` |
-| 2522 | `error: unknown Unicode property name: 'sc=Dives_Akuru'` | `^\p{sc=Dives_Akuru}` |
-| 1758 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
-| 1761 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
-| 2316 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
-| 2319 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
-| 1702 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
-| 1705 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
-| 2240 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
-| 2243 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
-| 1870 | `error: unknown Unicode property name: 'sc=Egyptian_Hieroglyphs'` | `^\p{sc=Egyptian_Hieroglyphs}` |
-| 2446 | `error: unknown Unicode property name: 'sc=Egyptian_Hieroglyphs'` | `^\p{sc=Egyptian_Hieroglyphs}` |
-| 1906 | `error: unknown Unicode property name: 'sc=Elbasan'` | `^\p{sc=Elbasan}` |
-| 2244 | `error: unknown Unicode property name: 'sc=Elbasan'` | `^\p{sc=Elbasan}` |
-| 2247 | `error: unknown Unicode property name: 'sc=Elbasan'` | `^\p{sc=Elbasan}` |
-| 1958 | `error: unknown Unicode property name: 'sc=Elymaic'` | `^\p{sc=Elymaic}` |
-| 2514 | `error: unknown Unicode property name: 'sc=Elymaic'` | `^\p{sc=Elymaic}` |
-| 1802 | `error: unknown Unicode property name: 'sc=Ethiopic'` | `^\p{sc=Ethiopic}` |
-| 2072 | `error: unknown Unicode property name: 'sc=Ethiopic'` | `^\p{sc=Ethiopic}` |
-| 2075 | `error: unknown Unicode property name: 'sc=Ethiopic'` | `^\p{sc=Ethiopic}` |
-| 2352 | `error: unknown Unicode property name: 'sc=Garay'` | `^\p{sc=Garay}` |
-| 2357 | `error: unknown Unicode property name: 'sc=Garay'` | `^\p{sc=Garay}` |
-| 1586 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
-| 1589 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
-| 2064 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
-| 2067 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
-| 1658 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
-| 1661 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
-| 2156 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
-| 2159 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
-| 1816 | `error: unknown Unicode property name: 'sc=Gothic'` | `^\p{sc=Gothic}` |
-| 2108 | `error: unknown Unicode property name: 'sc=Gothic'` | `^\p{sc=Gothic}` |
-| 2111 | `error: unknown Unicode property name: 'sc=Gothic'` | `^\p{sc=Gothic}` |
-| 1706 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
-| 1709 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
-| 2248 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
-| 2251 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
-| 1522 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
-| 1525 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
-| 1984 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
-| 1987 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
-| 1554 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
-| 1557 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
-| 2024 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
-| 2027 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
-| 1762 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
-| 1765 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
-| 2320 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
-| 2323 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
-| 1550 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
-| 1553 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
-| 2020 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
-| 2023 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
-| 2359 | `error: unknown Unicode property name: 'sc=Gurung_Khema'` | `^\p{sc=Gurung_Khema}` |
-| 2364 | `error: unknown Unicode property name: 'sc=Gurung_Khema'` | `^\p{sc=Gurung_Khema}` |
-| 1610 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
-| 1613 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
-| 2100 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
-| 2103 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
-| 1590 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
-| 1593 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
-| 2068 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
-| 2071 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
-| 1766 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
-| 1769 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
-| 2324 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
-| 2327 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
-| 1622 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
-| 1625 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
-| 2116 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
-| 2119 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
-| 1930 | `error: unknown Unicode property name: 'sc=Hatran'` | `^\p{sc=Hatran}` |
-| 2494 | `error: unknown Unicode property name: 'sc=Hatran'` | `^\p{sc=Hatran}` |
-| 1794 | `error: unknown Unicode property name: 'sc=Hebrew'` | `^\p{sc=Hebrew}` |
-| 1996 | `error: unknown Unicode property name: 'sc=Hebrew'` | `^\p{sc=Hebrew}` |
-| 1999 | `error: unknown Unicode property name: 'sc=Hebrew'` | `^\p{sc=Hebrew}` |
-| 1598 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
-| 1601 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
-| 2088 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
-| 2091 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
-| 1880 | `error: unknown Unicode property name: 'sc=Imperial_Aramaic'` | `^\p{sc=Imperial_Aramaic}` |
-| 2452 | `error: unknown Unicode property name: 'sc=Imperial_Aramaic'` | `^\p{sc=Imperial_Aramaic}` |
-| 1820 | `error: unknown Unicode property name: 'sc=Inherited'` | `^\p{sc=Inherited}` |
-| 2408 | `error: unknown Unicode property name: 'sc=Inherited'` | `^\p{sc=Inherited}` |
-| 1886 | `error: unknown Unicode property name: 'sc=Inscriptional_Pahlavi'` | `^\p{sc=Inscriptional_Pahlavi}` |
-| 2458 | `error: unknown Unicode property name: 'sc=Inscriptional_Pahlavi'` | `^\p{sc=Inscriptional_Pahlavi}` |
-| 1884 | `error: unknown Unicode property name: 'sc=Inscriptional_Parthian'` | `^\p{sc=Inscriptional_Parthian}` |
-| 2456 | `error: unknown Unicode property name: 'sc=Inscriptional_Parthian'` | `^\p{sc=Inscriptional_Parthian}` |
-| 1678 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
-| 1681 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
-| 2204 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
-| 2207 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
-| 1682 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
-| 1685 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
-| 2212 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
-| 2215 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
-| 1570 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
-| 1573 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
-| 2040 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
-| 2043 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
-| 1602 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
-| 1605 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
-| 2092 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
-| 2095 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
-| 1976 | `error: unknown Unicode property name: 'sc=Kawi'` | `^\p{sc=Kawi}` |
-| 2530 | `error: unknown Unicode property name: 'sc=Kawi'` | `^\p{sc=Kawi}` |
-| 1674 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
-| 1677 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
-| 2176 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
-| 2179 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
-| 1836 | `error: unknown Unicode property name: 'sc=Kharoshthi'` | `^\p{sc=Kharoshthi}` |
-| 2420 | `error: unknown Unicode property name: 'sc=Kharoshthi'` | `^\p{sc=Kharoshthi}` |
-| 1968 | `error: unknown Unicode property name: 'sc=Khitan_Small_Script'` | `^\p{sc=Khitan_Small_Script}` |
-| 2524 | `error: unknown Unicode property name: 'sc=Khitan_Small_Script'` | `^\p{sc=Khitan_Small_Script}` |
-| 1812 | `error: unknown Unicode property name: 'sc=Khmer'` | `^\p{sc=Khmer}` |
-| 2402 | `error: unknown Unicode property name: 'sc=Khmer'` | `^\p{sc=Khmer}` |
-| 1710 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
-| 1713 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
-| 2252 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
-| 2255 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
-| 1738 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
-| 1741 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
-| 2280 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
-| 2283 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
-| 2534 | `error: unknown Unicode property name: 'sc=Kirat_Rai'` | `^\p{sc=Kirat_Rai}` |
-| 1798 | `error: unknown Unicode property name: 'sc=Lao'` | `^\p{sc=Lao}` |
-| 2396 | `error: unknown Unicode property name: 'sc=Lao'` | `^\p{sc=Lao}` |
-| 1518 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
-| 1521 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
-| 1980 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
-| 1983 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
-| 1846 | `error: unknown Unicode property name: 'sc=Lepcha'` | `^\p{sc=Lepcha}` |
-| 2430 | `error: unknown Unicode property name: 'sc=Lepcha'` | `^\p{sc=Lepcha}` |
-| 1634 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
-| 1637 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
-| 2128 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
-| 2131 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
-| 1714 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
-| 1717 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
-| 2256 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
-| 2259 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
-| 1642 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
-| 1645 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
-| 2136 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
-| 2139 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
-| 1874 | `error: unknown Unicode property name: 'sc=Lisu'` | `^\p{sc=Lisu}` |
-| 2200 | `error: unknown Unicode property name: 'sc=Lisu'` | `^\p{sc=Lisu}` |
-| 2203 | `error: unknown Unicode property name: 'sc=Lisu'` | `^\p{sc=Lisu}` |
-| 1856 | `error: unknown Unicode property name: 'sc=Lycian'` | `^\p{sc=Lycian}` |
-| 2180 | `error: unknown Unicode property name: 'sc=Lycian'` | `^\p{sc=Lycian}` |
-| 2183 | `error: unknown Unicode property name: 'sc=Lycian'` | `^\p{sc=Lycian}` |
-| 1860 | `error: unknown Unicode property name: 'sc=Lydian'` | `^\p{sc=Lydian}` |
-| 2188 | `error: unknown Unicode property name: 'sc=Lydian'` | `^\p{sc=Lydian}` |
-| 2191 | `error: unknown Unicode property name: 'sc=Lydian'` | `^\p{sc=Lydian}` |
-| 1718 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
-| 1721 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
-| 2260 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
-| 2263 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
-| 1952 | `error: unknown Unicode property name: 'sc=Makasar'` | `^\p{sc=Makasar}` |
-| 2508 | `error: unknown Unicode property name: 'sc=Makasar'` | `^\p{sc=Makasar}` |
-| 1574 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
-| 1577 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
-| 2044 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
-| 2047 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
-| 1686 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
-| 1689 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
-| 2216 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
-| 2219 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
-| 1722 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
-| 1725 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
-| 2264 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
-| 2267 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
-| 1938 | `error: unknown Unicode property name: 'sc=Marchen'` | `^\p{sc=Marchen}` |
-| 2500 | `error: unknown Unicode property name: 'sc=Marchen'` | `^\p{sc=Marchen}` |
-| 1754 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
-| 1757 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
-| 2312 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
-| 2315 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
-| 1954 | `error: unknown Unicode property name: 'sc=Medefaidrin'` | `^\p{sc=Medefaidrin}` |
-| 2510 | `error: unknown Unicode property name: 'sc=Medefaidrin'` | `^\p{sc=Medefaidrin}` |
-| 1878 | `error: unknown Unicode property name: 'sc=Meetei_Mayek'` | `^\p{sc=Meetei_Mayek}` |
-| 2450 | `error: unknown Unicode property name: 'sc=Meetei_Mayek'` | `^\p{sc=Meetei_Mayek}` |
-| 1910 | `error: unknown Unicode property name: 'sc=Mende_Kikakui'` | `^\p{sc=Mende_Kikakui}` |
-| 2474 | `error: unknown Unicode property name: 'sc=Mende_Kikakui'` | `^\p{sc=Mende_Kikakui}` |
-| 1894 | `error: unknown Unicode property name: 'sc=Meroitic_Cursive'` | `^\p{sc=Meroitic_Cursive}` |
-| 2464 | `error: unknown Unicode property name: 'sc=Meroitic_Cursive'` | `^\p{sc=Meroitic_Cursive}` |
-| 1896 | `error: unknown Unicode property name: 'sc=Meroitic_Hieroglyphs'` | `^\p{sc=Meroitic_Hieroglyphs}` |
-| 2224 | `error: unknown Unicode property name: 'sc=Meroitic_Hieroglyphs'` | `^\p{sc=Meroitic_Hieroglyphs}` |
-| 2227 | `error: unknown Unicode property name: 'sc=Meroitic_Hieroglyphs'` | `^\p{sc=Meroitic_Hieroglyphs}` |
-| 1898 | `error: unknown Unicode property name: 'sc=Miao'` | `^\p{sc=Miao}` |
-| 2466 | `error: unknown Unicode property name: 'sc=Miao'` | `^\p{sc=Miao}` |
-| 1726 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
-| 1729 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
-| 2268 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
-| 2271 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
-| 1594 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
-| 1597 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
-| 2084 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
-| 2087 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
-| 1912 | `error: unknown Unicode property name: 'sc=Mro'` | `^\p{sc=Mro}` |
-| 2476 | `error: unknown Unicode property name: 'sc=Mro'` | `^\p{sc=Mro}` |
-| 1746 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
-| 1749 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
-| 2288 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
-| 2291 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
-| 1582 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
-| 1585 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
-| 2060 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
-| 2063 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
-| 1916 | `error: unknown Unicode property name: 'sc=Nabataean'` | `^\p{sc=Nabataean}` |
-| 2480 | `error: unknown Unicode property name: 'sc=Nabataean'` | `^\p{sc=Nabataean}` |
-| 1978 | `error: unknown Unicode property name: 'sc=Nag_Mundari'` | `^\p{sc=Nag_Mundari}` |
-| 2532 | `error: unknown Unicode property name: 'sc=Nag_Mundari'` | `^\p{sc=Nag_Mundari}` |
-| 1774 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
-| 1777 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
-| 2332 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
-| 2335 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
-| 1830 | `error: unknown Unicode property name: 'sc=New_Tai_Lue'` | `^\p{sc=New_Tai_Lue}` |
-| 2416 | `error: unknown Unicode property name: 'sc=New_Tai_Lue'` | `^\p{sc=New_Tai_Lue}` |
-| 1940 | `error: unknown Unicode property name: 'sc=Newa'` | `^\p{sc=Newa}` |
-| 2300 | `error: unknown Unicode property name: 'sc=Newa'` | `^\p{sc=Newa}` |
-| 2303 | `error: unknown Unicode property name: 'sc=Newa'` | `^\p{sc=Newa}` |
-| 1670 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
-| 1673 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
-| 2172 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
-| 2175 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
-| 1946 | `error: unknown Unicode property name: 'sc=Nushu'` | `^\p{sc=Nushu}` |
-| 2502 | `error: unknown Unicode property name: 'sc=Nushu'` | `^\p{sc=Nushu}` |
-| 1960 | `error: unknown Unicode property name: 'sc=Nyiakeng_Puachue_Hmong'` | `^\p{sc=Nyiakeng_Puachue_Hmong}` |
-| 2516 | `error: unknown Unicode property name: 'sc=Nyiakeng_Puachue_Hmong'` | `^\p{sc=Nyiakeng_Puachue_Hmong}` |
-| 1808 | `error: unknown Unicode property name: 'sc=Ogham'` | `^\p{sc=Ogham}` |
-| 2400 | `error: unknown Unicode property name: 'sc=Ogham'` | `^\p{sc=Ogham}` |
-| 1848 | `error: unknown Unicode property name: 'sc=Ol_Chiki'` | `^\p{sc=Ol_Chiki}` |
-| 2432 | `error: unknown Unicode property name: 'sc=Ol_Chiki'` | `^\p{sc=Ol_Chiki}` |
-| 2366 | `error: unknown Unicode property name: 'sc=Ol_Onal'` | `^\p{sc=Ol_Onal}` |
-| 2371 | `error: unknown Unicode property name: 'sc=Ol_Onal'` | `^\p{sc=Ol_Onal}` |
-| 1932 | `error: unknown Unicode property name: 'sc=Old_Hungarian'` | `^\p{sc=Old_Hungarian}` |
-| 2292 | `error: unknown Unicode property name: 'sc=Old_Hungarian'` | `^\p{sc=Old_Hungarian}` |
-| 2295 | `error: unknown Unicode property name: 'sc=Old_Hungarian'` | `^\p{sc=Old_Hungarian}` |
-| 1814 | `error: unknown Unicode property name: 'sc=Old_Italic'` | `^\p{sc=Old_Italic}` |
-| 2404 | `error: unknown Unicode property name: 'sc=Old_Italic'` | `^\p{sc=Old_Italic}` |
-| 1914 | `error: unknown Unicode property name: 'sc=Old_North_Arabian'` | `^\p{sc=Old_North_Arabian}` |
-| 2478 | `error: unknown Unicode property name: 'sc=Old_North_Arabian'` | `^\p{sc=Old_North_Arabian}` |
-| 1730 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
-| 1733 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
-| 2272 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
-| 2275 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
-| 1834 | `error: unknown Unicode property name: 'sc=Old_Persian'` | `^\p{sc=Old_Persian}` |
-| 2418 | `error: unknown Unicode property name: 'sc=Old_Persian'` | `^\p{sc=Old_Persian}` |
-| 1956 | `error: unknown Unicode property name: 'sc=Old_Sogdian'` | `^\p{sc=Old_Sogdian}` |
-| 2512 | `error: unknown Unicode property name: 'sc=Old_Sogdian'` | `^\p{sc=Old_Sogdian}` |
-| 1882 | `error: unknown Unicode property name: 'sc=Old_South_Arabian'` | `^\p{sc=Old_South_Arabian}` |
-| 2454 | `error: unknown Unicode property name: 'sc=Old_South_Arabian'` | `^\p{sc=Old_South_Arabian}` |
-| 1888 | `error: unknown Unicode property name: 'sc=Old_Turkic'` | `^\p{sc=Old_Turkic}` |
-| 2208 | `error: unknown Unicode property name: 'sc=Old_Turkic'` | `^\p{sc=Old_Turkic}` |
-| 2211 | `error: unknown Unicode property name: 'sc=Old_Turkic'` | `^\p{sc=Old_Turkic}` |
-| 1786 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
-| 1789 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
-| 2344 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
-| 2347 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
-| 1558 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
-| 1561 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
-| 2028 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
-| 2031 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
-| 1942 | `error: unknown Unicode property name: 'sc=Osage'` | `^\p{sc=Osage}` |
-| 2304 | `error: unknown Unicode property name: 'sc=Osage'` | `^\p{sc=Osage}` |
-| 2307 | `error: unknown Unicode property name: 'sc=Osage'` | `^\p{sc=Osage}` |
-| 1826 | `error: unknown Unicode property name: 'sc=Osmanya'` | `^\p{sc=Osmanya}` |
-| 2412 | `error: unknown Unicode property name: 'sc=Osmanya'` | `^\p{sc=Osmanya}` |
-| 1908 | `error: unknown Unicode property name: 'sc=Pahawh_Hmong'` | `^\p{sc=Pahawh_Hmong}` |
-| 2472 | `error: unknown Unicode property name: 'sc=Pahawh_Hmong'` | `^\p{sc=Pahawh_Hmong}` |
-| 1918 | `error: unknown Unicode property name: 'sc=Palmyrene'` | `^\p{sc=Palmyrene}` |
-| 2482 | `error: unknown Unicode property name: 'sc=Palmyrene'` | `^\p{sc=Palmyrene}` |
-| 1920 | `error: unknown Unicode property name: 'sc=Pau_Cin_Hau'` | `^\p{sc=Pau_Cin_Hau}` |
-| 2484 | `error: unknown Unicode property name: 'sc=Pau_Cin_Hau'` | `^\p{sc=Pau_Cin_Hau}` |
-| 1666 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
-| 1669 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
-| 2168 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
-| 2171 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
-| 1842 | `error: unknown Unicode property name: 'sc=Phoenician'` | `^\p{sc=Phoenician}` |
-| 2426 | `error: unknown Unicode property name: 'sc=Phoenician'` | `^\p{sc=Phoenician}` |
-| 1734 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
-| 1737 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
-| 2276 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
-| 2279 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
-| 1854 | `error: unknown Unicode property name: 'sc=Rejang'` | `^\p{sc=Rejang}` |
-| 2438 | `error: unknown Unicode property name: 'sc=Rejang'` | `^\p{sc=Rejang}` |
-| 1810 | `error: unknown Unicode property name: 'sc=Runic'` | `^\p{sc=Runic}` |
-| 2080 | `error: unknown Unicode property name: 'sc=Runic'` | `^\p{sc=Runic}` |
-| 2083 | `error: unknown Unicode property name: 'sc=Runic'` | `^\p{sc=Runic}` |
-| 1872 | `error: unknown Unicode property name: 'sc=Samaritan'` | `^\p{sc=Samaritan}` |
-| 2196 | `error: unknown Unicode property name: 'sc=Samaritan'` | `^\p{sc=Samaritan}` |
-| 2199 | `error: unknown Unicode property name: 'sc=Samaritan'` | `^\p{sc=Samaritan}` |
-| 1852 | `error: unknown Unicode property name: 'sc=Saurashtra'` | `^\p{sc=Saurashtra}` |
-| 2436 | `error: unknown Unicode property name: 'sc=Saurashtra'` | `^\p{sc=Saurashtra}` |
-| 1694 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
-| 1697 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
-| 2228 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
-| 2231 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
-| 1824 | `error: unknown Unicode property name: 'sc=Shavian'` | `^\p{sc=Shavian}` |
-| 2140 | `error: unknown Unicode property name: 'sc=Shavian'` | `^\p{sc=Shavian}` |
-| 2143 | `error: unknown Unicode property name: 'sc=Shavian'` | `^\p{sc=Shavian}` |
-| 1922 | `error: unknown Unicode property name: 'sc=Siddham'` | `^\p{sc=Siddham}` |
-| 2486 | `error: unknown Unicode property name: 'sc=Siddham'` | `^\p{sc=Siddham}` |
-| 1934 | `error: unknown Unicode property name: 'sc=SignWriting'` | `^\p{sc=SignWriting}` |
-| 2496 | `error: unknown Unicode property name: 'sc=SignWriting'` | `^\p{sc=SignWriting}` |
-| 1578 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
-| 1581 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
-| 2048 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
-| 2051 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
-| 1770 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
-| 1773 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
-| 2328 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
-| 2331 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
-| 1900 | `error: unknown Unicode property name: 'sc=Sora_Sompeng'` | `^\p{sc=Sora_Sompeng}` |
-| 2468 | `error: unknown Unicode property name: 'sc=Sora_Sompeng'` | `^\p{sc=Sora_Sompeng}` |
-| 1948 | `error: unknown Unicode property name: 'sc=Soyombo'` | `^\p{sc=Soyombo}` |
-| 2504 | `error: unknown Unicode property name: 'sc=Soyombo'` | `^\p{sc=Soyombo}` |
-| 1844 | `error: unknown Unicode property name: 'sc=Sundanese'` | `^\p{sc=Sundanese}` |
-| 2428 | `error: unknown Unicode property name: 'sc=Sundanese'` | `^\p{sc=Sundanese}` |
-| 2373 | `error: unknown Unicode property name: 'sc=Sunuwar'` | `^\p{sc=Sunuwar}` |
-| 2378 | `error: unknown Unicode property name: 'sc=Sunuwar'` | `^\p{sc=Sunuwar}` |
-| 1662 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
-| 1665 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
-| 2164 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
-| 2167 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
-| 1534 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
-| 1537 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
-| 2004 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
-| 2007 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
-| 1618 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
-| 1621 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
-| 2112 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
-| 2115 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
-| 1630 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
-| 1633 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
-| 2124 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
-| 2127 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
-| 1638 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
-| 1641 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
-| 2132 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
-| 2135 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
-| 1864 | `error: unknown Unicode property name: 'sc=Tai_Tham'` | `^\p{sc=Tai_Tham}` |
-| 2442 | `error: unknown Unicode property name: 'sc=Tai_Tham'` | `^\p{sc=Tai_Tham}` |
-| 1866 | `error: unknown Unicode property name: 'sc=Tai_Viet'` | `^\p{sc=Tai_Viet}` |
-| 2444 | `error: unknown Unicode property name: 'sc=Tai_Viet'` | `^\p{sc=Tai_Viet}` |
-| 1698 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
-| 1701 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
-| 2232 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
-| 2235 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
-| 1562 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
-| 1565 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
-| 2032 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
-| 2035 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
-| 1970 | `error: unknown Unicode property name: 'sc=Tangsa'` | `^\p{sc=Tangsa}` |
-| 2526 | `error: unknown Unicode property name: 'sc=Tangsa'` | `^\p{sc=Tangsa}` |
-| 1944 | `error: unknown Unicode property name: 'sc=Tangut'` | `^\p{sc=Tangut}` |
-| 2308 | `error: unknown Unicode property name: 'sc=Tangut'` | `^\p{sc=Tangut}` |
-| 2311 | `error: unknown Unicode property name: 'sc=Tangut'` | `^\p{sc=Tangut}` |
-| 1566 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
-| 1569 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
-| 2036 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
-| 2039 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
-| 1538 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
-| 1541 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
-| 2008 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
-| 2011 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
-| 1796 | `error: unknown Unicode property name: 'sc=Thai'` | `^\p{sc=Thai}` |
-| 2052 | `error: unknown Unicode property name: 'sc=Thai'` | `^\p{sc=Thai}` |
-| 2055 | `error: unknown Unicode property name: 'sc=Thai'` | `^\p{sc=Thai}` |
-| 1800 | `error: unknown Unicode property name: 'sc=Tibetan'` | `^\p{sc=Tibetan}` |
-| 2056 | `error: unknown Unicode property name: 'sc=Tibetan'` | `^\p{sc=Tibetan}` |
-| 2059 | `error: unknown Unicode property name: 'sc=Tibetan'` | `^\p{sc=Tibetan}` |
-| 1832 | `error: unknown Unicode property name: 'sc=Tifinagh'` | `^\p{sc=Tifinagh}` |
-| 2160 | `error: unknown Unicode property name: 'sc=Tifinagh'` | `^\p{sc=Tifinagh}` |
-| 2163 | `error: unknown Unicode property name: 'sc=Tifinagh'` | `^\p{sc=Tifinagh}` |
-| 1742 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
-| 1745 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
-| 2284 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
-| 2287 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
-| 2380 | `error: unknown Unicode property name: 'sc=Todhri'` | `^\p{sc=Todhri}` |
-| 2385 | `error: unknown Unicode property name: 'sc=Todhri'` | `^\p{sc=Todhri}` |
-| 1972 | `error: unknown Unicode property name: 'sc=Toto'` | `^\p{sc=Toto}` |
-| 2348 | `error: unknown Unicode property name: 'sc=Toto'` | `^\p{sc=Toto}` |
-| 2351 | `error: unknown Unicode property name: 'sc=Toto'` | `^\p{sc=Toto}` |
-| 2387 | `error: unknown Unicode property name: 'sc=Tulu_Tigalari'` | `^\p{sc=Tulu_Tigalari}` |
-| 2392 | `error: unknown Unicode property name: 'sc=Tulu_Tigalari'` | `^\p{sc=Tulu_Tigalari}` |
-| 1822 | `error: unknown Unicode property name: 'sc=Ugaritic'` | `^\p{sc=Ugaritic}` |
-| 2410 | `error: unknown Unicode property name: 'sc=Ugaritic'` | `^\p{sc=Ugaritic}` |
-| 1850 | `error: unknown Unicode property name: 'sc=Vai'` | `^\p{sc=Vai}` |
-| 2434 | `error: unknown Unicode property name: 'sc=Vai'` | `^\p{sc=Vai}` |
-| 1974 | `error: unknown Unicode property name: 'sc=Vithkuqi'` | `^\p{sc=Vithkuqi}` |
-| 2528 | `error: unknown Unicode property name: 'sc=Vithkuqi'` | `^\p{sc=Vithkuqi}` |
-| 1962 | `error: unknown Unicode property name: 'sc=Wancho'` | `^\p{sc=Wancho}` |
-| 2518 | `error: unknown Unicode property name: 'sc=Wancho'` | `^\p{sc=Wancho}` |
-| 1924 | `error: unknown Unicode property name: 'sc=Warang_Citi'` | `^\p{sc=Warang_Citi}` |
-| 2488 | `error: unknown Unicode property name: 'sc=Warang_Citi'` | `^\p{sc=Warang_Citi}` |
-| 1778 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
-| 1781 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
-| 2336 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
-| 2339 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
-| 1614 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
-| 1617 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
-| 2104 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
-| 2107 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
-| 1950 | `error: unknown Unicode property name: 'sc=Zanabazar_Square'` | `^\p{sc=Zanabazar_Square}` |
-| 2506 | `error: unknown Unicode property name: 'sc=Zanabazar_Square'` | `^\p{sc=Zanabazar_Square}` |
-| 2594 | `error: unknown Unicode property name: 'script extensions:katakana'` | `\p{script extensions:katakana}` |
-| 3426 | `error: unknown Unicode property name: 'script extensions:katakana'` | `\p{script extensions:katakana}` |
-| 2596 | `error: unknown Unicode property name: 'script:katakana'` | `\p{script:katakana}` |
-| 3428 | `error: unknown Unicode property name: 'script:katakana'` | `\p{script:katakana}` |
-| 2593 | `error: unknown Unicode property name: 'scx:katakana'` | `\p{scx:katakana}` |
-| 3425 | `error: unknown Unicode property name: 'scx:katakana'` | `\p{scx:katakana}` |
-| 1752 | `error: unknown Unicode property name: 'scx=Adlm'` | `^\p{scx=Adlm}` |
-| 2238 | `error: unknown Unicode property name: 'scx=Aghb'` | `^\p{scx=Aghb}` |
-| 1608 | `error: unknown Unicode property name: 'scx=Bopo'` | `^\p{scx=Bopo}` |
-| 2150 | `error: unknown Unicode property name: 'scx=Bugi'` | `^\p{scx=Bugi}` |
-| 2222 | `error: unknown Unicode property name: 'scx=Cakm'` | `^\p{scx=Cakm}` |
-| 2078 | `error: unknown Unicode property name: 'scx=Cher'` | `^\p{scx=Cher}` |
-| 1656 | `error: unknown Unicode property name: 'scx=Copt'` | `^\p{scx=Copt}` |
-| 1784 | `error: unknown Unicode property name: 'scx=Cpmn'` | `^\p{scx=Cpmn}` |
-| 2342 | `error: unknown Unicode property name: 'scx=Cpmn'` | `^\p{scx=Cpmn}` |
-| 1648 | `error: unknown Unicode property name: 'scx=Cprt'` | `^\p{scx=Cprt}` |
-| 1528 | `error: unknown Unicode property name: 'scx=Cyrl'` | `^\p{scx=Cyrl}` |
-| 1990 | `error: unknown Unicode property name: 'scx=Cyrl'` | `^\p{scx=Cyrl}` |
-| 1544 | `error: unknown Unicode property name: 'scx=Deva'` | `^\p{scx=Deva}` |
-| 2014 | `error: unknown Unicode property name: 'scx=Deva'` | `^\p{scx=Deva}` |
-| 1760 | `error: unknown Unicode property name: 'scx=Dogr'` | `^\p{scx=Dogr}` |
-| 2318 | `error: unknown Unicode property name: 'scx=Dogr'` | `^\p{scx=Dogr}` |
-| 1704 | `error: unknown Unicode property name: 'scx=Dupl'` | `^\p{scx=Dupl}` |
-| 2246 | `error: unknown Unicode property name: 'scx=Elba'` | `^\p{scx=Elba}` |
-| 2158 | `error: unknown Unicode property name: 'scx=Glag'` | `^\p{scx=Glag}` |
-| 2110 | `error: unknown Unicode property name: 'scx=Goth'` | `^\p{scx=Goth}` |
-| 2362 | `error: unknown Unicode property name: 'scx=Gukh'` | `^\p{scx=Gukh}` |
-| 1552 | `error: unknown Unicode property name: 'scx=Guru'` | `^\p{scx=Guru}` |
-| 2022 | `error: unknown Unicode property name: 'scx=Guru'` | `^\p{scx=Guru}` |
-| 1592 | `error: unknown Unicode property name: 'scx=Hang'` | `^\p{scx=Hang}` |
-| 2070 | `error: unknown Unicode property name: 'scx=Hang'` | `^\p{scx=Hang}` |
-| 2102 | `error: unknown Unicode property name: 'scx=Hani'` | `^\p{scx=Hani}` |
-| 1624 | `error: unknown Unicode property name: 'scx=Hano'` | `^\p{scx=Hano}` |
-| 2118 | `error: unknown Unicode property name: 'scx=Hano'` | `^\p{scx=Hano}` |
-| 1998 | `error: unknown Unicode property name: 'scx=Hebr'` | `^\p{scx=Hebr}` |
-| 1600 | `error: unknown Unicode property name: 'scx=Hira'` | `^\p{scx=Hira}` |
-| 2294 | `error: unknown Unicode property name: 'scx=Hung'` | `^\p{scx=Hung}` |
-| 1680 | `error: unknown Unicode property name: 'scx=Java'` | `^\p{scx=Java}` |
-| 2206 | `error: unknown Unicode property name: 'scx=Java'` | `^\p{scx=Java}` |
-| 2094 | `error: unknown Unicode property name: 'scx=Kana'` | `^\p{scx=Kana}` |
-| 1712 | `error: unknown Unicode property name: 'scx=Khoj'` | `^\p{scx=Khoj}` |
-| 2254 | `error: unknown Unicode property name: 'scx=Khoj'` | `^\p{scx=Khoj}` |
-| 2214 | `error: unknown Unicode property name: 'scx=Kthi'` | `^\p{scx=Kthi}` |
-| 1520 | `error: unknown Unicode property name: 'scx=Latn'` | `^\p{scx=Latn}` |
-| 1982 | `error: unknown Unicode property name: 'scx=Latn'` | `^\p{scx=Latn}` |
-| 2182 | `error: unknown Unicode property name: 'scx=Lyci'` | `^\p{scx=Lyci}` |
-| 2190 | `error: unknown Unicode property name: 'scx=Lydi'` | `^\p{scx=Lydi}` |
-| 1720 | `error: unknown Unicode property name: 'scx=Mahj'` | `^\p{scx=Mahj}` |
-| 2262 | `error: unknown Unicode property name: 'scx=Mahj'` | `^\p{scx=Mahj}` |
-| 1688 | `error: unknown Unicode property name: 'scx=Mand'` | `^\p{scx=Mand}` |
-| 1576 | `error: unknown Unicode property name: 'scx=Mlym'` | `^\p{scx=Mlym}` |
-| 2046 | `error: unknown Unicode property name: 'scx=Mlym'` | `^\p{scx=Mlym}` |
-| 1728 | `error: unknown Unicode property name: 'scx=Modi'` | `^\p{scx=Modi}` |
-| 2270 | `error: unknown Unicode property name: 'scx=Modi'` | `^\p{scx=Modi}` |
-| 2086 | `error: unknown Unicode property name: 'scx=Mong'` | `^\p{scx=Mong}` |
-| 1584 | `error: unknown Unicode property name: 'scx=Mymr'` | `^\p{scx=Mymr}` |
-| 2062 | `error: unknown Unicode property name: 'scx=Mymr'` | `^\p{scx=Mymr}` |
-| 1776 | `error: unknown Unicode property name: 'scx=Nand'` | `^\p{scx=Nand}` |
-| 2334 | `error: unknown Unicode property name: 'scx=Nand'` | `^\p{scx=Nand}` |
-| 2302 | `error: unknown Unicode property name: 'scx=Newa'` | `^\p{scx=Newa}` |
-| 1672 | `error: unknown Unicode property name: 'scx=Nkoo'` | `^\p{scx=Nkoo}` |
-| 2174 | `error: unknown Unicode property name: 'scx=Nkoo'` | `^\p{scx=Nkoo}` |
-| 1560 | `error: unknown Unicode property name: 'scx=Orya'` | `^\p{scx=Orya}` |
-| 2030 | `error: unknown Unicode property name: 'scx=Orya'` | `^\p{scx=Orya}` |
-| 1736 | `error: unknown Unicode property name: 'scx=Phlp'` | `^\p{scx=Phlp}` |
-| 2278 | `error: unknown Unicode property name: 'scx=Phlp'` | `^\p{scx=Phlp}` |
-| 1768 | `error: unknown Unicode property name: 'scx=Rohg'` | `^\p{scx=Rohg}` |
-| 2326 | `error: unknown Unicode property name: 'scx=Rohg'` | `^\p{scx=Rohg}` |
-| 2198 | `error: unknown Unicode property name: 'scx=Samr'` | `^\p{scx=Samr}` |
-| 2142 | `error: unknown Unicode property name: 'scx=Shaw'` | `^\p{scx=Shaw}` |
-| 1696 | `error: unknown Unicode property name: 'scx=Shrd'` | `^\p{scx=Shrd}` |
-| 2230 | `error: unknown Unicode property name: 'scx=Shrd'` | `^\p{scx=Shrd}` |
-| 2376 | `error: unknown Unicode property name: 'scx=Sunu'` | `^\p{scx=Sunu}` |
-| 1664 | `error: unknown Unicode property name: 'scx=Sylo'` | `^\p{scx=Sylo}` |
-| 2166 | `error: unknown Unicode property name: 'scx=Sylo'` | `^\p{scx=Sylo}` |
-| 1536 | `error: unknown Unicode property name: 'scx=Syrc'` | `^\p{scx=Syrc}` |
-| 2006 | `error: unknown Unicode property name: 'scx=Syrc'` | `^\p{scx=Syrc}` |
-| 1632 | `error: unknown Unicode property name: 'scx=Tagb'` | `^\p{scx=Tagb}` |
-| 2126 | `error: unknown Unicode property name: 'scx=Tagb'` | `^\p{scx=Tagb}` |
-| 1640 | `error: unknown Unicode property name: 'scx=Tale'` | `^\p{scx=Tale}` |
-| 2134 | `error: unknown Unicode property name: 'scx=Tale'` | `^\p{scx=Tale}` |
-| 2310 | `error: unknown Unicode property name: 'scx=Tang'` | `^\p{scx=Tang}` |
-| 1568 | `error: unknown Unicode property name: 'scx=Telu'` | `^\p{scx=Telu}` |
-| 2038 | `error: unknown Unicode property name: 'scx=Telu'` | `^\p{scx=Telu}` |
-| 2054 | `error: unknown Unicode property name: 'scx=Thai'` | `^\p{scx=Thai}` |
-| 1744 | `error: unknown Unicode property name: 'scx=Tirh'` | `^\p{scx=Tirh}` |
-| 2286 | `error: unknown Unicode property name: 'scx=Tirh'` | `^\p{scx=Tirh}` |
-| 2350 | `error: unknown Unicode property name: 'scx=Toto'` | `^\p{scx=Toto}` |
-| 2390 | `error: unknown Unicode property name: 'scx=Tutg'` | `^\p{scx=Tutg}` |
-| 1616 | `error: unknown Unicode property name: 'scx=Yiii'` | `^\p{scx=Yiii}` |
-| 2751 | `error: unknown Unicode property name: 'sentenceterminal'` | `\p{sentenceterminal}\p{sterm}` |
-| 2997 | `error: unknown Unicode property name: 'soft dotted'` | `\p{soft dotted}\p{sd}` |
-| 2708 | `error: unknown Unicode property name: 'taml'` | `[\p{taml}\p{sc:ugar}]+` |
-| 2752 | `error: unknown Unicode property name: 'terminalpunctuation'` | `\p{terminalpunctuation}\p{term}` |
-| 2753 | `error: unknown Unicode property name: 'unified ideograph'` | `\p{unified ideograph}\p{uideo}` |
-| 2755 | `error: unknown Unicode property name: 'variationselector'` | `\p{variationselector}\p{vs}` |
-| 2750 | `error: unknown Unicode property name: 'whitespace'` | `=\p{whitespace}\p{space}\p{wspace}=` |
-| 2756 | `error: unknown Unicode property name: 'xidcontinue'` | `\p{xidcontinue}\p{xidc}` |
+| 2750 | `error: unknown Unicode property name: 'UPPERcase'` | `\p{UPPERcase}\p{upper}` |
+| 2852 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}` |
+| 2853 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}+` |
+| 2854 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}+?` |
+| 2855 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}*` |
+| 2856 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}{2,9}` |
+| 2857 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}{2,9}?` |
+| 2858 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]` |
+| 2859 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]+` |
+| 2954 | `error: unknown Unicode property name: 'Xan'` | `^X\p{Xan}+?` |
+| 2963 | `error: unknown Unicode property name: 'Xan'` | `^X\p{Xan}{1,3}?Z` |
+| 2975 | `error: unknown Unicode property name: 'Xan'` | `^X\p{Xan}{1,3}Z` |
+| 3336 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}` |
+| 3337 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}+` |
+| 3338 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}*` |
+| 3339 | `error: unknown Unicode property name: 'Xan'` | `^\p{Xan}{2,9}` |
+| 3340 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]` |
+| 3341 | `error: unknown Unicode property name: 'Xan'` | `^[\p{Xan}]+` |
+| 2868 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}` |
+| 2869 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+` |
+| 2870 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+?` |
+| 2871 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}*` |
+| 2872 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}` |
+| 2873 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}?` |
+| 2874 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]` |
+| 2875 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]+` |
+| 3348 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}` |
+| 3349 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+` |
+| 3350 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}+?` |
+| 3351 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}*` |
+| 3352 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}` |
+| 3353 | `error: unknown Unicode property name: 'Xps'` | `^>\p{Xps}{2,9}?` |
+| 3354 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]` |
+| 3355 | `error: unknown Unicode property name: 'Xps'` | `^>[\p{Xps}]+` |
+| 2860 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}` |
+| 2861 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}+` |
+| 2862 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}+?` |
+| 2863 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}*` |
+| 2864 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}{2,9}` |
+| 2865 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}{2,9}?` |
+| 2866 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]` |
+| 2867 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]+` |
+| 2964 | `error: unknown Unicode property name: 'Xsp'` | `^X\p{Xsp}{1,3}?Z` |
+| 2965 | `error: unknown Unicode property name: 'Xsp'` | `^X\P{Xsp}{1,3}?Z` |
+| 2976 | `error: unknown Unicode property name: 'Xsp'` | `^X\P{Xsp}{1,3}Z` |
+| 3342 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}` |
+| 3343 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}+` |
+| 3344 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}*` |
+| 3345 | `error: unknown Unicode property name: 'Xsp'` | `^>\p{Xsp}{2,9}` |
+| 3346 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]` |
+| 3347 | `error: unknown Unicode property name: 'Xsp'` | `^>[\p{Xsp}]+` |
+| 2935 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}` |
+| 2936 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+` |
+| 2937 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?` |
+| 2938 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?\*` |
+| 2939 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}++` |
+| 2940 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}` |
+| 2941 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}?` |
+| 2942 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]` |
+| 2943 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]+` |
+| 2944 | `error: unknown Unicode property name: 'Xuc'` | `^\P{Xuc}` |
+| 2945 | `error: unknown Unicode property name: 'Xuc'` | `^[\P{Xuc}]` |
+| 2958 | `error: unknown Unicode property name: 'Xuc'` | `^X\p{Xuc}+?` |
+| 2967 | `error: unknown Unicode property name: 'Xuc'` | `^X\p{Xuc}+?Z` |
+| 2977 | `error: unknown Unicode property name: 'Xuc'` | `^X\p{Xuc}+Z` |
+| 3373 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}` |
+| 3374 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+` |
+| 3375 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?` |
+| 3376 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}+?\*` |
+| 3377 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}++` |
+| 3378 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}` |
+| 3379 | `error: unknown Unicode property name: 'Xuc'` | `^\p{Xuc}{3,5}?` |
+| 3380 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]` |
+| 3381 | `error: unknown Unicode property name: 'Xuc'` | `^[\p{Xuc}]+` |
+| 3382 | `error: unknown Unicode property name: 'Xuc'` | `^\P{Xuc}` |
+| 3383 | `error: unknown Unicode property name: 'Xuc'` | `^[\P{Xuc}]` |
+| 2876 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}` |
+| 2877 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}+` |
+| 2878 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}+?` |
+| 2879 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}*` |
+| 2880 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}{2,9}` |
+| 2881 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}{2,9}?` |
+| 2882 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]` |
+| 2883 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]+` |
+| 2884 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]+` |
+| 2885 | `error: unknown Unicode property name: 'Xwd'` | `^[\P{Xwd}]+` |
+| 2886 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{^Xwd}]+` |
+| 2966 | `error: unknown Unicode property name: 'Xwd'` | `^X\p{Xwd}{1,3}?Z` |
+| 3356 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}` |
+| 3357 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}+` |
+| 3358 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}*` |
+| 3359 | `error: unknown Unicode property name: 'Xwd'` | `^\p{Xwd}{2,9}` |
+| 3360 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]` |
+| 3361 | `error: unknown Unicode property name: 'Xwd'` | `^[\p{Xwd}]+` |
+| 2706 | `error: unknown Unicode property name: 'ahex'` | `\p{ahex}\p{asciihexdigit}` |
+| 2707 | `error: unknown Unicode property name: 'alpha'` | `\p{alpha}\p{alphabetic}` |
+| 2708 | `error: unknown Unicode property name: 'ascii'` | `\p{ascii}\p{ascii}` |
+| 2687 | `error: unknown Unicode property name: 'b_c = aN'` | `\p{b_c = aN}+` |
+| 2684 | `error: unknown Unicode property name: 'bc = al'` | `\p{bc = al}+` |
+| 2688 | `error: unknown Unicode property name: 'bidi class = B'` | `\p{bidi class = B}+` |
+| 3403 | `error: unknown Unicode property name: 'bidi class = B'` | `\p{bidi class = B}+` |
+| 3402 | `error: unknown Unicode property name: 'bidi class = aN'` | `\p{bidi class = aN}+` |
+| 2683 | `error: unknown Unicode property name: 'bidi class = al'` | `\p{bidi class = al}` |
+| 3398 | `error: unknown Unicode property name: 'bidi class = al'` | `\p{bidi class = al}` |
+| 3399 | `error: unknown Unicode property name: 'bidi class = al'` | `\p{bidi class = al}+` |
+| 2689 | `error: unknown Unicode property name: 'bidi class:BN'` | `\p{bidi class:BN}+` |
+| 3404 | `error: unknown Unicode property name: 'bidi class:BN'` | `\p{bidi class:BN}+` |
+| 2695 | `error: unknown Unicode property name: 'bidi class:L'` | `\p{bidi class:L}+` |
+| 2696 | `error: unknown Unicode property name: 'bidi class:L'` | `\P{bidi class:L}+` |
+| 3410 | `error: unknown Unicode property name: 'bidi class:L'` | `\p{bidi class:L}+` |
+| 3411 | `error: unknown Unicode property name: 'bidi class:L'` | `\P{bidi class:L}+` |
+| 2697 | `error: unknown Unicode property name: 'bidi class:LRE'` | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{bidiclass:lro}` |
+| 3412 | `error: unknown Unicode property name: 'bidi class:LRE'` | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{bidiclass:lro}` |
+| 2698 | `error: unknown Unicode property name: 'bidi class:NSM'` | `\p{bidi class:NSM}+` |
+| 3413 | `error: unknown Unicode property name: 'bidi class:NSM'` | `\p{bidi class:NSM}+` |
+| 2699 | `error: unknown Unicode property name: 'bidi class:ON'` | `\p{bidi class:ON}+` |
+| 3414 | `error: unknown Unicode property name: 'bidi class:ON'` | `\p{bidi class:ON}+` |
+| 2701 | `error: unknown Unicode property name: 'bidi class:R'` | `\p{bidi class:R}+` |
+| 3416 | `error: unknown Unicode property name: 'bidi class:R'` | `\p{bidi class:R}+` |
+| 2702 | `error: unknown Unicode property name: 'bidi class:RLE'` | `\p{bidi class:RLE}+\p{bidi class:RLI}*\p{bidi class:RLO}+` |
+| 3417 | `error: unknown Unicode property name: 'bidi class:RLE'` | `\p{bidi class:RLE}+\p{bidi class:RLI}*\p{bidi class:RLO}+` |
+| 2703 | `error: unknown Unicode property name: 'bidi class:S'` | `\p{bidi class:S}+\p{bidiclass:WS}+` |
+| 3418 | `error: unknown Unicode property name: 'bidi class:S'` | `\p{bidi class:S}+\p{bidiclass:WS}+` |
+| 2676 | `error: unknown Unicode property name: 'bidi_c'` | `[\p{bidi_c}]` |
+| 2685 | `error: unknown Unicode property name: 'bidi_class : AL'` | `\p{bidi_class : AL}+?` |
+| 3400 | `error: unknown Unicode property name: 'bidi_class : AL'` | `\p{bidi_class : AL}+?` |
+| 2675 | `error: unknown Unicode property name: 'bidi_control'` | `\p{bidi_control}++` |
+| 3391 | `error: unknown Unicode property name: 'bidi_control'` | `[\p{bidi_control}]` |
+| 2674 | `error: unknown Unicode property name: 'bidic'` | `\p{bidic}+?` |
+| 2691 | `error: unknown Unicode property name: 'bidiclass:En'` | `\p{bidiclass:En}+` |
+| 3406 | `error: unknown Unicode property name: 'bidiclass:En'` | `\p{bidiclass:En}+` |
+| 2694 | `error: unknown Unicode property name: 'bidiclass:FSI'` | `\p{bidiclass:FSI}+` |
+| 3409 | `error: unknown Unicode property name: 'bidiclass:FSI'` | `\p{bidiclass:FSI}+` |
+| 2690 | `error: unknown Unicode property name: 'bidiclass:cs'` | `\p{bidiclass:cs}+` |
+| 3405 | `error: unknown Unicode property name: 'bidiclass:cs'` | `\p{bidiclass:cs}+` |
+| 2692 | `error: unknown Unicode property name: 'bidiclass:es'` | `\p{bidiclass:es}+` |
+| 3407 | `error: unknown Unicode property name: 'bidiclass:es'` | `\p{bidiclass:es}+` |
+| 2693 | `error: unknown Unicode property name: 'bidiclass:et'` | `\p{bidiclass:et}+` |
+| 3408 | `error: unknown Unicode property name: 'bidiclass:et'` | `\p{bidiclass:et}+` |
+| 2700 | `error: unknown Unicode property name: 'bidiclass:pdf'` | `\p{bidiclass:pdf}\p{bidiclass:pdi}` |
+| 3415 | `error: unknown Unicode property name: 'bidiclass:pdf'` | `\p{bidiclass:pdf}\p{bidiclass:pdi}` |
+| 2673 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}+` |
+| 2677 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+` |
+| 2678 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+?` |
+| 2679 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]++` |
+| 2680 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}<>]+` |
+| 2681 | `error: unknown Unicode property name: 'bidicontrol'` | `\P{bidicontrol}+` |
+| 2682 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{^bidicontrol}+` |
+| 3388 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}+` |
+| 3389 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}+?` |
+| 3390 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{bidicontrol}++` |
+| 3392 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+` |
+| 3393 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]+?` |
+| 3394 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}]++` |
+| 3395 | `error: unknown Unicode property name: 'bidicontrol'` | `[\p{bidicontrol}<>]+` |
+| 3396 | `error: unknown Unicode property name: 'bidicontrol'` | `\P{bidicontrol}+` |
+| 3397 | `error: unknown Unicode property name: 'bidicontrol'` | `\p{^bidicontrol}+` |
+| 2711 | `error: unknown Unicode property name: 'cased'` | `\p{cased}\p{cased}` |
+| 2712 | `error: unknown Unicode property name: 'caseignorable'` | `\p{caseignorable}\p{ci}` |
+| 2713 | `error: unknown Unicode property name: 'changeswhencasefolded'` | `\p{changeswhencasefolded}\p{cwcf}` |
+| 2714 | `error: unknown Unicode property name: 'changeswhencasemapped'` | `\p{changeswhencasemapped}\p{cwcm}` |
+| 2715 | `error: unknown Unicode property name: 'changeswhenlowercased'` | `\p{changeswhenlowercased}\p{cwl}` |
+| 2717 | `error: unknown Unicode property name: 'changeswhentitlecased'` | `\p{changeswhentitlecased}\p{cwt}` |
+| 2716 | `error: unknown Unicode property name: 'changeswhenuppercased'` | `\p{changeswhenuppercased}\p{cwu}` |
+| 2718 | `error: unknown Unicode property name: 'dash'` | `\p{dash}\p{dash}` |
+| 2719 | `error: unknown Unicode property name: 'defaultignorablecodepoint'` | `\p{defaultignorablecodepoint}\p{di}` |
+| 2720 | `error: unknown Unicode property name: 'deprecated'` | `\p{deprecated}\p{dep}` |
+| 2721 | `error: unknown Unicode property name: 'diacritic'` | `\p{diacritic}\p{dia}` |
+| 2722 | `error: unknown Unicode property name: 'emojicomponent'` | `\p{emojicomponent}\p{ecomp}` |
+| 2723 | `error: unknown Unicode property name: 'emojimodifier'` | `\p{emojimodifier}\p{emod}` |
+| 2990 | `error: unknown Unicode property name: 'emojimodifierbase'` | `\p{emojimodifierbase}\p{ebase}` |
+| 2724 | `error: unknown Unicode property name: 'emojipresentation'` | `\p{emojipresentation}\p{epres}` |
+| 2726 | `error: unknown Unicode property name: 'extendedpictographic'` | `\p{extendedpictographic}\p{extpict}` |
+| 2725 | `error: unknown Unicode property name: 'extender'` | `\p{extender}\p{ext}` |
+| 2727 | `error: unknown Unicode property name: 'graphemebase'` | `\p{graphemebase}\p{grbase}` |
+| 2728 | `error: unknown Unicode property name: 'graphemeextend'` | `\p{graphemeextend}\p{grext}` |
+| 2991 | `error: unknown Unicode property name: 'graphemelink'` | `\p{graphemelink}\p{grlink}` |
+| 2729 | `error: unknown Unicode property name: 'hexdigit'` | `\p{hexdigit}\p{hex}` |
+| 2730 | `error: unknown Unicode property name: 'idcontinue'` | `\p{idcontinue}\p{idc}` |
+| 2731 | `error: unknown Unicode property name: 'ideographic'` | `\p{ideographic}\p{ideo}` |
+| 2733 | `error: unknown Unicode property name: 'idsbinaryoperator'` | `\p{idsbinaryoperator}\p{idsb}` |
+| 2732 | `error: unknown Unicode property name: 'idstart'` | `\p{idstart}\p{ids}` |
+| 2734 | `error: unknown Unicode property name: 'idstrinaryoperator'` | `\p{idstrinaryoperator}\p{idst}` |
+| 2588 | `error: unknown Unicode property name: 'katakana'` | `\p{katakana}` |
+| 3419 | `error: unknown Unicode property name: 'katakana'` | `\p{katakana}` |
+| 2736 | `error: unknown Unicode property name: 'logical_order_exception'` | `\p{logical_order_exception}\p{loe}` |
+| 2738 | `error: unknown Unicode property name: 'math'` | `\p{math}\p{math}` |
+| 2740 | `error: unknown Unicode property name: 'patternsyntax'` | `\p{patternsyntax}\p{patsyn}` |
+| 2741 | `error: unknown Unicode property name: 'patternwhitespace'` | `\p{patternwhitespace}\p{patws}` |
+| 2742 | `error: unknown Unicode property name: 'prependedconcatenationmark'` | `\p{prependedconcatenationmark}\p{pcm}` |
+| 2743 | `error: unknown Unicode property name: 'quotationmark'` | `\p{quotationmark}\p{qmark}` |
+| 2744 | `error: unknown Unicode property name: 'radical'` | `\p{radical}\p{radical}` |
+| 2745 | `error: unknown Unicode property name: 'regionalindicator'` | `\p{regionalindicator}\p{ri}` |
+| 2705 | `error: unknown Unicode property name: 'sc:Arabic'` | `^[\p{sc:Arabic}]` |
+| 2591 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}` |
+| 2593 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}` |
+| 2594 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}?` |
+| 3422 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}` |
+| 3424 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}` |
+| 3425 | `error: unknown Unicode property name: 'sc:katakana'` | `\p{sc:katakana}{3,}?` |
+| 1746 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
+| 1749 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
+| 2292 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
+| 2295 | `error: unknown Unicode property name: 'sc=Adlam'` | `^\p{sc=Adlam}` |
+| 1922 | `error: unknown Unicode property name: 'sc=Ahom'` | `^\p{sc=Ahom}` |
+| 2486 | `error: unknown Unicode property name: 'sc=Ahom'` | `^\p{sc=Ahom}` |
+| 1924 | `error: unknown Unicode property name: 'sc=Anatolian_Hieroglyphs'` | `^\p{sc=Anatolian_Hieroglyphs}` |
+| 2488 | `error: unknown Unicode property name: 'sc=Anatolian_Hieroglyphs'` | `^\p{sc=Anatolian_Hieroglyphs}` |
+| 1526 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
+| 1529 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
+| 1996 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
+| 1999 | `error: unknown Unicode property name: 'sc=Arabic'` | `^\p{sc=Arabic}` |
+| 1788 | `error: unknown Unicode property name: 'sc=Armenian'` | `^\p{sc=Armenian}` |
+| 1988 | `error: unknown Unicode property name: 'sc=Armenian'` | `^\p{sc=Armenian}` |
+| 1991 | `error: unknown Unicode property name: 'sc=Armenian'` | `^\p{sc=Armenian}` |
+| 1864 | `error: unknown Unicode property name: 'sc=Avestan'` | `^\p{sc=Avestan}` |
+| 2188 | `error: unknown Unicode property name: 'sc=Avestan'` | `^\p{sc=Avestan}` |
+| 2191 | `error: unknown Unicode property name: 'sc=Avestan'` | `^\p{sc=Avestan}` |
+| 1834 | `error: unknown Unicode property name: 'sc=Balinese'` | `^\p{sc=Balinese}` |
+| 2418 | `error: unknown Unicode property name: 'sc=Balinese'` | `^\p{sc=Balinese}` |
+| 1872 | `error: unknown Unicode property name: 'sc=Bamum'` | `^\p{sc=Bamum}` |
+| 2444 | `error: unknown Unicode property name: 'sc=Bamum'` | `^\p{sc=Bamum}` |
+| 1900 | `error: unknown Unicode property name: 'sc=Bassa_Vah'` | `^\p{sc=Bassa_Vah}` |
+| 2466 | `error: unknown Unicode property name: 'sc=Bassa_Vah'` | `^\p{sc=Bassa_Vah}` |
+| 1886 | `error: unknown Unicode property name: 'sc=Batak'` | `^\p{sc=Batak}` |
+| 2456 | `error: unknown Unicode property name: 'sc=Batak'` | `^\p{sc=Batak}` |
+| 1542 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
+| 1545 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
+| 2012 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
+| 2015 | `error: unknown Unicode property name: 'sc=Bengali'` | `^\p{sc=Bengali}` |
+| 1932 | `error: unknown Unicode property name: 'sc=Bhaiksuki'` | `^\p{sc=Bhaiksuki}` |
+| 2494 | `error: unknown Unicode property name: 'sc=Bhaiksuki'` | `^\p{sc=Bhaiksuki}` |
+| 1602 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
+| 1605 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
+| 2092 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
+| 2095 | `error: unknown Unicode property name: 'sc=Bopomofo'` | `^\p{sc=Bopomofo}` |
+| 1888 | `error: unknown Unicode property name: 'sc=Brahmi'` | `^\p{sc=Brahmi}` |
+| 2458 | `error: unknown Unicode property name: 'sc=Brahmi'` | `^\p{sc=Brahmi}` |
+| 1824 | `error: unknown Unicode property name: 'sc=Braille'` | `^\p{sc=Braille}` |
+| 2410 | `error: unknown Unicode property name: 'sc=Braille'` | `^\p{sc=Braille}` |
+| 1646 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
+| 1649 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
+| 2144 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
+| 2147 | `error: unknown Unicode property name: 'sc=Buginese'` | `^\p{sc=Buginese}` |
+| 1622 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
+| 1625 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
+| 2116 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
+| 2119 | `error: unknown Unicode property name: 'sc=Buhid'` | `^\p{sc=Buhid}` |
+| 1802 | `error: unknown Unicode property name: 'sc=Canadian_Aboriginal'` | `^\p{sc=Canadian_Aboriginal}` |
+| 2394 | `error: unknown Unicode property name: 'sc=Canadian_Aboriginal'` | `^\p{sc=Canadian_Aboriginal}` |
+| 1854 | `error: unknown Unicode property name: 'sc=Carian'` | `^\p{sc=Carian}` |
+| 2180 | `error: unknown Unicode property name: 'sc=Carian'` | `^\p{sc=Carian}` |
+| 2183 | `error: unknown Unicode property name: 'sc=Carian'` | `^\p{sc=Carian}` |
+| 1898 | `error: unknown Unicode property name: 'sc=Caucasian_Albanian'` | `^\p{sc=Caucasian_Albanian}` |
+| 2232 | `error: unknown Unicode property name: 'sc=Caucasian_Albanian'` | `^\p{sc=Caucasian_Albanian}` |
+| 2235 | `error: unknown Unicode property name: 'sc=Caucasian_Albanian'` | `^\p{sc=Caucasian_Albanian}` |
+| 1686 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
+| 1689 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
+| 2216 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
+| 2219 | `error: unknown Unicode property name: 'sc=Chakma'` | `^\p{sc=Chakma}` |
+| 1858 | `error: unknown Unicode property name: 'sc=Cham'` | `^\p{sc=Cham}` |
+| 2436 | `error: unknown Unicode property name: 'sc=Cham'` | `^\p{sc=Cham}` |
+| 1800 | `error: unknown Unicode property name: 'sc=Cherokee'` | `^\p{sc=Cherokee}` |
+| 2072 | `error: unknown Unicode property name: 'sc=Cherokee'` | `^\p{sc=Cherokee}` |
+| 2075 | `error: unknown Unicode property name: 'sc=Cherokee'` | `^\p{sc=Cherokee}` |
+| 1960 | `error: unknown Unicode property name: 'sc=Chorasmian'` | `^\p{sc=Chorasmian}` |
+| 2516 | `error: unknown Unicode property name: 'sc=Chorasmian'` | `^\p{sc=Chorasmian}` |
+| 1786 | `error: unknown Unicode property name: 'sc=Common'` | `^\p{sc=Common}` |
+| 2390 | `error: unknown Unicode property name: 'sc=Common'` | `^\p{sc=Common}` |
+| 1650 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
+| 1653 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
+| 2148 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
+| 2151 | `error: unknown Unicode property name: 'sc=Coptic'` | `^\p{sc=Coptic}` |
+| 1836 | `error: unknown Unicode property name: 'sc=Cuneiform'` | `^\p{sc=Cuneiform}` |
+| 2420 | `error: unknown Unicode property name: 'sc=Cuneiform'` | `^\p{sc=Cuneiform}` |
+| 1642 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
+| 1645 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
+| 2140 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
+| 2143 | `error: unknown Unicode property name: 'sc=Cypriot'` | `^\p{sc=Cypriot}` |
+| 1778 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
+| 1781 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
+| 2336 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
+| 2339 | `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | `^\p{sc=Cypro_Minoan}` |
+| 1522 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
+| 1525 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
+| 1984 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
+| 1987 | `error: unknown Unicode property name: 'sc=Cyrillic'` | `^\p{sc=Cyrillic}` |
+| 1814 | `error: unknown Unicode property name: 'sc=Deseret'` | `^\p{sc=Deseret}` |
+| 2402 | `error: unknown Unicode property name: 'sc=Deseret'` | `^\p{sc=Deseret}` |
+| 1538 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
+| 1541 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
+| 2008 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
+| 2011 | `error: unknown Unicode property name: 'sc=Devanagari'` | `^\p{sc=Devanagari}` |
+| 1962 | `error: unknown Unicode property name: 'sc=Dives_Akuru'` | `^\p{sc=Dives_Akuru}` |
+| 2518 | `error: unknown Unicode property name: 'sc=Dives_Akuru'` | `^\p{sc=Dives_Akuru}` |
+| 1754 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
+| 1757 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
+| 2312 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
+| 2315 | `error: unknown Unicode property name: 'sc=Dogra'` | `^\p{sc=Dogra}` |
+| 1698 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
+| 1701 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
+| 2236 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
+| 2239 | `error: unknown Unicode property name: 'sc=Duployan'` | `^\p{sc=Duployan}` |
+| 1866 | `error: unknown Unicode property name: 'sc=Egyptian_Hieroglyphs'` | `^\p{sc=Egyptian_Hieroglyphs}` |
+| 2442 | `error: unknown Unicode property name: 'sc=Egyptian_Hieroglyphs'` | `^\p{sc=Egyptian_Hieroglyphs}` |
+| 1902 | `error: unknown Unicode property name: 'sc=Elbasan'` | `^\p{sc=Elbasan}` |
+| 2240 | `error: unknown Unicode property name: 'sc=Elbasan'` | `^\p{sc=Elbasan}` |
+| 2243 | `error: unknown Unicode property name: 'sc=Elbasan'` | `^\p{sc=Elbasan}` |
+| 1954 | `error: unknown Unicode property name: 'sc=Elymaic'` | `^\p{sc=Elymaic}` |
+| 2510 | `error: unknown Unicode property name: 'sc=Elymaic'` | `^\p{sc=Elymaic}` |
+| 1798 | `error: unknown Unicode property name: 'sc=Ethiopic'` | `^\p{sc=Ethiopic}` |
+| 2068 | `error: unknown Unicode property name: 'sc=Ethiopic'` | `^\p{sc=Ethiopic}` |
+| 2071 | `error: unknown Unicode property name: 'sc=Ethiopic'` | `^\p{sc=Ethiopic}` |
+| 2348 | `error: unknown Unicode property name: 'sc=Garay'` | `^\p{sc=Garay}` |
+| 2353 | `error: unknown Unicode property name: 'sc=Garay'` | `^\p{sc=Garay}` |
+| 1582 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
+| 1585 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
+| 2060 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
+| 2063 | `error: unknown Unicode property name: 'sc=Georgian'` | `^\p{sc=Georgian}` |
+| 1654 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
+| 1657 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
+| 2152 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
+| 2155 | `error: unknown Unicode property name: 'sc=Glagolitic'` | `^\p{sc=Glagolitic}` |
+| 1812 | `error: unknown Unicode property name: 'sc=Gothic'` | `^\p{sc=Gothic}` |
+| 2104 | `error: unknown Unicode property name: 'sc=Gothic'` | `^\p{sc=Gothic}` |
+| 2107 | `error: unknown Unicode property name: 'sc=Gothic'` | `^\p{sc=Gothic}` |
+| 1702 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
+| 1705 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
+| 2244 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
+| 2247 | `error: unknown Unicode property name: 'sc=Grantha'` | `^\p{sc=Grantha}` |
+| 1518 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
+| 1521 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
+| 1980 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
+| 1983 | `error: unknown Unicode property name: 'sc=Greek'` | `^\p{sc=Greek}` |
+| 1550 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
+| 1553 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
+| 2020 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
+| 2023 | `error: unknown Unicode property name: 'sc=Gujarati'` | `^\p{sc=Gujarati}` |
+| 1758 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
+| 1761 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
+| 2316 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
+| 2319 | `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | `^\p{sc=Gunjala_Gondi}` |
+| 1546 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
+| 1549 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
+| 2016 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
+| 2019 | `error: unknown Unicode property name: 'sc=Gurmukhi'` | `^\p{sc=Gurmukhi}` |
+| 2355 | `error: unknown Unicode property name: 'sc=Gurung_Khema'` | `^\p{sc=Gurung_Khema}` |
+| 2360 | `error: unknown Unicode property name: 'sc=Gurung_Khema'` | `^\p{sc=Gurung_Khema}` |
+| 1606 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
+| 1609 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
+| 2096 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
+| 2099 | `error: unknown Unicode property name: 'sc=Han'` | `^\p{sc=Han}` |
+| 1586 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
+| 1589 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
+| 2064 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
+| 2067 | `error: unknown Unicode property name: 'sc=Hangul'` | `^\p{sc=Hangul}` |
+| 1762 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
+| 1765 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
+| 2320 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
+| 2323 | `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | `^\p{sc=Hanifi_Rohingya}` |
+| 1618 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
+| 1621 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
+| 2112 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
+| 2115 | `error: unknown Unicode property name: 'sc=Hanunoo'` | `^\p{sc=Hanunoo}` |
+| 1926 | `error: unknown Unicode property name: 'sc=Hatran'` | `^\p{sc=Hatran}` |
+| 2490 | `error: unknown Unicode property name: 'sc=Hatran'` | `^\p{sc=Hatran}` |
+| 1790 | `error: unknown Unicode property name: 'sc=Hebrew'` | `^\p{sc=Hebrew}` |
+| 1992 | `error: unknown Unicode property name: 'sc=Hebrew'` | `^\p{sc=Hebrew}` |
+| 1995 | `error: unknown Unicode property name: 'sc=Hebrew'` | `^\p{sc=Hebrew}` |
+| 1594 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
+| 1597 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
+| 2084 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
+| 2087 | `error: unknown Unicode property name: 'sc=Hiragana'` | `^\p{sc=Hiragana}` |
+| 1876 | `error: unknown Unicode property name: 'sc=Imperial_Aramaic'` | `^\p{sc=Imperial_Aramaic}` |
+| 2448 | `error: unknown Unicode property name: 'sc=Imperial_Aramaic'` | `^\p{sc=Imperial_Aramaic}` |
+| 1816 | `error: unknown Unicode property name: 'sc=Inherited'` | `^\p{sc=Inherited}` |
+| 2404 | `error: unknown Unicode property name: 'sc=Inherited'` | `^\p{sc=Inherited}` |
+| 1882 | `error: unknown Unicode property name: 'sc=Inscriptional_Pahlavi'` | `^\p{sc=Inscriptional_Pahlavi}` |
+| 2454 | `error: unknown Unicode property name: 'sc=Inscriptional_Pahlavi'` | `^\p{sc=Inscriptional_Pahlavi}` |
+| 1880 | `error: unknown Unicode property name: 'sc=Inscriptional_Parthian'` | `^\p{sc=Inscriptional_Parthian}` |
+| 2452 | `error: unknown Unicode property name: 'sc=Inscriptional_Parthian'` | `^\p{sc=Inscriptional_Parthian}` |
+| 1674 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
+| 1677 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
+| 2200 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
+| 2203 | `error: unknown Unicode property name: 'sc=Javanese'` | `^\p{sc=Javanese}` |
+| 1678 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
+| 1681 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
+| 2208 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
+| 2211 | `error: unknown Unicode property name: 'sc=Kaithi'` | `^\p{sc=Kaithi}` |
+| 1566 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
+| 1569 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
+| 2036 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
+| 2039 | `error: unknown Unicode property name: 'sc=Kannada'` | `^\p{sc=Kannada}` |
+| 1598 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
+| 1601 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
+| 2088 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
+| 2091 | `error: unknown Unicode property name: 'sc=Katakana'` | `^\p{sc=Katakana}` |
+| 1972 | `error: unknown Unicode property name: 'sc=Kawi'` | `^\p{sc=Kawi}` |
+| 2526 | `error: unknown Unicode property name: 'sc=Kawi'` | `^\p{sc=Kawi}` |
+| 1670 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
+| 1673 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
+| 2172 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
+| 2175 | `error: unknown Unicode property name: 'sc=Kayah_Li'` | `^\p{sc=Kayah_Li}` |
+| 1832 | `error: unknown Unicode property name: 'sc=Kharoshthi'` | `^\p{sc=Kharoshthi}` |
+| 2416 | `error: unknown Unicode property name: 'sc=Kharoshthi'` | `^\p{sc=Kharoshthi}` |
+| 1964 | `error: unknown Unicode property name: 'sc=Khitan_Small_Script'` | `^\p{sc=Khitan_Small_Script}` |
+| 2520 | `error: unknown Unicode property name: 'sc=Khitan_Small_Script'` | `^\p{sc=Khitan_Small_Script}` |
+| 1808 | `error: unknown Unicode property name: 'sc=Khmer'` | `^\p{sc=Khmer}` |
+| 2398 | `error: unknown Unicode property name: 'sc=Khmer'` | `^\p{sc=Khmer}` |
+| 1706 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
+| 1709 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
+| 2248 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
+| 2251 | `error: unknown Unicode property name: 'sc=Khojki'` | `^\p{sc=Khojki}` |
+| 1734 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
+| 1737 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
+| 2276 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
+| 2279 | `error: unknown Unicode property name: 'sc=Khudawadi'` | `^\p{sc=Khudawadi}` |
+| 2530 | `error: unknown Unicode property name: 'sc=Kirat_Rai'` | `^\p{sc=Kirat_Rai}` |
+| 1794 | `error: unknown Unicode property name: 'sc=Lao'` | `^\p{sc=Lao}` |
+| 2392 | `error: unknown Unicode property name: 'sc=Lao'` | `^\p{sc=Lao}` |
+| 1514 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
+| 1517 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
+| 1976 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
+| 1979 | `error: unknown Unicode property name: 'sc=Latin'` | `^\p{sc=Latin}` |
+| 1842 | `error: unknown Unicode property name: 'sc=Lepcha'` | `^\p{sc=Lepcha}` |
+| 2426 | `error: unknown Unicode property name: 'sc=Lepcha'` | `^\p{sc=Lepcha}` |
+| 1630 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
+| 1633 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
+| 2124 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
+| 2127 | `error: unknown Unicode property name: 'sc=Limbu'` | `^\p{sc=Limbu}` |
+| 1710 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
+| 1713 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
+| 2252 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
+| 2255 | `error: unknown Unicode property name: 'sc=Linear_A'` | `^\p{sc=Linear_A}` |
+| 1638 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
+| 1641 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
+| 2132 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
+| 2135 | `error: unknown Unicode property name: 'sc=Linear_B'` | `^\p{sc=Linear_B}` |
+| 1870 | `error: unknown Unicode property name: 'sc=Lisu'` | `^\p{sc=Lisu}` |
+| 2196 | `error: unknown Unicode property name: 'sc=Lisu'` | `^\p{sc=Lisu}` |
+| 2199 | `error: unknown Unicode property name: 'sc=Lisu'` | `^\p{sc=Lisu}` |
+| 1852 | `error: unknown Unicode property name: 'sc=Lycian'` | `^\p{sc=Lycian}` |
+| 2176 | `error: unknown Unicode property name: 'sc=Lycian'` | `^\p{sc=Lycian}` |
+| 2179 | `error: unknown Unicode property name: 'sc=Lycian'` | `^\p{sc=Lycian}` |
+| 1856 | `error: unknown Unicode property name: 'sc=Lydian'` | `^\p{sc=Lydian}` |
+| 2184 | `error: unknown Unicode property name: 'sc=Lydian'` | `^\p{sc=Lydian}` |
+| 2187 | `error: unknown Unicode property name: 'sc=Lydian'` | `^\p{sc=Lydian}` |
+| 1714 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
+| 1717 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
+| 2256 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
+| 2259 | `error: unknown Unicode property name: 'sc=Mahajani'` | `^\p{sc=Mahajani}` |
+| 1948 | `error: unknown Unicode property name: 'sc=Makasar'` | `^\p{sc=Makasar}` |
+| 2504 | `error: unknown Unicode property name: 'sc=Makasar'` | `^\p{sc=Makasar}` |
+| 1570 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
+| 1573 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
+| 2040 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
+| 2043 | `error: unknown Unicode property name: 'sc=Malayalam'` | `^\p{sc=Malayalam}` |
+| 1682 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
+| 1685 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
+| 2212 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
+| 2215 | `error: unknown Unicode property name: 'sc=Mandaic'` | `^\p{sc=Mandaic}` |
+| 1718 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
+| 1721 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
+| 2260 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
+| 2263 | `error: unknown Unicode property name: 'sc=Manichaean'` | `^\p{sc=Manichaean}` |
+| 1934 | `error: unknown Unicode property name: 'sc=Marchen'` | `^\p{sc=Marchen}` |
+| 2496 | `error: unknown Unicode property name: 'sc=Marchen'` | `^\p{sc=Marchen}` |
+| 1750 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
+| 1753 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
+| 2308 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
+| 2311 | `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | `^\p{sc=Masaram_Gondi}` |
+| 1950 | `error: unknown Unicode property name: 'sc=Medefaidrin'` | `^\p{sc=Medefaidrin}` |
+| 2506 | `error: unknown Unicode property name: 'sc=Medefaidrin'` | `^\p{sc=Medefaidrin}` |
+| 1874 | `error: unknown Unicode property name: 'sc=Meetei_Mayek'` | `^\p{sc=Meetei_Mayek}` |
+| 2446 | `error: unknown Unicode property name: 'sc=Meetei_Mayek'` | `^\p{sc=Meetei_Mayek}` |
+| 1906 | `error: unknown Unicode property name: 'sc=Mende_Kikakui'` | `^\p{sc=Mende_Kikakui}` |
+| 2470 | `error: unknown Unicode property name: 'sc=Mende_Kikakui'` | `^\p{sc=Mende_Kikakui}` |
+| 1890 | `error: unknown Unicode property name: 'sc=Meroitic_Cursive'` | `^\p{sc=Meroitic_Cursive}` |
+| 2460 | `error: unknown Unicode property name: 'sc=Meroitic_Cursive'` | `^\p{sc=Meroitic_Cursive}` |
+| 1892 | `error: unknown Unicode property name: 'sc=Meroitic_Hieroglyphs'` | `^\p{sc=Meroitic_Hieroglyphs}` |
+| 2220 | `error: unknown Unicode property name: 'sc=Meroitic_Hieroglyphs'` | `^\p{sc=Meroitic_Hieroglyphs}` |
+| 2223 | `error: unknown Unicode property name: 'sc=Meroitic_Hieroglyphs'` | `^\p{sc=Meroitic_Hieroglyphs}` |
+| 1894 | `error: unknown Unicode property name: 'sc=Miao'` | `^\p{sc=Miao}` |
+| 2462 | `error: unknown Unicode property name: 'sc=Miao'` | `^\p{sc=Miao}` |
+| 1722 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
+| 1725 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
+| 2264 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
+| 2267 | `error: unknown Unicode property name: 'sc=Modi'` | `^\p{sc=Modi}` |
+| 1590 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
+| 1593 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
+| 2080 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
+| 2083 | `error: unknown Unicode property name: 'sc=Mongolian'` | `^\p{sc=Mongolian}` |
+| 1908 | `error: unknown Unicode property name: 'sc=Mro'` | `^\p{sc=Mro}` |
+| 2472 | `error: unknown Unicode property name: 'sc=Mro'` | `^\p{sc=Mro}` |
+| 1742 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
+| 1745 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
+| 2284 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
+| 2287 | `error: unknown Unicode property name: 'sc=Multani'` | `^\p{sc=Multani}` |
+| 1578 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
+| 1581 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
+| 2056 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
+| 2059 | `error: unknown Unicode property name: 'sc=Myanmar'` | `^\p{sc=Myanmar}` |
+| 1912 | `error: unknown Unicode property name: 'sc=Nabataean'` | `^\p{sc=Nabataean}` |
+| 2476 | `error: unknown Unicode property name: 'sc=Nabataean'` | `^\p{sc=Nabataean}` |
+| 1974 | `error: unknown Unicode property name: 'sc=Nag_Mundari'` | `^\p{sc=Nag_Mundari}` |
+| 2528 | `error: unknown Unicode property name: 'sc=Nag_Mundari'` | `^\p{sc=Nag_Mundari}` |
+| 1770 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
+| 1773 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
+| 2328 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
+| 2331 | `error: unknown Unicode property name: 'sc=Nandinagari'` | `^\p{sc=Nandinagari}` |
+| 1826 | `error: unknown Unicode property name: 'sc=New_Tai_Lue'` | `^\p{sc=New_Tai_Lue}` |
+| 2412 | `error: unknown Unicode property name: 'sc=New_Tai_Lue'` | `^\p{sc=New_Tai_Lue}` |
+| 1936 | `error: unknown Unicode property name: 'sc=Newa'` | `^\p{sc=Newa}` |
+| 2296 | `error: unknown Unicode property name: 'sc=Newa'` | `^\p{sc=Newa}` |
+| 2299 | `error: unknown Unicode property name: 'sc=Newa'` | `^\p{sc=Newa}` |
+| 1666 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
+| 1669 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
+| 2168 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
+| 2171 | `error: unknown Unicode property name: 'sc=Nko'` | `^\p{sc=Nko}` |
+| 1942 | `error: unknown Unicode property name: 'sc=Nushu'` | `^\p{sc=Nushu}` |
+| 2498 | `error: unknown Unicode property name: 'sc=Nushu'` | `^\p{sc=Nushu}` |
+| 1956 | `error: unknown Unicode property name: 'sc=Nyiakeng_Puachue_Hmong'` | `^\p{sc=Nyiakeng_Puachue_Hmong}` |
+| 2512 | `error: unknown Unicode property name: 'sc=Nyiakeng_Puachue_Hmong'` | `^\p{sc=Nyiakeng_Puachue_Hmong}` |
+| 1804 | `error: unknown Unicode property name: 'sc=Ogham'` | `^\p{sc=Ogham}` |
+| 2396 | `error: unknown Unicode property name: 'sc=Ogham'` | `^\p{sc=Ogham}` |
+| 1844 | `error: unknown Unicode property name: 'sc=Ol_Chiki'` | `^\p{sc=Ol_Chiki}` |
+| 2428 | `error: unknown Unicode property name: 'sc=Ol_Chiki'` | `^\p{sc=Ol_Chiki}` |
+| 2362 | `error: unknown Unicode property name: 'sc=Ol_Onal'` | `^\p{sc=Ol_Onal}` |
+| 2367 | `error: unknown Unicode property name: 'sc=Ol_Onal'` | `^\p{sc=Ol_Onal}` |
+| 1928 | `error: unknown Unicode property name: 'sc=Old_Hungarian'` | `^\p{sc=Old_Hungarian}` |
+| 2288 | `error: unknown Unicode property name: 'sc=Old_Hungarian'` | `^\p{sc=Old_Hungarian}` |
+| 2291 | `error: unknown Unicode property name: 'sc=Old_Hungarian'` | `^\p{sc=Old_Hungarian}` |
+| 1810 | `error: unknown Unicode property name: 'sc=Old_Italic'` | `^\p{sc=Old_Italic}` |
+| 2400 | `error: unknown Unicode property name: 'sc=Old_Italic'` | `^\p{sc=Old_Italic}` |
+| 1910 | `error: unknown Unicode property name: 'sc=Old_North_Arabian'` | `^\p{sc=Old_North_Arabian}` |
+| 2474 | `error: unknown Unicode property name: 'sc=Old_North_Arabian'` | `^\p{sc=Old_North_Arabian}` |
+| 1726 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
+| 1729 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
+| 2268 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
+| 2271 | `error: unknown Unicode property name: 'sc=Old_Permic'` | `^\p{sc=Old_Permic}` |
+| 1830 | `error: unknown Unicode property name: 'sc=Old_Persian'` | `^\p{sc=Old_Persian}` |
+| 2414 | `error: unknown Unicode property name: 'sc=Old_Persian'` | `^\p{sc=Old_Persian}` |
+| 1952 | `error: unknown Unicode property name: 'sc=Old_Sogdian'` | `^\p{sc=Old_Sogdian}` |
+| 2508 | `error: unknown Unicode property name: 'sc=Old_Sogdian'` | `^\p{sc=Old_Sogdian}` |
+| 1878 | `error: unknown Unicode property name: 'sc=Old_South_Arabian'` | `^\p{sc=Old_South_Arabian}` |
+| 2450 | `error: unknown Unicode property name: 'sc=Old_South_Arabian'` | `^\p{sc=Old_South_Arabian}` |
+| 1884 | `error: unknown Unicode property name: 'sc=Old_Turkic'` | `^\p{sc=Old_Turkic}` |
+| 2204 | `error: unknown Unicode property name: 'sc=Old_Turkic'` | `^\p{sc=Old_Turkic}` |
+| 2207 | `error: unknown Unicode property name: 'sc=Old_Turkic'` | `^\p{sc=Old_Turkic}` |
+| 1782 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
+| 1785 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
+| 2340 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
+| 2343 | `error: unknown Unicode property name: 'sc=Old_Uyghur'` | `^\p{sc=Old_Uyghur}` |
+| 1554 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
+| 1557 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
+| 2024 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
+| 2027 | `error: unknown Unicode property name: 'sc=Oriya'` | `^\p{sc=Oriya}` |
+| 1938 | `error: unknown Unicode property name: 'sc=Osage'` | `^\p{sc=Osage}` |
+| 2300 | `error: unknown Unicode property name: 'sc=Osage'` | `^\p{sc=Osage}` |
+| 2303 | `error: unknown Unicode property name: 'sc=Osage'` | `^\p{sc=Osage}` |
+| 1822 | `error: unknown Unicode property name: 'sc=Osmanya'` | `^\p{sc=Osmanya}` |
+| 2408 | `error: unknown Unicode property name: 'sc=Osmanya'` | `^\p{sc=Osmanya}` |
+| 1904 | `error: unknown Unicode property name: 'sc=Pahawh_Hmong'` | `^\p{sc=Pahawh_Hmong}` |
+| 2468 | `error: unknown Unicode property name: 'sc=Pahawh_Hmong'` | `^\p{sc=Pahawh_Hmong}` |
+| 1914 | `error: unknown Unicode property name: 'sc=Palmyrene'` | `^\p{sc=Palmyrene}` |
+| 2478 | `error: unknown Unicode property name: 'sc=Palmyrene'` | `^\p{sc=Palmyrene}` |
+| 1916 | `error: unknown Unicode property name: 'sc=Pau_Cin_Hau'` | `^\p{sc=Pau_Cin_Hau}` |
+| 2480 | `error: unknown Unicode property name: 'sc=Pau_Cin_Hau'` | `^\p{sc=Pau_Cin_Hau}` |
+| 1662 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
+| 1665 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
+| 2164 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
+| 2167 | `error: unknown Unicode property name: 'sc=Phags_Pa'` | `^\p{sc=Phags_Pa}` |
+| 1838 | `error: unknown Unicode property name: 'sc=Phoenician'` | `^\p{sc=Phoenician}` |
+| 2422 | `error: unknown Unicode property name: 'sc=Phoenician'` | `^\p{sc=Phoenician}` |
+| 1730 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
+| 1733 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
+| 2272 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
+| 2275 | `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | `^\p{sc=Psalter_Pahlavi}` |
+| 1850 | `error: unknown Unicode property name: 'sc=Rejang'` | `^\p{sc=Rejang}` |
+| 2434 | `error: unknown Unicode property name: 'sc=Rejang'` | `^\p{sc=Rejang}` |
+| 1806 | `error: unknown Unicode property name: 'sc=Runic'` | `^\p{sc=Runic}` |
+| 2076 | `error: unknown Unicode property name: 'sc=Runic'` | `^\p{sc=Runic}` |
+| 2079 | `error: unknown Unicode property name: 'sc=Runic'` | `^\p{sc=Runic}` |
+| 1868 | `error: unknown Unicode property name: 'sc=Samaritan'` | `^\p{sc=Samaritan}` |
+| 2192 | `error: unknown Unicode property name: 'sc=Samaritan'` | `^\p{sc=Samaritan}` |
+| 2195 | `error: unknown Unicode property name: 'sc=Samaritan'` | `^\p{sc=Samaritan}` |
+| 1848 | `error: unknown Unicode property name: 'sc=Saurashtra'` | `^\p{sc=Saurashtra}` |
+| 2432 | `error: unknown Unicode property name: 'sc=Saurashtra'` | `^\p{sc=Saurashtra}` |
+| 1690 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
+| 1693 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
+| 2224 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
+| 2227 | `error: unknown Unicode property name: 'sc=Sharada'` | `^\p{sc=Sharada}` |
+| 1820 | `error: unknown Unicode property name: 'sc=Shavian'` | `^\p{sc=Shavian}` |
+| 2136 | `error: unknown Unicode property name: 'sc=Shavian'` | `^\p{sc=Shavian}` |
+| 2139 | `error: unknown Unicode property name: 'sc=Shavian'` | `^\p{sc=Shavian}` |
+| 1918 | `error: unknown Unicode property name: 'sc=Siddham'` | `^\p{sc=Siddham}` |
+| 2482 | `error: unknown Unicode property name: 'sc=Siddham'` | `^\p{sc=Siddham}` |
+| 1930 | `error: unknown Unicode property name: 'sc=SignWriting'` | `^\p{sc=SignWriting}` |
+| 2492 | `error: unknown Unicode property name: 'sc=SignWriting'` | `^\p{sc=SignWriting}` |
+| 1574 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
+| 1577 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
+| 2044 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
+| 2047 | `error: unknown Unicode property name: 'sc=Sinhala'` | `^\p{sc=Sinhala}` |
+| 1766 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
+| 1769 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
+| 2324 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
+| 2327 | `error: unknown Unicode property name: 'sc=Sogdian'` | `^\p{sc=Sogdian}` |
+| 1896 | `error: unknown Unicode property name: 'sc=Sora_Sompeng'` | `^\p{sc=Sora_Sompeng}` |
+| 2464 | `error: unknown Unicode property name: 'sc=Sora_Sompeng'` | `^\p{sc=Sora_Sompeng}` |
+| 1944 | `error: unknown Unicode property name: 'sc=Soyombo'` | `^\p{sc=Soyombo}` |
+| 2500 | `error: unknown Unicode property name: 'sc=Soyombo'` | `^\p{sc=Soyombo}` |
+| 1840 | `error: unknown Unicode property name: 'sc=Sundanese'` | `^\p{sc=Sundanese}` |
+| 2424 | `error: unknown Unicode property name: 'sc=Sundanese'` | `^\p{sc=Sundanese}` |
+| 2369 | `error: unknown Unicode property name: 'sc=Sunuwar'` | `^\p{sc=Sunuwar}` |
+| 2374 | `error: unknown Unicode property name: 'sc=Sunuwar'` | `^\p{sc=Sunuwar}` |
+| 1658 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
+| 1661 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
+| 2160 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
+| 2163 | `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | `^\p{sc=Syloti_Nagri}` |
+| 1530 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
+| 1533 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
+| 2000 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
+| 2003 | `error: unknown Unicode property name: 'sc=Syriac'` | `^\p{sc=Syriac}` |
+| 1614 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
+| 1617 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
+| 2108 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
+| 2111 | `error: unknown Unicode property name: 'sc=Tagalog'` | `^\p{sc=Tagalog}` |
+| 1626 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
+| 1629 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
+| 2120 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
+| 2123 | `error: unknown Unicode property name: 'sc=Tagbanwa'` | `^\p{sc=Tagbanwa}` |
+| 1634 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
+| 1637 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
+| 2128 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
+| 2131 | `error: unknown Unicode property name: 'sc=Tai_Le'` | `^\p{sc=Tai_Le}` |
+| 1860 | `error: unknown Unicode property name: 'sc=Tai_Tham'` | `^\p{sc=Tai_Tham}` |
+| 2438 | `error: unknown Unicode property name: 'sc=Tai_Tham'` | `^\p{sc=Tai_Tham}` |
+| 1862 | `error: unknown Unicode property name: 'sc=Tai_Viet'` | `^\p{sc=Tai_Viet}` |
+| 2440 | `error: unknown Unicode property name: 'sc=Tai_Viet'` | `^\p{sc=Tai_Viet}` |
+| 1694 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
+| 1697 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
+| 2228 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
+| 2231 | `error: unknown Unicode property name: 'sc=Takri'` | `^\p{sc=Takri}` |
+| 1558 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
+| 1561 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
+| 2028 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
+| 2031 | `error: unknown Unicode property name: 'sc=Tamil'` | `^\p{sc=Tamil}` |
+| 1966 | `error: unknown Unicode property name: 'sc=Tangsa'` | `^\p{sc=Tangsa}` |
+| 2522 | `error: unknown Unicode property name: 'sc=Tangsa'` | `^\p{sc=Tangsa}` |
+| 1940 | `error: unknown Unicode property name: 'sc=Tangut'` | `^\p{sc=Tangut}` |
+| 2304 | `error: unknown Unicode property name: 'sc=Tangut'` | `^\p{sc=Tangut}` |
+| 2307 | `error: unknown Unicode property name: 'sc=Tangut'` | `^\p{sc=Tangut}` |
+| 1562 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
+| 1565 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
+| 2032 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
+| 2035 | `error: unknown Unicode property name: 'sc=Telugu'` | `^\p{sc=Telugu}` |
+| 1534 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
+| 1537 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
+| 2004 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
+| 2007 | `error: unknown Unicode property name: 'sc=Thaana'` | `^\p{sc=Thaana}` |
+| 1792 | `error: unknown Unicode property name: 'sc=Thai'` | `^\p{sc=Thai}` |
+| 2048 | `error: unknown Unicode property name: 'sc=Thai'` | `^\p{sc=Thai}` |
+| 2051 | `error: unknown Unicode property name: 'sc=Thai'` | `^\p{sc=Thai}` |
+| 1796 | `error: unknown Unicode property name: 'sc=Tibetan'` | `^\p{sc=Tibetan}` |
+| 2052 | `error: unknown Unicode property name: 'sc=Tibetan'` | `^\p{sc=Tibetan}` |
+| 2055 | `error: unknown Unicode property name: 'sc=Tibetan'` | `^\p{sc=Tibetan}` |
+| 1828 | `error: unknown Unicode property name: 'sc=Tifinagh'` | `^\p{sc=Tifinagh}` |
+| 2156 | `error: unknown Unicode property name: 'sc=Tifinagh'` | `^\p{sc=Tifinagh}` |
+| 2159 | `error: unknown Unicode property name: 'sc=Tifinagh'` | `^\p{sc=Tifinagh}` |
+| 1738 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
+| 1741 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
+| 2280 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
+| 2283 | `error: unknown Unicode property name: 'sc=Tirhuta'` | `^\p{sc=Tirhuta}` |
+| 2376 | `error: unknown Unicode property name: 'sc=Todhri'` | `^\p{sc=Todhri}` |
+| 2381 | `error: unknown Unicode property name: 'sc=Todhri'` | `^\p{sc=Todhri}` |
+| 1968 | `error: unknown Unicode property name: 'sc=Toto'` | `^\p{sc=Toto}` |
+| 2344 | `error: unknown Unicode property name: 'sc=Toto'` | `^\p{sc=Toto}` |
+| 2347 | `error: unknown Unicode property name: 'sc=Toto'` | `^\p{sc=Toto}` |
+| 2383 | `error: unknown Unicode property name: 'sc=Tulu_Tigalari'` | `^\p{sc=Tulu_Tigalari}` |
+| 2388 | `error: unknown Unicode property name: 'sc=Tulu_Tigalari'` | `^\p{sc=Tulu_Tigalari}` |
+| 1818 | `error: unknown Unicode property name: 'sc=Ugaritic'` | `^\p{sc=Ugaritic}` |
+| 2406 | `error: unknown Unicode property name: 'sc=Ugaritic'` | `^\p{sc=Ugaritic}` |
+| 1846 | `error: unknown Unicode property name: 'sc=Vai'` | `^\p{sc=Vai}` |
+| 2430 | `error: unknown Unicode property name: 'sc=Vai'` | `^\p{sc=Vai}` |
+| 1970 | `error: unknown Unicode property name: 'sc=Vithkuqi'` | `^\p{sc=Vithkuqi}` |
+| 2524 | `error: unknown Unicode property name: 'sc=Vithkuqi'` | `^\p{sc=Vithkuqi}` |
+| 1958 | `error: unknown Unicode property name: 'sc=Wancho'` | `^\p{sc=Wancho}` |
+| 2514 | `error: unknown Unicode property name: 'sc=Wancho'` | `^\p{sc=Wancho}` |
+| 1920 | `error: unknown Unicode property name: 'sc=Warang_Citi'` | `^\p{sc=Warang_Citi}` |
+| 2484 | `error: unknown Unicode property name: 'sc=Warang_Citi'` | `^\p{sc=Warang_Citi}` |
+| 1774 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
+| 1777 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
+| 2332 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
+| 2335 | `error: unknown Unicode property name: 'sc=Yezidi'` | `^\p{sc=Yezidi}` |
+| 1610 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
+| 1613 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
+| 2100 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
+| 2103 | `error: unknown Unicode property name: 'sc=Yi'` | `^\p{sc=Yi}` |
+| 1946 | `error: unknown Unicode property name: 'sc=Zanabazar_Square'` | `^\p{sc=Zanabazar_Square}` |
+| 2502 | `error: unknown Unicode property name: 'sc=Zanabazar_Square'` | `^\p{sc=Zanabazar_Square}` |
+| 2590 | `error: unknown Unicode property name: 'script extensions:katakana'` | `\p{script extensions:katakana}` |
+| 3421 | `error: unknown Unicode property name: 'script extensions:katakana'` | `\p{script extensions:katakana}` |
+| 2592 | `error: unknown Unicode property name: 'script:katakana'` | `\p{script:katakana}` |
+| 3423 | `error: unknown Unicode property name: 'script:katakana'` | `\p{script:katakana}` |
+| 2589 | `error: unknown Unicode property name: 'scx:katakana'` | `\p{scx:katakana}` |
+| 3420 | `error: unknown Unicode property name: 'scx:katakana'` | `\p{scx:katakana}` |
+| 1748 | `error: unknown Unicode property name: 'scx=Adlm'` | `^\p{scx=Adlm}` |
+| 2234 | `error: unknown Unicode property name: 'scx=Aghb'` | `^\p{scx=Aghb}` |
+| 1604 | `error: unknown Unicode property name: 'scx=Bopo'` | `^\p{scx=Bopo}` |
+| 2146 | `error: unknown Unicode property name: 'scx=Bugi'` | `^\p{scx=Bugi}` |
+| 2218 | `error: unknown Unicode property name: 'scx=Cakm'` | `^\p{scx=Cakm}` |
+| 2074 | `error: unknown Unicode property name: 'scx=Cher'` | `^\p{scx=Cher}` |
+| 1652 | `error: unknown Unicode property name: 'scx=Copt'` | `^\p{scx=Copt}` |
+| 1780 | `error: unknown Unicode property name: 'scx=Cpmn'` | `^\p{scx=Cpmn}` |
+| 2338 | `error: unknown Unicode property name: 'scx=Cpmn'` | `^\p{scx=Cpmn}` |
+| 1644 | `error: unknown Unicode property name: 'scx=Cprt'` | `^\p{scx=Cprt}` |
+| 1524 | `error: unknown Unicode property name: 'scx=Cyrl'` | `^\p{scx=Cyrl}` |
+| 1986 | `error: unknown Unicode property name: 'scx=Cyrl'` | `^\p{scx=Cyrl}` |
+| 1540 | `error: unknown Unicode property name: 'scx=Deva'` | `^\p{scx=Deva}` |
+| 2010 | `error: unknown Unicode property name: 'scx=Deva'` | `^\p{scx=Deva}` |
+| 1756 | `error: unknown Unicode property name: 'scx=Dogr'` | `^\p{scx=Dogr}` |
+| 2314 | `error: unknown Unicode property name: 'scx=Dogr'` | `^\p{scx=Dogr}` |
+| 1700 | `error: unknown Unicode property name: 'scx=Dupl'` | `^\p{scx=Dupl}` |
+| 2242 | `error: unknown Unicode property name: 'scx=Elba'` | `^\p{scx=Elba}` |
+| 2154 | `error: unknown Unicode property name: 'scx=Glag'` | `^\p{scx=Glag}` |
+| 2106 | `error: unknown Unicode property name: 'scx=Goth'` | `^\p{scx=Goth}` |
+| 2358 | `error: unknown Unicode property name: 'scx=Gukh'` | `^\p{scx=Gukh}` |
+| 1548 | `error: unknown Unicode property name: 'scx=Guru'` | `^\p{scx=Guru}` |
+| 2018 | `error: unknown Unicode property name: 'scx=Guru'` | `^\p{scx=Guru}` |
+| 1588 | `error: unknown Unicode property name: 'scx=Hang'` | `^\p{scx=Hang}` |
+| 2066 | `error: unknown Unicode property name: 'scx=Hang'` | `^\p{scx=Hang}` |
+| 2098 | `error: unknown Unicode property name: 'scx=Hani'` | `^\p{scx=Hani}` |
+| 1620 | `error: unknown Unicode property name: 'scx=Hano'` | `^\p{scx=Hano}` |
+| 2114 | `error: unknown Unicode property name: 'scx=Hano'` | `^\p{scx=Hano}` |
+| 1994 | `error: unknown Unicode property name: 'scx=Hebr'` | `^\p{scx=Hebr}` |
+| 1596 | `error: unknown Unicode property name: 'scx=Hira'` | `^\p{scx=Hira}` |
+| 2290 | `error: unknown Unicode property name: 'scx=Hung'` | `^\p{scx=Hung}` |
+| 1676 | `error: unknown Unicode property name: 'scx=Java'` | `^\p{scx=Java}` |
+| 2202 | `error: unknown Unicode property name: 'scx=Java'` | `^\p{scx=Java}` |
+| 2090 | `error: unknown Unicode property name: 'scx=Kana'` | `^\p{scx=Kana}` |
+| 1708 | `error: unknown Unicode property name: 'scx=Khoj'` | `^\p{scx=Khoj}` |
+| 2250 | `error: unknown Unicode property name: 'scx=Khoj'` | `^\p{scx=Khoj}` |
+| 2210 | `error: unknown Unicode property name: 'scx=Kthi'` | `^\p{scx=Kthi}` |
+| 1516 | `error: unknown Unicode property name: 'scx=Latn'` | `^\p{scx=Latn}` |
+| 1978 | `error: unknown Unicode property name: 'scx=Latn'` | `^\p{scx=Latn}` |
+| 2178 | `error: unknown Unicode property name: 'scx=Lyci'` | `^\p{scx=Lyci}` |
+| 2186 | `error: unknown Unicode property name: 'scx=Lydi'` | `^\p{scx=Lydi}` |
+| 1716 | `error: unknown Unicode property name: 'scx=Mahj'` | `^\p{scx=Mahj}` |
+| 2258 | `error: unknown Unicode property name: 'scx=Mahj'` | `^\p{scx=Mahj}` |
+| 1684 | `error: unknown Unicode property name: 'scx=Mand'` | `^\p{scx=Mand}` |
+| 1572 | `error: unknown Unicode property name: 'scx=Mlym'` | `^\p{scx=Mlym}` |
+| 2042 | `error: unknown Unicode property name: 'scx=Mlym'` | `^\p{scx=Mlym}` |
+| 1724 | `error: unknown Unicode property name: 'scx=Modi'` | `^\p{scx=Modi}` |
+| 2266 | `error: unknown Unicode property name: 'scx=Modi'` | `^\p{scx=Modi}` |
+| 2082 | `error: unknown Unicode property name: 'scx=Mong'` | `^\p{scx=Mong}` |
+| 1580 | `error: unknown Unicode property name: 'scx=Mymr'` | `^\p{scx=Mymr}` |
+| 2058 | `error: unknown Unicode property name: 'scx=Mymr'` | `^\p{scx=Mymr}` |
+| 1772 | `error: unknown Unicode property name: 'scx=Nand'` | `^\p{scx=Nand}` |
+| 2330 | `error: unknown Unicode property name: 'scx=Nand'` | `^\p{scx=Nand}` |
+| 2298 | `error: unknown Unicode property name: 'scx=Newa'` | `^\p{scx=Newa}` |
+| 1668 | `error: unknown Unicode property name: 'scx=Nkoo'` | `^\p{scx=Nkoo}` |
+| 2170 | `error: unknown Unicode property name: 'scx=Nkoo'` | `^\p{scx=Nkoo}` |
+| 1556 | `error: unknown Unicode property name: 'scx=Orya'` | `^\p{scx=Orya}` |
+| 2026 | `error: unknown Unicode property name: 'scx=Orya'` | `^\p{scx=Orya}` |
+| 1732 | `error: unknown Unicode property name: 'scx=Phlp'` | `^\p{scx=Phlp}` |
+| 2274 | `error: unknown Unicode property name: 'scx=Phlp'` | `^\p{scx=Phlp}` |
+| 1764 | `error: unknown Unicode property name: 'scx=Rohg'` | `^\p{scx=Rohg}` |
+| 2322 | `error: unknown Unicode property name: 'scx=Rohg'` | `^\p{scx=Rohg}` |
+| 2194 | `error: unknown Unicode property name: 'scx=Samr'` | `^\p{scx=Samr}` |
+| 2138 | `error: unknown Unicode property name: 'scx=Shaw'` | `^\p{scx=Shaw}` |
+| 1692 | `error: unknown Unicode property name: 'scx=Shrd'` | `^\p{scx=Shrd}` |
+| 2226 | `error: unknown Unicode property name: 'scx=Shrd'` | `^\p{scx=Shrd}` |
+| 2372 | `error: unknown Unicode property name: 'scx=Sunu'` | `^\p{scx=Sunu}` |
+| 1660 | `error: unknown Unicode property name: 'scx=Sylo'` | `^\p{scx=Sylo}` |
+| 2162 | `error: unknown Unicode property name: 'scx=Sylo'` | `^\p{scx=Sylo}` |
+| 1532 | `error: unknown Unicode property name: 'scx=Syrc'` | `^\p{scx=Syrc}` |
+| 2002 | `error: unknown Unicode property name: 'scx=Syrc'` | `^\p{scx=Syrc}` |
+| 1628 | `error: unknown Unicode property name: 'scx=Tagb'` | `^\p{scx=Tagb}` |
+| 2122 | `error: unknown Unicode property name: 'scx=Tagb'` | `^\p{scx=Tagb}` |
+| 1636 | `error: unknown Unicode property name: 'scx=Tale'` | `^\p{scx=Tale}` |
+| 2130 | `error: unknown Unicode property name: 'scx=Tale'` | `^\p{scx=Tale}` |
+| 2306 | `error: unknown Unicode property name: 'scx=Tang'` | `^\p{scx=Tang}` |
+| 1564 | `error: unknown Unicode property name: 'scx=Telu'` | `^\p{scx=Telu}` |
+| 2034 | `error: unknown Unicode property name: 'scx=Telu'` | `^\p{scx=Telu}` |
+| 2050 | `error: unknown Unicode property name: 'scx=Thai'` | `^\p{scx=Thai}` |
+| 1740 | `error: unknown Unicode property name: 'scx=Tirh'` | `^\p{scx=Tirh}` |
+| 2282 | `error: unknown Unicode property name: 'scx=Tirh'` | `^\p{scx=Tirh}` |
+| 2346 | `error: unknown Unicode property name: 'scx=Toto'` | `^\p{scx=Toto}` |
+| 2386 | `error: unknown Unicode property name: 'scx=Tutg'` | `^\p{scx=Tutg}` |
+| 1612 | `error: unknown Unicode property name: 'scx=Yiii'` | `^\p{scx=Yiii}` |
+| 2747 | `error: unknown Unicode property name: 'sentenceterminal'` | `\p{sentenceterminal}\p{sterm}` |
+| 2992 | `error: unknown Unicode property name: 'soft dotted'` | `\p{soft dotted}\p{sd}` |
+| 2704 | `error: unknown Unicode property name: 'taml'` | `[\p{taml}\p{sc:ugar}]+` |
+| 2748 | `error: unknown Unicode property name: 'terminalpunctuation'` | `\p{terminalpunctuation}\p{term}` |
+| 2749 | `error: unknown Unicode property name: 'unified ideograph'` | `\p{unified ideograph}\p{uideo}` |
+| 2751 | `error: unknown Unicode property name: 'variationselector'` | `\p{variationselector}\p{vs}` |
+| 2746 | `error: unknown Unicode property name: 'whitespace'` | `=\p{whitespace}\p{space}\p{wspace}=` |
+| 2752 | `error: unknown Unicode property name: 'xidcontinue'` | `\p{xidcontinue}\p{xidc}` |
 | 6 | `error: unknown extension ?#` | `   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# then end)` |
 | 7 | `error: unknown extension ?#` | `(?x)   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# then end)` |
 | 110 | `error: unknown extension ?#` | `^a(?#xxx){3}c` |
 | 111 | `error: unknown extension ?#` | `^a (?#xxx) (?#yyy) {3}c` |
 | 713 | `error: unknown extension ?#` | `a{(?#XYZ),2}` |
-| 3069 | `error: unknown extension ?#` | `   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# then end)` |
-| 3070 | `error: unknown extension ?#` | `(?x)   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# then end)` |
-| 3133 | `error: unknown extension ?#` | `^a(?#xxx){3}c` |
-| 3134 | `error: unknown extension ?#` | `^a (?#xxx) (?#yyy) {3}c` |
+| 3064 | `error: unknown extension ?#` | `   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# then end)` |
+| 3065 | `error: unknown extension ?#` | `(?x)   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# then end)` |
+| 3128 | `error: unknown extension ?#` | `^a(?#xxx){3}c` |
+| 3129 | `error: unknown extension ?#` | `^a (?#xxx) (?#yyy) {3}c` |
 | 17 | `error: unknown extension ?# at position 6 (line 1, column 7)` | `^1234(?# test newlines<U+000A>  inside)` |
-| 3077 | `error: unknown extension ?# at position 6 (line 1, column 7)` | `^1234(?# test newlines<U+000A>  inside)` |
+| 3072 | `error: unknown extension ?# at position 6 (line 1, column 7)` | `^1234(?# test newlines<U+000A>  inside)` |
 | 282 | `error: unknown extension ?&` | `(?<all>(?:(?:a(?&all))\|(b))(c?))` |
 | 287 | `error: unknown extension ?&` | `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<byte>2[0-4]\d\|25[0-5]\|1\d\d\|[1-9]?\d))` |
 | 332 | `error: unknown extension ?&` | `^(?&t)(?(DEFINE)(?<t>a\Kb))$` |
@@ -2493,7 +2491,7 @@ passes.
 | 1027 | `error: unknown extension ?&` | `(?:a(?&abc)b){2,5}(?<abc>x)` |
 | 1028 | `error: unknown extension ?&` | `(?:a(?&abc)b){2,}(?<abc>x)` |
 | 1070 | `error: unknown extension ?&` | `^X(?&N)(a)(?\|(b)\|(q))(c)(d)(?<N>Y)` |
-| 1223 | `error: unknown extension ?&` | `(?<r>b(?&r)a\|x)a+` |
+| 1222 | `error: unknown extension ?&` | `(?<r>b(?&r)a\|x)a+` |
 | 285 | `error: unknown extension ?& at position 9 (line 1, column 10)` | `(?<NAME>(?&NAME_PAT))\s+(?<ADDR>(?&ADDRESS_PAT))<U+000A>  (?(DEFINE)<U+000A>  (?<NAME_PAT>[a-z]+)<U+000A>  (?<A…` |
 | 276 | `error: unknown extension ?'` | `(?'abc'\w+):\k<abc>{2}` |
 | 277 | `error: unknown extension ?'` | `(?'abc'\w+):\g{abc}{2}` |
@@ -2504,11 +2502,10 @@ passes.
 | 1019 | `error: unknown extension ?'` | `(?'abc'a\|b)(?<abc>d\|e)\k<abc>{2}` |
 | 1020 | `error: unknown extension ?'` | `(?'abc'a\|b)(?<abc>d\|e)(?&abc){2}` |
 | 1022 | `error: unknown extension ?'` | `(?<A> (?'B' abc (?(R) (?(R&A)1) (?(R&B)2) X  \|  (?1)  (?2)   (?R) ))) ` |
-| 1266 | `error: unknown extension ?'` | `[[:\\](?'abc')[a:]` |
-| 1289 | `error: unknown extension ?'` | `a\|(?'X'b)c` |
-| 1290 | `error: unknown extension ?'` | `a\|(?'X'b)c` |
-| 1442 | `error: unknown extension ?'` | `(?:(?'A'a)\|(?<A>b))(*scs:('A')b)c` |
-| 1451 | `error: unknown extension ?'` | `(?:(?<MM>abc)\|(?<MM>def)\|(ghi)\|(?'NN'jkl)\|mno)(*scs:('MM',3,<NN>).(.))` |
+| 1285 | `error: unknown extension ?'` | `a\|(?'X'b)c` |
+| 1286 | `error: unknown extension ?'` | `a\|(?'X'b)c` |
+| 1438 | `error: unknown extension ?'` | `(?:(?'A'a)\|(?<A>b))(*scs:('A')b)c` |
+| 1447 | `error: unknown extension ?'` | `(?:(?<MM>abc)\|(?<MM>def)\|(ghi)\|(?'NN'jkl)\|mno)(*scs:('MM',3,<NN>).(.))` |
 | 70 | `error: unknown extension ?(` | `(?:(a)\|b)(?(1)A\|B)` |
 | 71 | `error: unknown extension ?(` | `^(a)?(?(1)a\|b)+$` |
 | 72 | `error: unknown extension ?(` | `^(?(?=abc)\w{3}:\|\d\d)` |
@@ -2628,77 +2625,75 @@ passes.
 | 1144 | `error: unknown extension ?(` | `^.*?(?(?=a)a(*THEN)b\|c)` |
 | 1145 | `error: unknown extension ?(` | `^.*?(?(?=a)a(*THEN)b)c` |
 | 1164 | `error: unknown extension ?(` | `(.)((?(1)c\|a)\|a(?2))` |
-| 1218 | `error: unknown extension ?(` | `(?(?=b(*SKIP)a)bn\|bnn)` |
-| 1227 | `error: unknown extension ?(` | `^(?(?=abc)\w{3}:\|\d\d)$` |
-| 1228 | `error: unknown extension ?(` | `(?(?=ab)ab)` |
-| 1229 | `error: unknown extension ?(` | `(?(R)a+\|(?R)b)` |
-| 1232 | `error: unknown extension ?(` | `(?(VERSION>=10.0)yes\|no)` |
-| 1233 | `error: unknown extension ?(` | `(?(VERSION>=10.04)yes\|no)` |
-| 1234 | `error: unknown extension ?(` | `(?(VERSION=8)yes){3}` |
-| 1235 | `error: unknown extension ?(` | `(?(VERSION=8)yes\|no){3}` |
-| 1236 | `error: unknown extension ?(` | `(?:(?<VERSION>abc)\|xyz)(?(VERSION)yes\|no)` |
-| 1250 | `error: unknown extension ?(` | `(?(?=0)(?=00)?00765)` |
-| 1251 | `error: unknown extension ?(` | `(?(?=0)(?=00)?00765\|(?!3).56)` |
-| 1257 | `error: unknown extension ?(` | `^(?(?C$abc$)(?=abc)abcd\|xyz)` |
-| 1260 | `error: unknown extension ?(` | `(?(?!)a\|b)` |
-| 1264 | `error: unknown extension ?(` | `(((?(R)){0,2}) (?'x'((?'X')((?'R')))))` |
-| 1265 | `error: unknown extension ?(` | `(?(R))*+` |
-| 1303 | `error: unknown extension ?(` | `^ (?(DEFINE) (..(*ACCEPT)\|...) ) (?1)$` |
-| 1325 | `error: unknown extension ?(` | `^(?(?!A(?C1)B)C)` |
-| 1341 | `error: unknown extension ?(` | `(?(DEFINE)(?<optional_a>a?)X)^(?&optional_a)a$` |
-| 1344 | `error: unknown extension ?(` | `(?(?=^))b` |
-| 1345 | `error: unknown extension ?(` | `(?(?=^)\|)b` |
-| 1346 | `error: unknown extension ?(` | `(?(?=^)\|^)b` |
-| 1347 | `error: unknown extension ?(` | `(?(1)^())+b` |
-| 1348 | `error: unknown extension ?(` | `(?(1)^()\|^)+b` |
-| 1349 | `error: unknown extension ?(` | `(?(1)^()\|^)*b` |
-| 1350 | `error: unknown extension ?(` | `(?(1)^())+b` |
-| 1351 | `error: unknown extension ?(` | `(?(1)^a()\|^a)+b` |
-| 1352 | `error: unknown extension ?(` | `(?(1)^\|^(a))+b` |
-| 1353 | `error: unknown extension ?(` | `(?(1)^a()\|^a)*b` |
-| 1383 | `error: unknown extension ?(` | `(?(DEFINE)(?<sneaky>b\K))a(?=(?&sneaky))` |
-| 1384 | `error: unknown extension ?(` | `a\|(?(DEFINE)(?<sneaky>\Ka))(?<=(?&sneaky))b` |
-| 1385 | `error: unknown extension ?(` | `a\|(?(DEFINE)(?<sneaky>\K\Ga))(?<=(?&sneaky))b` |
-| 1391 | `error: unknown extension ?(` | `(?(?<!\|(\|a)))` |
-| 1392 | `error: unknown extension ?(` | `(?(?<!\|a?))` |
-| 1394 | `error: unknown extension ?(` | `^(?=.*(?=(([A-Z]).*(?(1)\1)))(?!.+\2)){26}` |
-| 1474 | `error: unknown extension ?(` | `(?(DEFINE)((Sat)urday))(?1),\2` |
-| 1484 | `error: unknown extension ?(` | `(?(?=(a\|(*ACCEPT))(?1)x)a\|b)` |
-| 1506 | `error: unknown extension ?(` | `(?(DEFINE)(?<x>A\K(?C1)B))(?&x)(?C2)C` |
-| 1512 | `error: unknown extension ?(` | `(?(?=(a))a(?C1)\|b)` |
-| 1513 | `error: unknown extension ?(` | `(?(?!(a))x\|a(?C1))` |
-| 1515 | `error: unknown extension ?(` | `(?(?=(a)(*ACCEPT)b)a(?C1))` |
-| 2652 | `error: unknown extension ?(` | `(?(?=.*b)(?=.*b)\pL\|.*c)` |
-| 2764 | `error: unknown extension ?(` | `(?(?<=Ã¡b?c)d\|Ã¨)` |
-| 2953 | `error: unknown extension ?(` | `$(&.+[\p{Me}].\s\xdcC*?(?(<y>))(?<!^)$C((;*?(R))+(?(R)){0,6}?\|){12\x8a\X*?\x8a\x0b\xd1^9\3…` |
-| 3053 | `error: unknown extension ?(` | `< (?: (?(R) \d++  \| [^<>]*+) \| (?R)) * >` |
-| 3054 | `error: unknown extension ?(` | `^(?(?=abc)\w{3}:\|\d\d)$` |
-| 3055 | `error: unknown extension ?(` | `^(?(?!abc)\d\d\|\w{3}:)$` |
-| 3117 | `error: unknown extension ?(` | `^(?(?=abc)\w{3}:\|\d\d)$` |
-| 3118 | `error: unknown extension ?(` | `^(?(?!abc)\d\d\|\w{3}:)$` |
-| 3119 | `error: unknown extension ?(` | `(?(?<=foo)bar\|cat)` |
-| 3120 | `error: unknown extension ?(` | `(?(?<!foo)cat\|bar)` |
-| 3125 | `error: unknown extension ?(` | `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}  \|  \d{2}-\d{2}-\d{2} ) ` |
-| 3141 | `error: unknown extension ?(` | `(?(?!a)b\|a)` |
-| 3142 | `error: unknown extension ?(` | `(?(?=a)b\|a)` |
-| 3143 | `error: unknown extension ?(` | `(?(?=a)a\|b)` |
-| 3175 | `error: unknown extension ?(` | `^(?(2)a\|(1)(2))+$` |
-| 3213 | `error: unknown extension ?(` | `^(?(?!a(*SKIP)b))` |
-| 3232 | `error: unknown extension ?(` | `(?(R)a+\|(?R)b)` |
-| 3233 | `error: unknown extension ?(` | `(?(R)a+\|((?R))b)` |
-| 3234 | `error: unknown extension ?(` | `((?(R)a+\|(?1)b))` |
-| 3240 | `error: unknown extension ?(` | `<H((?(?!<H\|F>)(.)\|(?R))++)*F>` |
-| 3253 | `error: unknown extension ?(` | `^(?(?C25)(?=abc)abcd\|xyz)` |
-| 3254 | `error: unknown extension ?(` | `^(?(?C$abc$)(?=abc)abcd\|xyz)` |
-| 3257 | `error: unknown extension ?(` | `(?(?!)a\|b)` |
-| 3269 | `error: unknown extension ?(` | `(?(VERSION>=0)^B0W)` |
-| 3270 | `error: unknown extension ?(` | `(?(VERSION>=1000)^B0W\|W0W)` |
-| 3274 | `error: unknown extension ?(` | `(?(?=abc).*\|Z)` |
-| 3290 | `error: unknown extension ?(` | `(?(?=(?C1)x)x\|a)` |
-| 3291 | `error: unknown extension ?(` | `(?(?C1)(?=x)x\|a)` |
-| 3292 | `error: unknown extension ?(` | `(?(DEFINE)(?<A>(?C1)x))(?&A)\|a` |
-| 3456 | `error: unknown extension ?(` | `(?(1)(?1)){8,}+()` |
-| 3457 | `error: unknown extension ?(` | `(?(1)\|a(?1)b){2,}+()` |
+| 1217 | `error: unknown extension ?(` | `(?(?=b(*SKIP)a)bn\|bnn)` |
+| 1226 | `error: unknown extension ?(` | `^(?(?=abc)\w{3}:\|\d\d)$` |
+| 1227 | `error: unknown extension ?(` | `(?(?=ab)ab)` |
+| 1228 | `error: unknown extension ?(` | `(?(R)a+\|(?R)b)` |
+| 1231 | `error: unknown extension ?(` | `(?(VERSION>=10.0)yes\|no)` |
+| 1232 | `error: unknown extension ?(` | `(?(VERSION>=10.04)yes\|no)` |
+| 1233 | `error: unknown extension ?(` | `(?(VERSION=8)yes){3}` |
+| 1234 | `error: unknown extension ?(` | `(?(VERSION=8)yes\|no){3}` |
+| 1235 | `error: unknown extension ?(` | `(?:(?<VERSION>abc)\|xyz)(?(VERSION)yes\|no)` |
+| 1248 | `error: unknown extension ?(` | `(?(?=0)(?=00)?00765)` |
+| 1249 | `error: unknown extension ?(` | `(?(?=0)(?=00)?00765\|(?!3).56)` |
+| 1255 | `error: unknown extension ?(` | `^(?(?C$abc$)(?=abc)abcd\|xyz)` |
+| 1258 | `error: unknown extension ?(` | `(?(?!)a\|b)` |
+| 1262 | `error: unknown extension ?(` | `(?(R))*+` |
+| 1299 | `error: unknown extension ?(` | `^ (?(DEFINE) (..(*ACCEPT)\|...) ) (?1)$` |
+| 1321 | `error: unknown extension ?(` | `^(?(?!A(?C1)B)C)` |
+| 1337 | `error: unknown extension ?(` | `(?(DEFINE)(?<optional_a>a?)X)^(?&optional_a)a$` |
+| 1340 | `error: unknown extension ?(` | `(?(?=^))b` |
+| 1341 | `error: unknown extension ?(` | `(?(?=^)\|)b` |
+| 1342 | `error: unknown extension ?(` | `(?(?=^)\|^)b` |
+| 1343 | `error: unknown extension ?(` | `(?(1)^())+b` |
+| 1344 | `error: unknown extension ?(` | `(?(1)^()\|^)+b` |
+| 1345 | `error: unknown extension ?(` | `(?(1)^()\|^)*b` |
+| 1346 | `error: unknown extension ?(` | `(?(1)^())+b` |
+| 1347 | `error: unknown extension ?(` | `(?(1)^a()\|^a)+b` |
+| 1348 | `error: unknown extension ?(` | `(?(1)^\|^(a))+b` |
+| 1349 | `error: unknown extension ?(` | `(?(1)^a()\|^a)*b` |
+| 1379 | `error: unknown extension ?(` | `(?(DEFINE)(?<sneaky>b\K))a(?=(?&sneaky))` |
+| 1380 | `error: unknown extension ?(` | `a\|(?(DEFINE)(?<sneaky>\Ka))(?<=(?&sneaky))b` |
+| 1381 | `error: unknown extension ?(` | `a\|(?(DEFINE)(?<sneaky>\K\Ga))(?<=(?&sneaky))b` |
+| 1387 | `error: unknown extension ?(` | `(?(?<!\|(\|a)))` |
+| 1388 | `error: unknown extension ?(` | `(?(?<!\|a?))` |
+| 1390 | `error: unknown extension ?(` | `^(?=.*(?=(([A-Z]).*(?(1)\1)))(?!.+\2)){26}` |
+| 1470 | `error: unknown extension ?(` | `(?(DEFINE)((Sat)urday))(?1),\2` |
+| 1480 | `error: unknown extension ?(` | `(?(?=(a\|(*ACCEPT))(?1)x)a\|b)` |
+| 1502 | `error: unknown extension ?(` | `(?(DEFINE)(?<x>A\K(?C1)B))(?&x)(?C2)C` |
+| 1508 | `error: unknown extension ?(` | `(?(?=(a))a(?C1)\|b)` |
+| 1509 | `error: unknown extension ?(` | `(?(?!(a))x\|a(?C1))` |
+| 1511 | `error: unknown extension ?(` | `(?(?=(a)(*ACCEPT)b)a(?C1))` |
+| 2648 | `error: unknown extension ?(` | `(?(?=.*b)(?=.*b)\pL\|.*c)` |
+| 2760 | `error: unknown extension ?(` | `(?(?<=Ã¡b?c)d\|Ã¨)` |
+| 3048 | `error: unknown extension ?(` | `< (?: (?(R) \d++  \| [^<>]*+) \| (?R)) * >` |
+| 3049 | `error: unknown extension ?(` | `^(?(?=abc)\w{3}:\|\d\d)$` |
+| 3050 | `error: unknown extension ?(` | `^(?(?!abc)\d\d\|\w{3}:)$` |
+| 3112 | `error: unknown extension ?(` | `^(?(?=abc)\w{3}:\|\d\d)$` |
+| 3113 | `error: unknown extension ?(` | `^(?(?!abc)\d\d\|\w{3}:)$` |
+| 3114 | `error: unknown extension ?(` | `(?(?<=foo)bar\|cat)` |
+| 3115 | `error: unknown extension ?(` | `(?(?<!foo)cat\|bar)` |
+| 3120 | `error: unknown extension ?(` | `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}  \|  \d{2}-\d{2}-\d{2} ) ` |
+| 3136 | `error: unknown extension ?(` | `(?(?!a)b\|a)` |
+| 3137 | `error: unknown extension ?(` | `(?(?=a)b\|a)` |
+| 3138 | `error: unknown extension ?(` | `(?(?=a)a\|b)` |
+| 3170 | `error: unknown extension ?(` | `^(?(2)a\|(1)(2))+$` |
+| 3208 | `error: unknown extension ?(` | `^(?(?!a(*SKIP)b))` |
+| 3227 | `error: unknown extension ?(` | `(?(R)a+\|(?R)b)` |
+| 3228 | `error: unknown extension ?(` | `(?(R)a+\|((?R))b)` |
+| 3229 | `error: unknown extension ?(` | `((?(R)a+\|(?1)b))` |
+| 3235 | `error: unknown extension ?(` | `<H((?(?!<H\|F>)(.)\|(?R))++)*F>` |
+| 3248 | `error: unknown extension ?(` | `^(?(?C25)(?=abc)abcd\|xyz)` |
+| 3249 | `error: unknown extension ?(` | `^(?(?C$abc$)(?=abc)abcd\|xyz)` |
+| 3252 | `error: unknown extension ?(` | `(?(?!)a\|b)` |
+| 3264 | `error: unknown extension ?(` | `(?(VERSION>=0)^B0W)` |
+| 3265 | `error: unknown extension ?(` | `(?(VERSION>=1000)^B0W\|W0W)` |
+| 3269 | `error: unknown extension ?(` | `(?(?=abc).*\|Z)` |
+| 3285 | `error: unknown extension ?(` | `(?(?=(?C1)x)x\|a)` |
+| 3286 | `error: unknown extension ?(` | `(?(?C1)(?=x)x\|a)` |
+| 3287 | `error: unknown extension ?(` | `(?(DEFINE)(?<A>(?C1)x))(?&A)\|a` |
+| 3450 | `error: unknown extension ?(` | `(?(1)(?1)){8,}+()` |
+| 3451 | `error: unknown extension ?(` | `(?(1)\|a(?1)b){2,}+()` |
 | 598 | `error: unknown extension ?( at position 1 (line 1, column 2)` | `(?(DEFINE)(?<m> 1? (?=(?<cond>2)?) 1 2 (?('cond')\|3)))<U+000A>    \A<U+000A>    ()<U+000A>    (?&m)<U+000A>    \Z` |
 | 1099 | `error: unknown extension ?( at position 106 (line 3, column 6)` | `(?:a(?<quote> (?<apostrophe>')\|(?<realquote>")) \|<U+000A>    b(?<quote> (?<apostrophe>')\|(?<realq…` |
 | 146 | `error: unknown extension ?( at position 113 (line 3, column 3)` | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?                       # find si…` |
@@ -2706,13 +2701,12 @@ passes.
 | 166 | `error: unknown extension ?( at position 158 (line 4, column 6)` | `^(?!:)                       # colon disallowed at start<U+000A>  (?:                         # s…` |
 | 599 | `error: unknown extension ?( at position 40 (line 2, column 35)` | `^(?: <U+000A>(?: A\| (1? (?=(?<cond>2)?) (1) 2 (?('cond')\|3)) )<U+000A>(Z)<U+000A>)+$` |
 | 617 | `error: unknown extension ?( at position 6 (line 1, column 7)` | `(?ix)(?(DEFINE)<U+000A>(?<addr_spec>       (?&local_part) \@ (?&domain) )<U+000A>(?<angle_addr>      (?&…` |
-| 1362 | `error: unknown extension ?*` | `\A(?*.*\b(\w++))(?>.*?\b\1\b){3}` |
+| 1358 | `error: unknown extension ?*` | `\A(?*.*\b(\w++))(?>.*?\b\1\b){3}` |
 | 1032 | `error: unknown extension ?+` | `xy(?+1)(abc)` |
 | 1055 | `error: unknown extension ?+` | `^(?+1)(?<a>x\|y){0}z` |
-| 3455 | `error: unknown extension ?+` | `((?+1)(\1))` |
-| 1222 | `error: unknown extension ?0` | `(?:b(?0)a\|a+)` |
-| 1273 | `error: unknown extension ?0` | `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)` |
-| 1398 | `error: unknown extension ?0` | `(?:\|(?0).)(?(R)\|\z)` |
+| 1221 | `error: unknown extension ?0` | `(?:b(?0)a\|a+)` |
+| 1269 | `error: unknown extension ?0` | `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)` |
+| 1394 | `error: unknown extension ?0` | `(?:\|(?0).)(?(R)\|\z)` |
 | 237 | `error: unknown extension ?1` | `^(?=(?1))?[az]([abc])d` |
 | 283 | `error: unknown extension ?1` | `(a(b)\|(c))(?1)` |
 | 284 | `error: unknown extension ?1` | `(?1)(a(b)\|(c))` |
@@ -2760,43 +2754,43 @@ passes.
 | 1141 | `error: unknown extension ?1` | `(?1)(?:((*ACCEPT))){0}c` |
 | 1147 | `error: unknown extension ?1` | `^.*? (?1) c (?(DEFINE)(a(*THEN)b))` |
 | 1152 | `error: unknown extension ?1` | `(?1)c(?(DEFINE)((*ACCEPT)b))` |
-| 1201 | `error: unknown extension ?1` | `(?:(?1)(?C1)x\|ab(?C2))((a)){0}` |
-| 1202 | `error: unknown extension ?1` | `(?1)(?C1)((a)(?C2)){0}` |
-| 1220 | `error: unknown extension ?1` | `^(?=(a)){0}b(?1)` |
-| 1300 | `error: unknown extension ?1` | `(?1)(A(*COMMIT)\|B)D` |
-| 1386 | `error: unknown extension ?1` | `(?=.{10}(?1))x(\K){0}` |
-| 1388 | `error: unknown extension ?1` | `(?=.{5}(?1))\d*(\K){0}` |
-| 1473 | `error: unknown extension ?1` | `(?1)#(?(DEFINE)(a(.(*ACCEPT).)b))` |
-| 1481 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=a(*ACCEPT)x)a))` |
-| 1482 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=(a)(*ACCEPT)x)a))` |
-| 1483 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?(?=a(*ACCEPT)x)a\|b)))` |
-| 1486 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?!a(*ACCEPT)x)a))` |
-| 1487 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=a(*ACCEPT)x)ab))` |
-| 1488 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?(?=a(*ACCEPT)x)ab\|c)))` |
-| 1489 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?(?!a(*ACCEPT)x)c\|ab)))` |
-| 1491 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((*napla:a(*ACCEPT)x)ab))` |
-| 1492 | `error: unknown extension ?1` | `aa(?1)(?(DEFINE)((?<=a(*ACCEPT)x)b))` |
-| 1493 | `error: unknown extension ?1` | `aa(?1)(?(DEFINE)((?<!a(*ACCEPT)x)b))` |
-| 1494 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=(?>a(*ACCEPT)x))ab))` |
-| 1497 | `error: unknown extension ?1` | `(?1)b(?(DEFINE)(a(*ACCEPT)x))` |
-| 1500 | `error: unknown extension ?1` | `(?1)c(?(DEFINE)((?=(a\|(*ACCEPT))(?2)x)ab))` |
-| 2589 | `error: unknown extension ?1` | `^[\pL](abc)(?1)` |
-| 2811 | `error: unknown extension ?1` | `\x{100}*(\d+\|"(?1)")` |
-| 2956 | `error: unknown extension ?1` | `^(?1)\p{Nd}{3}(a)` |
-| 3048 | `error: unknown extension ?1` | `1(abc\|xyz)2(?1)3` |
-| 3049 | `error: unknown extension ?1` | `^(a*\w\|ab)=(?1)` |
-| 3050 | `error: unknown extension ?1` | `^([^()]\|\((?1)*\))*$` |
-| 3051 | `error: unknown extension ?1` | `^>abc>([^()]\|\((?1)*\))*<xyz<$` |
-| 3207 | `error: unknown extension ?1` | `(?:(?1)\|B)(A(*F)\|C)` |
-| 3208 | `error: unknown extension ?1` | `^(?:(?1)\|B)(A(*F)\|C)` |
-| 3228 | `error: unknown extension ?1` | `^(?=(a)){0}b(?1)` |
-| 3229 | `error: unknown extension ?1` | `^(?=(?1))?[az]([abc])d` |
-| 3273 | `error: unknown extension ?1` | `(abc)(?1)` |
+| 1200 | `error: unknown extension ?1` | `(?:(?1)(?C1)x\|ab(?C2))((a)){0}` |
+| 1201 | `error: unknown extension ?1` | `(?1)(?C1)((a)(?C2)){0}` |
+| 1219 | `error: unknown extension ?1` | `^(?=(a)){0}b(?1)` |
+| 1296 | `error: unknown extension ?1` | `(?1)(A(*COMMIT)\|B)D` |
+| 1382 | `error: unknown extension ?1` | `(?=.{10}(?1))x(\K){0}` |
+| 1384 | `error: unknown extension ?1` | `(?=.{5}(?1))\d*(\K){0}` |
+| 1469 | `error: unknown extension ?1` | `(?1)#(?(DEFINE)(a(.(*ACCEPT).)b))` |
+| 1477 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=a(*ACCEPT)x)a))` |
+| 1478 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=(a)(*ACCEPT)x)a))` |
+| 1479 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?(?=a(*ACCEPT)x)a\|b)))` |
+| 1482 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?!a(*ACCEPT)x)a))` |
+| 1483 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=a(*ACCEPT)x)ab))` |
+| 1484 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?(?=a(*ACCEPT)x)ab\|c)))` |
+| 1485 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?(?!a(*ACCEPT)x)c\|ab)))` |
+| 1487 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((*napla:a(*ACCEPT)x)ab))` |
+| 1488 | `error: unknown extension ?1` | `aa(?1)(?(DEFINE)((?<=a(*ACCEPT)x)b))` |
+| 1489 | `error: unknown extension ?1` | `aa(?1)(?(DEFINE)((?<!a(*ACCEPT)x)b))` |
+| 1490 | `error: unknown extension ?1` | `(?1)(?(DEFINE)((?=(?>a(*ACCEPT)x))ab))` |
+| 1493 | `error: unknown extension ?1` | `(?1)b(?(DEFINE)(a(*ACCEPT)x))` |
+| 1496 | `error: unknown extension ?1` | `(?1)c(?(DEFINE)((?=(a\|(*ACCEPT))(?2)x)ab))` |
+| 2585 | `error: unknown extension ?1` | `^[\pL](abc)(?1)` |
+| 2807 | `error: unknown extension ?1` | `\x{100}*(\d+\|"(?1)")` |
+| 2951 | `error: unknown extension ?1` | `^(?1)\p{Nd}{3}(a)` |
+| 3043 | `error: unknown extension ?1` | `1(abc\|xyz)2(?1)3` |
+| 3044 | `error: unknown extension ?1` | `^(a*\w\|ab)=(?1)` |
+| 3045 | `error: unknown extension ?1` | `^([^()]\|\((?1)*\))*$` |
+| 3046 | `error: unknown extension ?1` | `^>abc>([^()]\|\((?1)*\))*<xyz<$` |
+| 3202 | `error: unknown extension ?1` | `(?:(?1)\|B)(A(*F)\|C)` |
+| 3203 | `error: unknown extension ?1` | `^(?:(?1)\|B)(A(*F)\|C)` |
+| 3223 | `error: unknown extension ?1` | `^(?=(a)){0}b(?1)` |
+| 3224 | `error: unknown extension ?1` | `^(?=(?1))?[az]([abc])d` |
+| 3268 | `error: unknown extension ?1` | `(abc)(?1)` |
 | 429 | `error: unknown extension ?2` | `(a)(?2){2}(.)` |
 | 1062 | `error: unknown extension ?2` | `(?2)[]a()b](abc)(xyz)` |
-| 1490 | `error: unknown extension ?2` | `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b))` |
-| 3260 | `error: unknown extension ?2` | `^(a(?2))(b)(?1)` |
-| 2812 | `error: unknown extension ?4 at position 95 (line 5, column 9)` | `()()()()()()()()()()<U+000A> ()()()()()()()()()()<U+000A> ()()()()()()()()()()<U+000A> ()()()()()()()()()()<U+000A> A …` |
+| 1486 | `error: unknown extension ?2` | `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b))` |
+| 3255 | `error: unknown extension ?2` | `^(a(?2))(b)(?1)` |
+| 2808 | `error: unknown extension ?4 at position 95 (line 5, column 9)` | `()()()()()()()()()()<U+000A> ()()()()()()()()()()<U+000A> ()()()()()()()()()()<U+000A> ()()()()()()()()()()<U+000A> A …` |
 | 273 | `error: unknown extension ?5` | `^X(?5)(a)(?\|(b)\|(q))(c)(d)(Y)` |
 | 274 | `error: unknown extension ?7` | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)` |
 | 275 | `error: unknown extension ?7` | `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d)(Y)` |
@@ -2906,48 +2900,47 @@ passes.
 | 1153 | `error: unknown extension ?>` | `(?>(*ACCEPT)b)c` |
 | 1154 | `error: unknown extension ?>` | `(?:(?>(a)))+a%` |
 | 1161 | `error: unknown extension ?>` | `^(?>a+)(?>(z+))\w` |
-| 1197 | `error: unknown extension ?>` | `(?>.*)(?<=(abcd)\|(wxyz))` |
-| 1200 | `error: unknown extension ?>` | `(?:(?>(a))(?C1)bb\|aa(?C2)b)` |
-| 1389 | `error: unknown extension ?>` | `(?>this line\s*((?R)\|)\K)` |
-| 1390 | `error: unknown extension ?>` | `(?>this line\s*((?R)\|)(*MARK:A))` |
-| 1511 | `error: unknown extension ?>` | `(?>a(){5462}b)\|a` |
-| 2541 | `error: unknown extension ?>` | `^A(?>\h+)` |
-| 2542 | `error: unknown extension ?>` | `^A(?>\H+)` |
-| 2543 | `error: unknown extension ?>` | `^A(?>\R+)` |
-| 2544 | `error: unknown extension ?>` | `^A(?>\v+)` |
-| 2545 | `error: unknown extension ?>` | `^A(?>\V+)` |
-| 2619 | `error: unknown extension ?>` | `^(?>\X{2})X` |
-| 2662 | `error: unknown extension ?>` | `^(?>(*sr:.*))` |
-| 3052 | `error: unknown extension ?>` | `^(?>a*)\d` |
-| 3101 | `error: unknown extension ?>` | `(?>(\.\d\d[1-9]?))\d+` |
-| 3102 | `error: unknown extension ?>` | `^((?>\w+)\|(?>\s+))*$` |
-| 3103 | `error: unknown extension ?>` | `((?>\d+))(\w)` |
-| 3104 | `error: unknown extension ?>` | `(?>a+)b` |
-| 3105 | `error: unknown extension ?>` | `((?>a+)b)` |
-| 3106 | `error: unknown extension ?>` | `(?>(a+))b` |
-| 3107 | `error: unknown extension ?>` | `(?>b)+` |
-| 3108 | `error: unknown extension ?>` | `(?>a+\|b+\|c+)*c` |
-| 3109 | `error: unknown extension ?>` | `((?>[^()]+)\|\([^()]*\))+` |
-| 3110 | `error: unknown extension ?>` | `\(((?>[^()]+)\|\([^()]+\))+\)` |
-| 3114 | `error: unknown extension ?>` | `(?>a(?i)b+)+c` |
-| 3121 | `error: unknown extension ?>` | `(?>a*)*` |
-| 3122 | `error: unknown extension ?>` | `(?>a*)*` |
-| 3123 | `error: unknown extension ?>` | `((?>a*))*` |
-| 3124 | `error: unknown extension ?>` | `((?>a*?))*` |
-| 3145 | `error: unknown extension ?>` | `(?>a+)b` |
-| 3146 | `error: unknown extension ?>` | `((?>a+)b)` |
-| 3147 | `error: unknown extension ?>` | `(?>(a+))b` |
-| 3148 | `error: unknown extension ?>` | `((?>[^()]+)\|\([^()]*\))+` |
-| 3152 | `error: unknown extension ?>` | `(?>.*)(?<=(abcd\|wxyz))` |
-| 3153 | `error: unknown extension ?>` | `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword` |
-| 3154 | `error: unknown extension ?>` | `word (?>[a-zA-Z0-9]+ ){0,30}otherword` |
-| 3159 | `error: unknown extension ?>` | `((?>Z)+\|A)*` |
-| 3160 | `error: unknown extension ?>` | `((?>)+\|A)*` |
-| 3180 | `error: unknown extension ?>` | `(?>a\|)*\d` |
-| 3241 | `error: unknown extension ?>` | `^(?>.{4})abc\|^\w\w.xabcd` |
-| 3272 | `error: unknown extension ?>` | `(?>a+b)` |
-| 3293 | `error: unknown extension ?>` | `(?>(?C1)x)\|a` |
-| 3375 | `error: unknown extension ?>` | `^(?>\X{2})X` |
+| 1199 | `error: unknown extension ?>` | `(?:(?>(a))(?C1)bb\|aa(?C2)b)` |
+| 1385 | `error: unknown extension ?>` | `(?>this line\s*((?R)\|)\K)` |
+| 1386 | `error: unknown extension ?>` | `(?>this line\s*((?R)\|)(*MARK:A))` |
+| 1507 | `error: unknown extension ?>` | `(?>a(){5462}b)\|a` |
+| 2537 | `error: unknown extension ?>` | `^A(?>\h+)` |
+| 2538 | `error: unknown extension ?>` | `^A(?>\H+)` |
+| 2539 | `error: unknown extension ?>` | `^A(?>\R+)` |
+| 2540 | `error: unknown extension ?>` | `^A(?>\v+)` |
+| 2541 | `error: unknown extension ?>` | `^A(?>\V+)` |
+| 2615 | `error: unknown extension ?>` | `^(?>\X{2})X` |
+| 2658 | `error: unknown extension ?>` | `^(?>(*sr:.*))` |
+| 3047 | `error: unknown extension ?>` | `^(?>a*)\d` |
+| 3096 | `error: unknown extension ?>` | `(?>(\.\d\d[1-9]?))\d+` |
+| 3097 | `error: unknown extension ?>` | `^((?>\w+)\|(?>\s+))*$` |
+| 3098 | `error: unknown extension ?>` | `((?>\d+))(\w)` |
+| 3099 | `error: unknown extension ?>` | `(?>a+)b` |
+| 3100 | `error: unknown extension ?>` | `((?>a+)b)` |
+| 3101 | `error: unknown extension ?>` | `(?>(a+))b` |
+| 3102 | `error: unknown extension ?>` | `(?>b)+` |
+| 3103 | `error: unknown extension ?>` | `(?>a+\|b+\|c+)*c` |
+| 3104 | `error: unknown extension ?>` | `((?>[^()]+)\|\([^()]*\))+` |
+| 3105 | `error: unknown extension ?>` | `\(((?>[^()]+)\|\([^()]+\))+\)` |
+| 3109 | `error: unknown extension ?>` | `(?>a(?i)b+)+c` |
+| 3116 | `error: unknown extension ?>` | `(?>a*)*` |
+| 3117 | `error: unknown extension ?>` | `(?>a*)*` |
+| 3118 | `error: unknown extension ?>` | `((?>a*))*` |
+| 3119 | `error: unknown extension ?>` | `((?>a*?))*` |
+| 3140 | `error: unknown extension ?>` | `(?>a+)b` |
+| 3141 | `error: unknown extension ?>` | `((?>a+)b)` |
+| 3142 | `error: unknown extension ?>` | `(?>(a+))b` |
+| 3143 | `error: unknown extension ?>` | `((?>[^()]+)\|\([^()]*\))+` |
+| 3147 | `error: unknown extension ?>` | `(?>.*)(?<=(abcd\|wxyz))` |
+| 3148 | `error: unknown extension ?>` | `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword` |
+| 3149 | `error: unknown extension ?>` | `word (?>[a-zA-Z0-9]+ ){0,30}otherword` |
+| 3154 | `error: unknown extension ?>` | `((?>Z)+\|A)*` |
+| 3155 | `error: unknown extension ?>` | `((?>)+\|A)*` |
+| 3175 | `error: unknown extension ?>` | `(?>a\|)*\d` |
+| 3236 | `error: unknown extension ?>` | `^(?>.{4})abc\|^\w\w.xabcd` |
+| 3267 | `error: unknown extension ?>` | `(?>a+b)` |
+| 3288 | `error: unknown extension ?>` | `(?>(?C1)x)\|a` |
+| 3370 | `error: unknown extension ?>` | `^(?>\X{2})X` |
 | 148 | `error: unknown extension ?> at position 10 (line 1, column 11)` | `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?                         # find si…` |
 | 934 | `error: unknown extension ?> at position 71 (line 3, column 4)` | `\(             # ( at start<U+000A>  (?:           # Non-capturing bracket<U+000A>  (?>[^()]+)    # Eith…` |
 | 819 | `error: unknown extension ?C` | `(?C1)b` |
@@ -2968,56 +2961,56 @@ passes.
 | 973 | `error: unknown extension ?C` | `a(b+?)(c*?)(?C1)` |
 | 974 | `error: unknown extension ?C` | `a\|(b)(?C)` |
 | 988 | `error: unknown extension ?C` | `(aaa(?C1)bbb\|ab)` |
-| 1198 | `error: unknown extension ?C` | `(?:(a)+(?C1)bb\|aa(?C2)b)` |
-| 1203 | `error: unknown extension ?C` | `(?:(a)+(?C1)bb\|aa(?C2)b)++` |
-| 1206 | `error: unknown extension ?C` | `(?C1)^(?C2)(?(?C99)(?=(?C3)a(?C4))(?C5)a(?C6)a(?C7)\|(?C8)b(?C9)b(?C10))(?C11)` |
-| 1252 | `error: unknown extension ?C` | `ab(?C" any text with spaces ")cde` |
+| 1197 | `error: unknown extension ?C` | `(?:(a)+(?C1)bb\|aa(?C2)b)` |
+| 1202 | `error: unknown extension ?C` | `(?:(a)+(?C1)bb\|aa(?C2)b)++` |
+| 1205 | `error: unknown extension ?C` | `(?C1)^(?C2)(?(?C99)(?=(?C3)a(?C4))(?C5)a(?C6)a(?C7)\|(?C8)b(?C9)b(?C10))(?C11)` |
+| 1250 | `error: unknown extension ?C` | `ab(?C" any text with spaces ")cde` |
+| 1251 | `error: unknown extension ?C` | `^a(b)c(?C1)def` |
+| 1252 | `error: unknown extension ?C` | `^a(b)c(?C"AB")def` |
 | 1253 | `error: unknown extension ?C` | `^a(b)c(?C1)def` |
-| 1254 | `error: unknown extension ?C` | `^a(b)c(?C"AB")def` |
-| 1255 | `error: unknown extension ?C` | `^a(b)c(?C1)def` |
-| 1256 | `error: unknown extension ?C` | `^a(b)c(?C{AB})def` |
-| 1258 | `error: unknown extension ?C` | `^ab(?C'first')cd(?C"second")ef` |
-| 1259 | `error: unknown extension ?C` | ``(?:a(?C`code`)){3}X`` |
-| 1302 | `error: unknown extension ?C` | `(a(?C1)(b)(c)d)+` |
-| 1323 | `error: unknown extension ?C` | `^(?!A(?C1)B)C` |
-| 1324 | `error: unknown extension ?C` | `^(?!A(?C1)B)C` |
-| 1326 | `error: unknown extension ?C` | `(?C1)a` |
-| 1327 | `error: unknown extension ?C` | `(?=(?C1)a)a` |
-| 1329 | `error: unknown extension ?C` | `(?:(?C1)a)++b` |
-| 1330 | `error: unknown extension ?C` | `(?!(?C1)x)a` |
-| 1331 | `error: unknown extension ?C` | `(a\|ab)(?C1)c` |
-| 1334 | `error: unknown extension ?C` | `(?:(?C1)ab\|ac)\|(*THEN)z` |
-| 1335 | `error: unknown extension ?C` | `xab\|a(?C1)` |
-| 1336 | `error: unknown extension ?C` | `a(?C1)b` |
-| 1458 | `error: unknown extension ?C` | `a(?C)b` |
-| 1475 | `error: unknown extension ?C` | `(?C1)abc` |
-| 1501 | `error: unknown extension ?C` | `(?C1)A\K(?C2)B(?C3)C` |
-| 1508 | `error: unknown extension ?C` | `(?C1)A\K(?C2)B` |
-| 1509 | `error: unknown extension ?C` | `(?C1)A(?C2)B(?C3)C` |
-| 1510 | `error: unknown extension ?C` | `x(?C1)` |
-| 3060 | `error: unknown extension ?C` | `abc(?C1)xyz` |
-| 3198 | `error: unknown extension ?C` | `(?C)ab` |
-| 3248 | `error: unknown extension ?C` | `ab(?C" any text with spaces ")cde` |
-| 3249 | `error: unknown extension ?C` | `^a(b)c(?C1)def` |
-| 3250 | `error: unknown extension ?C` | `^a(b)c(?C"AB")def` |
-| 3251 | `error: unknown extension ?C` | `^a(b)c(?C1)def` |
-| 3252 | `error: unknown extension ?C` | `^a(b)c(?C{AB})def` |
-| 3255 | `error: unknown extension ?C` | `^ab(?C'first')cd(?C"second")ef` |
-| 3256 | `error: unknown extension ?C` | ``(?:a(?C`code`)){3}X`` |
-| 3286 | `error: unknown extension ?C` | `(?C1)a` |
-| 3287 | `error: unknown extension ?C` | `(?=(?C1)a)a` |
-| 3288 | `error: unknown extension ?C` | `(?:(?C1)a)++b` |
-| 3289 | `error: unknown extension ?C` | `(?!(?C1)x)a` |
-| 3294 | `error: unknown extension ?C` | `a(?C1)b` |
+| 1254 | `error: unknown extension ?C` | `^a(b)c(?C{AB})def` |
+| 1256 | `error: unknown extension ?C` | `^ab(?C'first')cd(?C"second")ef` |
+| 1257 | `error: unknown extension ?C` | ``(?:a(?C`code`)){3}X`` |
+| 1298 | `error: unknown extension ?C` | `(a(?C1)(b)(c)d)+` |
+| 1319 | `error: unknown extension ?C` | `^(?!A(?C1)B)C` |
+| 1320 | `error: unknown extension ?C` | `^(?!A(?C1)B)C` |
+| 1322 | `error: unknown extension ?C` | `(?C1)a` |
+| 1323 | `error: unknown extension ?C` | `(?=(?C1)a)a` |
+| 1325 | `error: unknown extension ?C` | `(?:(?C1)a)++b` |
+| 1326 | `error: unknown extension ?C` | `(?!(?C1)x)a` |
+| 1327 | `error: unknown extension ?C` | `(a\|ab)(?C1)c` |
+| 1330 | `error: unknown extension ?C` | `(?:(?C1)ab\|ac)\|(*THEN)z` |
+| 1331 | `error: unknown extension ?C` | `xab\|a(?C1)` |
+| 1332 | `error: unknown extension ?C` | `a(?C1)b` |
+| 1454 | `error: unknown extension ?C` | `a(?C)b` |
+| 1471 | `error: unknown extension ?C` | `(?C1)abc` |
+| 1497 | `error: unknown extension ?C` | `(?C1)A\K(?C2)B(?C3)C` |
+| 1504 | `error: unknown extension ?C` | `(?C1)A\K(?C2)B` |
+| 1505 | `error: unknown extension ?C` | `(?C1)A(?C2)B(?C3)C` |
+| 1506 | `error: unknown extension ?C` | `x(?C1)` |
+| 3055 | `error: unknown extension ?C` | `abc(?C1)xyz` |
+| 3193 | `error: unknown extension ?C` | `(?C)ab` |
+| 3243 | `error: unknown extension ?C` | `ab(?C" any text with spaces ")cde` |
+| 3244 | `error: unknown extension ?C` | `^a(b)c(?C1)def` |
+| 3245 | `error: unknown extension ?C` | `^a(b)c(?C"AB")def` |
+| 3246 | `error: unknown extension ?C` | `^a(b)c(?C1)def` |
+| 3247 | `error: unknown extension ?C` | `^a(b)c(?C{AB})def` |
+| 3250 | `error: unknown extension ?C` | `^ab(?C'first')cd(?C"second")ef` |
+| 3251 | `error: unknown extension ?C` | ``(?:a(?C`code`)){3}X`` |
+| 3281 | `error: unknown extension ?C` | `(?C1)a` |
+| 3282 | `error: unknown extension ?C` | `(?=(?C1)a)a` |
+| 3283 | `error: unknown extension ?C` | `(?:(?C1)a)++b` |
+| 3284 | `error: unknown extension ?C` | `(?!(?C1)x)a` |
+| 3289 | `error: unknown extension ?C` | `a(?C1)b` |
 | 997 | `error: unknown extension ?J` | `(?J)^((?P<A>a1)\|(?P<A>a2)b)` |
 | 998 | `error: unknown extension ?J` | `^(?P<A>a) (?J:(?P<B>b)(?P<B>c)) (?P<C>d)` |
-| 1288 | `error: unknown extension ?J` | `(?J)(?:(?<A>a)\|(?<A>b))` |
+| 1284 | `error: unknown extension ?J` | `(?J)(?:(?<A>a)\|(?<A>b))` |
 | 357 | `error: unknown extension ?P=` | `(?P<abn>(?P=abn)xxx\|)+` |
 | 570 | `error: unknown extension ?P=` | `(?P<same>a)(?P<same>b)(?P=same)` |
 | 571 | `error: unknown extension ?P=` | `(?P=same)?(?P<same>a)(?P<same>b)` |
 | 572 | `error: unknown extension ?P=` | `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<same>b)(?P=same)){2}(?P=same)(…` |
 | 1012 | `error: unknown extension ?P=` | `^(((?P=abc)\|X)(?<abc>x\|y))+` |
-| 1395 | `error: unknown extension ?P=` | `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
+| 1391 | `error: unknown extension ?P=` | `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
 | 334 | `error: unknown extension ?P>` | `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))` |
 | 335 | `error: unknown extension ?P>` | `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))` |
 | 984 | `error: unknown extension ?P>` | `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(?P=two)\|)\|(?P<three>(?P<four>.)\W*(?P>three)\W*(?P…` |
@@ -3036,9 +3029,9 @@ passes.
 | 995 | `error: unknown extension ?R` | `(?:\((?R)\))*[^()]*` |
 | 996 | `error: unknown extension ?R` | `(?:\((?R)\))\|[^()]*` |
 | 1042 | `error: unknown extension ?R` | `\( (?: [^()]* \| (?R) )* \)` |
-| 1221 | `error: unknown extension ?R` | `(?:b(?R)a\|a+)` |
-| 1224 | `error: unknown extension ?R` | `(?:b(?R)a\|[ac]+)` |
-| 3285 | `error: unknown extension ?R` | `(?:b(?R)a\|a+)` |
+| 1220 | `error: unknown extension ?R` | `(?:b(?R)a\|a+)` |
+| 1223 | `error: unknown extension ?R` | `(?:b(?R)a\|[ac]+)` |
+| 3280 | `error: unknown extension ?R` | `(?:b(?R)a\|a+)` |
 | 722 | `error: unknown extension ?[` | `(?[\n])` |
 | 723 | `error: unknown extension ?[` | `^(?[\x61])b` |
 | 724 | `error: unknown extension ?[` | `^(?[\x61])+b` |
@@ -3090,49 +3083,49 @@ passes.
 | 770 | `error: unknown extension ?[` | `(?[ \d - [2] ])` |
 | 771 | `error: unknown extension ?[` | `(?[ [AC] ^ [BC] ])` |
 | 772 | `error: unknown extension ?[` | `(?[<U+0009>(<U+0009>[<U+0009>^<U+0009>z<U+0009>]<U+0009>) ])` |
-| 1459 | `error: unknown extension ?[` | `(?[ []] ])` |
-| 1460 | `error: unknown extension ?[` | `(?[\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+…` |
-| 2784 | `error: unknown extension ?[` | `(?[\p{L} - \p{Lu}])` |
-| 2785 | `error: unknown extension ?[` | `(?[\p{L} & \p{Lu}])` |
-| 2786 | `error: unknown extension ?[` | `(?[[\p{Lu}z] ^ [\p{Ll}G]])` |
-| 2787 | `error: unknown extension ?[` | `(?[\p{Ll} \| \p{Nd}])` |
-| 2788 | `error: unknown extension ?[` | `(?[\p{Ll} + [\p{Nd}]])` |
-| 2789 | `error: unknown extension ?[` | `(?[ ![\p{Nd}z] ])` |
-| 2790 | `error: unknown extension ?[` | `(?[ \P{Nd} + [2] ])` |
-| 2791 | `error: unknown extension ?[` | `(?[ ![\P{Nd}] ])` |
-| 2792 | `error: unknown extension ?[` | `(?[ \p{Lu} ^ \p{Ll} ])` |
-| 2793 | `error: unknown extension ?[` | `(?[ [\p{Lu}1] ^ \p{Ll} ])` |
-| 2794 | `error: unknown extension ?[` | `(?[ [\p{Lu}1] & [\p{Ll}1] ])` |
-| 2795 | `error: unknown extension ?[` | `(?[ [\p{Lu}1] & [\p{Ll}1] ])` |
-| 2796 | `error: unknown extension ?[` | `(?[ \p{Lu} + \p{Ll} & [a-z] ])` |
-| 2797 | `error: unknown extension ?[` | `(?[ (\p{Lu} + \p{Ll}) & [a-z] ])` |
-| 2798 | `error: unknown extension ?[` | `(?[ [a-z] & \p{Lu} + \p{Ll} ])` |
-| 2799 | `error: unknown extension ?[` | `(?[ [a-z] & (\p{Lu} + \p{Ll}) ])` |
-| 3284 | `error: unknown extension ?[` | `(?[[A]+[B]])` |
-| 3453 | `error: unknown extension ?[` | `(?[[\p{Ll}]+[\p{Nd}]])` |
-| 3454 | `error: unknown extension ?[` | `(?[[\p{Ll}Z]&[\p{Lu}a]])` |
+| 1455 | `error: unknown extension ?[` | `(?[ []] ])` |
+| 1456 | `error: unknown extension ?[` | `(?[\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+(\n+[a]&\n+…` |
+| 2780 | `error: unknown extension ?[` | `(?[\p{L} - \p{Lu}])` |
+| 2781 | `error: unknown extension ?[` | `(?[\p{L} & \p{Lu}])` |
+| 2782 | `error: unknown extension ?[` | `(?[[\p{Lu}z] ^ [\p{Ll}G]])` |
+| 2783 | `error: unknown extension ?[` | `(?[\p{Ll} \| \p{Nd}])` |
+| 2784 | `error: unknown extension ?[` | `(?[\p{Ll} + [\p{Nd}]])` |
+| 2785 | `error: unknown extension ?[` | `(?[ ![\p{Nd}z] ])` |
+| 2786 | `error: unknown extension ?[` | `(?[ \P{Nd} + [2] ])` |
+| 2787 | `error: unknown extension ?[` | `(?[ ![\P{Nd}] ])` |
+| 2788 | `error: unknown extension ?[` | `(?[ \p{Lu} ^ \p{Ll} ])` |
+| 2789 | `error: unknown extension ?[` | `(?[ [\p{Lu}1] ^ \p{Ll} ])` |
+| 2790 | `error: unknown extension ?[` | `(?[ [\p{Lu}1] & [\p{Ll}1] ])` |
+| 2791 | `error: unknown extension ?[` | `(?[ [\p{Lu}1] & [\p{Ll}1] ])` |
+| 2792 | `error: unknown extension ?[` | `(?[ \p{Lu} + \p{Ll} & [a-z] ])` |
+| 2793 | `error: unknown extension ?[` | `(?[ (\p{Lu} + \p{Ll}) & [a-z] ])` |
+| 2794 | `error: unknown extension ?[` | `(?[ [a-z] & \p{Lu} + \p{Ll} ])` |
+| 2795 | `error: unknown extension ?[` | `(?[ [a-z] & (\p{Lu} + \p{Ll}) ])` |
+| 3279 | `error: unknown extension ?[` | `(?[[A]+[B]])` |
+| 3448 | `error: unknown extension ?[` | `(?[[\p{Ll}]+[\p{Nd}]])` |
+| 3449 | `error: unknown extension ?[` | `(?[[\p{Ll}Z]&[\p{Lu}a]])` |
 | 646 | `error: unknown extension ?^` | `(?i)A(?^)B(?^x:C D)(?^i)e f` |
-| 3011 | `error: unknown extension ?a` | `\d(?aD)\d(?-aD)\d` |
-| 3012 | `error: unknown extension ?a` | `\d(?a)\d(?-a)\d` |
-| 3015 | `error: unknown extension ?a` | `>\s(?aS)\s(?-aS)\s<` |
-| 3016 | `error: unknown extension ?a` | `>\s(?a)\s(?-a)\s<` |
-| 3019 | `error: unknown extension ?a` | `\w(?aW)\w(?-aW)\w` |
-| 3020 | `error: unknown extension ?a` | `\w(?a)\w(?-a)\w` |
-| 3025 | `error: unknown extension ?a` | `(?aP)[[:alnum:]]+` |
-| 3026 | `error: unknown extension ?a` | `(?aP)[[:alnum:]\d]+` |
-| 3434 | `error: unknown extension ?a` | `\d(?aD)\d(?-aD)\d` |
-| 3435 | `error: unknown extension ?a` | `\d(?a)\d(?-a)\d` |
-| 3438 | `error: unknown extension ?a` | `>\s(?aS)\s(?-aS)\s<` |
-| 3439 | `error: unknown extension ?a` | `>\s(?a)\s(?-a)\s<` |
-| 3442 | `error: unknown extension ?a` | `\w(?aW)\w(?-aW)\w` |
-| 3443 | `error: unknown extension ?a` | `\w(?a)\w(?-a)\w` |
-| 3446 | `error: unknown extension ?a` | `(?aP)[[:alnum:]]+` |
-| 3447 | `error: unknown extension ?a` | `(?aP)[[:alnum:]\d]+` |
+| 3006 | `error: unknown extension ?a` | `\d(?aD)\d(?-aD)\d` |
+| 3007 | `error: unknown extension ?a` | `\d(?a)\d(?-a)\d` |
+| 3010 | `error: unknown extension ?a` | `>\s(?aS)\s(?-aS)\s<` |
+| 3011 | `error: unknown extension ?a` | `>\s(?a)\s(?-a)\s<` |
+| 3014 | `error: unknown extension ?a` | `\w(?aW)\w(?-aW)\w` |
+| 3015 | `error: unknown extension ?a` | `\w(?a)\w(?-a)\w` |
+| 3020 | `error: unknown extension ?a` | `(?aP)[[:alnum:]]+` |
+| 3021 | `error: unknown extension ?a` | `(?aP)[[:alnum:]\d]+` |
+| 3429 | `error: unknown extension ?a` | `\d(?aD)\d(?-aD)\d` |
+| 3430 | `error: unknown extension ?a` | `\d(?a)\d(?-a)\d` |
+| 3433 | `error: unknown extension ?a` | `>\s(?aS)\s(?-aS)\s<` |
+| 3434 | `error: unknown extension ?a` | `>\s(?a)\s(?-a)\s<` |
+| 3437 | `error: unknown extension ?a` | `\w(?aW)\w(?-aW)\w` |
+| 3438 | `error: unknown extension ?a` | `\w(?a)\w(?-a)\w` |
+| 3441 | `error: unknown extension ?a` | `(?aP)[[:alnum:]]+` |
+| 3442 | `error: unknown extension ?a` | `(?aP)[[:alnum:]\d]+` |
 | 856 | `error: unknown extension ?r` | `[sk](?r:[sk])[sk]` |
-| 2998 | `error: unknown extension ?r` | `s(?r)s(?-r)s(?r:s)s` |
-| 2999 | `error: unknown extension ?r` | `[sk](?r:[sk])[sk]` |
-| 3000 | `error: unknown extension ?r` | `(.) (?r:\1)` |
-| 3431 | `error: unknown extension ?r` | `s(?r)s(?-r)s(?r:s)s` |
+| 2993 | `error: unknown extension ?r` | `s(?r)s(?-r)s(?r:s)s` |
+| 2994 | `error: unknown extension ?r` | `[sk](?r:[sk])[sk]` |
+| 2995 | `error: unknown extension ?r` | `(.) (?r:\1)` |
+| 3426 | `error: unknown extension ?r` | `s(?r)s(?-r)s(?r:s)s` |
 | 271 | `error: unknown extension ?\|` | `(?\|(abc)\|(xyz))\1` |
 | 272 | `error: unknown extension ?\|` | `(?\|(abc)\|(xyz))(?1)` |
 | 315 | `error: unknown extension ?\|` | `^(?\|(abc)\|(def))\1` |
@@ -3148,27 +3141,27 @@ passes.
 | 1039 | `error: unknown extension ?\|` | `(x)(?\|(abc)(pqr)\|(xyz))(x)` |
 | 1098 | `error: unknown extension ?\|` | `(?\|(?<a>A)\|(?<a>B))` |
 | 1101 | `error: unknown extension ?\|` | `^(?\|(a)(b)(c)(?<D>d)\|(?<D>e)) (?('D')X\|Y)` |
-| 1263 | `error: unknown extension ?\|` | `(?\|(?'a')(2)(?'b')\|(?'a')(?'a')(3))` |
-| 1380 | `error: unknown extension ?\|` | `^(?\|(\*)(*napla:\S*_(\2?+.+))\|(\w)(?=\S*_(\2?+\1)))+_\2$` |
-| 1381 | `error: unknown extension ?\|` | `^(?\|(\*)(*napla:\S*_(\3?+.+))\|(\w)(?=\S*_((\2?+\1))))+_\2$` |
-| 1427 | `error: unknown extension ?\|` | `x(?\|(*scs:(1)(?<=(.)))\|()){8}` |
-| 3181 | `error: unknown extension ?\|` | `(?\|(abc)\|(xyz))` |
-| 3182 | `error: unknown extension ?\|` | `(x)(?\|(abc)\|(xyz))(x)` |
-| 3183 | `error: unknown extension ?\|` | `(x)(?\|(abc)(pqr)\|(xyz))(x)` |
-| 3184 | `error: unknown extension ?\|` | `(?\|(abc)\|(xyz))(?1)` |
+| 1261 | `error: unknown extension ?\|` | `(?\|(?'a')(2)(?'b')\|(?'a')(?'a')(3))` |
+| 1376 | `error: unknown extension ?\|` | `^(?\|(\*)(*napla:\S*_(\2?+.+))\|(\w)(?=\S*_(\2?+\1)))+_\2$` |
+| 1377 | `error: unknown extension ?\|` | `^(?\|(\*)(*napla:\S*_(\3?+.+))\|(\w)(?=\S*_((\2?+\1))))+_\2$` |
+| 1423 | `error: unknown extension ?\|` | `x(?\|(*scs:(1)(?<=(.)))\|()){8}` |
+| 3176 | `error: unknown extension ?\|` | `(?\|(abc)\|(xyz))` |
+| 3177 | `error: unknown extension ?\|` | `(x)(?\|(abc)\|(xyz))(x)` |
+| 3178 | `error: unknown extension ?\|` | `(x)(?\|(abc)(pqr)\|(xyz))(x)` |
+| 3179 | `error: unknown extension ?\|` | `(?\|(abc)\|(xyz))(?1)` |
 | 1057 | `error: unterminated character set` | `cat[]` |
 | 1063 | `error: unterminated character set` | `a[]b` |
 | 1064 | `error: unterminated character set` | `a[]+b` |
 | 1065 | `error: unterminated character set` | `a[]*+b` |
 | 1066 | `error: unterminated character set` | `a[^]b` |
 | 1067 | `error: unterminated character set` | `a[^]+b` |
-| 2819 | `error: unterminated character set` | `a[^]b` |
-| 2820 | `error: unterminated character set` | `a[^]+b` |
-| 3192 | `error: unterminated character set` | `a[]b` |
-| 3193 | `error: unterminated character set` | `a[]+b` |
-| 3194 | `error: unterminated character set` | `a[]*+b` |
-| 3195 | `error: unterminated character set` | `a[^]b` |
-| 3196 | `error: unterminated character set` | `a[^]+b` |
+| 2815 | `error: unterminated character set` | `a[^]b` |
+| 2816 | `error: unterminated character set` | `a[^]+b` |
+| 3187 | `error: unterminated character set` | `a[]b` |
+| 3188 | `error: unterminated character set` | `a[]+b` |
+| 3189 | `error: unterminated character set` | `a[]*+b` |
+| 3190 | `error: unterminated character set` | `a[^]b` |
+| 3191 | `error: unterminated character set` | `a[^]+b` |
 | 18 | `mismatch: 1 of 1 subjects differ` | `^1234 #comment in extended re<U+000A>  ` |
 | 19 | `mismatch: 1 of 1 subjects differ` | `#rhubarb<U+000A>  abcd` |
 | 20 | `mismatch: 1 of 1 subjects differ` | `^abcd#rhubarb` |
@@ -3176,63 +3169,65 @@ passes.
 | 151 | `mismatch: 1 of 1 subjects differ` | `a<U+000B>b` |
 | 619 | `mismatch: 1 of 1 subjects differ` | `<(?:[a b])>` |
 | 1005 | `mismatch: 1 of 1 subjects differ` | `()()()()()()()()()()()()()()()()()()()()<U+000A> ()()()()()()()()()()()()()()()()()()()()<U+000A> ()()()…` |
-| 2601 | `mismatch: 1 of 1 subjects differ` | `^\w+` |
-| 2605 | `mismatch: 1 of 1 subjects differ` | `^>\s+` |
-| 2607 | `mismatch: 1 of 1 subjects differ` | `^>[[:space:]]*` |
-| 2609 | `mismatch: 1 of 1 subjects differ` | `^[[:alpha:]]*` |
-| 2610 | `mismatch: 1 of 1 subjects differ` | `^[[:alnum:]]*` |
-| 2611 | `mismatch: 1 of 1 subjects differ` | `^[[:cntrl:]]*` |
-| 2613 | `mismatch: 1 of 1 subjects differ` | `^[[:print:]]*` |
-| 2805 | `mismatch: 1 of 1 subjects differ` | `^A\s+Z` |
-| 2808 | `mismatch: 1 of 1 subjects differ` | `^[[:print:]]+$` |
-| 2810 | `mismatch: 1 of 1 subjects differ` | `^[[:^print:]]+$` |
-| 2931 | `mismatch: 1 of 1 subjects differ` | `\p{Chakma}\d` |
-| 2932 | `mismatch: 1 of 1 subjects differ` | `\p{Takri}\d` |
-| 3009 | `mismatch: 1 of 1 subjects differ` | `\d+` |
-| 3010 | `mismatch: 1 of 1 subjects differ` | `[\d]+` |
-| 3017 | `mismatch: 1 of 1 subjects differ` | `\w+` |
-| 3018 | `mismatch: 1 of 1 subjects differ` | `[\w]+` |
-| 3078 | `mismatch: 1 of 1 subjects differ` | `^1234 #comment in extended re<U+000A>  ` |
-| 3079 | `mismatch: 1 of 1 subjects differ` | `#rhubarb<U+000A>  abcd` |
-| 3080 | `mismatch: 1 of 1 subjects differ` | `^abcd#rhubarb` |
-| 3086 | `mismatch: 1 of 1 subjects differ` | `^a<U+0009>b<U+000A>    <U+000C>  c` |
-| 3161 | `mismatch: 1 of 1 subjects differ` | `a<U+000B>b` |
-| 3432 | `mismatch: 1 of 1 subjects differ` | `\d+` |
-| 3433 | `mismatch: 1 of 1 subjects differ` | `[\d]+` |
-| 3440 | `mismatch: 1 of 1 subjects differ` | `\w+` |
-| 3441 | `mismatch: 1 of 1 subjects differ` | `[\w]+` |
+| 2597 | `mismatch: 1 of 1 subjects differ` | `^\w+` |
+| 2601 | `mismatch: 1 of 1 subjects differ` | `^>\s+` |
+| 2603 | `mismatch: 1 of 1 subjects differ` | `^>[[:space:]]*` |
+| 2605 | `mismatch: 1 of 1 subjects differ` | `^[[:alpha:]]*` |
+| 2606 | `mismatch: 1 of 1 subjects differ` | `^[[:alnum:]]*` |
+| 2607 | `mismatch: 1 of 1 subjects differ` | `^[[:cntrl:]]*` |
+| 2609 | `mismatch: 1 of 1 subjects differ` | `^[[:print:]]*` |
+| 2801 | `mismatch: 1 of 1 subjects differ` | `^A\s+Z` |
+| 2804 | `mismatch: 1 of 1 subjects differ` | `^[[:print:]]+$` |
+| 2806 | `mismatch: 1 of 1 subjects differ` | `^[[:^print:]]+$` |
+| 2927 | `mismatch: 1 of 1 subjects differ` | `\p{Chakma}\d` |
+| 2928 | `mismatch: 1 of 1 subjects differ` | `\p{Takri}\d` |
+| 3004 | `mismatch: 1 of 1 subjects differ` | `\d+` |
+| 3005 | `mismatch: 1 of 1 subjects differ` | `[\d]+` |
+| 3012 | `mismatch: 1 of 1 subjects differ` | `\w+` |
+| 3013 | `mismatch: 1 of 1 subjects differ` | `[\w]+` |
+| 3073 | `mismatch: 1 of 1 subjects differ` | `^1234 #comment in extended re<U+000A>  ` |
+| 3074 | `mismatch: 1 of 1 subjects differ` | `#rhubarb<U+000A>  abcd` |
+| 3075 | `mismatch: 1 of 1 subjects differ` | `^abcd#rhubarb` |
+| 3081 | `mismatch: 1 of 1 subjects differ` | `^a<U+0009>b<U+000A>    <U+000C>  c` |
+| 3156 | `mismatch: 1 of 1 subjects differ` | `a<U+000B>b` |
+| 3427 | `mismatch: 1 of 1 subjects differ` | `\d+` |
+| 3428 | `mismatch: 1 of 1 subjects differ` | `[\d]+` |
+| 3435 | `mismatch: 1 of 1 subjects differ` | `\w+` |
+| 3436 | `mismatch: 1 of 1 subjects differ` | `[\w]+` |
 | 555 | `mismatch: 1 of 2 subjects differ` | ` ^ a + + b $ ` |
 | 556 | `mismatch: 1 of 2 subjects differ` | ` ^ a + #comment<U+000A>  + b $ ` |
 | 557 | `mismatch: 1 of 2 subjects differ` | ` ^ a + #comment<U+000A>  #comment<U+000A>  + b $ ` |
 | 620 | `mismatch: 1 of 2 subjects differ` | `<(?xxx:[a b])>` |
 | 660 | `mismatch: 1 of 2 subjects differ` | `   (?<word> \w+ )*    \.   ` |
-| 3013 | `mismatch: 1 of 2 subjects differ` | `>\s+<` |
-| 3014 | `mismatch: 1 of 2 subjects differ` | `>[\s]+<` |
-| 3022 | `mismatch: 1 of 2 subjects differ` | `^[[:digit:]]+$` |
-| 3436 | `mismatch: 1 of 2 subjects differ` | `>\s+<` |
-| 3437 | `mismatch: 1 of 2 subjects differ` | `>[\s]+<` |
-| 3444 | `mismatch: 1 of 2 subjects differ` | `^[[:digit:]]+$` |
+| 3008 | `mismatch: 1 of 2 subjects differ` | `>\s+<` |
+| 3009 | `mismatch: 1 of 2 subjects differ` | `>[\s]+<` |
+| 3017 | `mismatch: 1 of 2 subjects differ` | `^[[:digit:]]+$` |
+| 3431 | `mismatch: 1 of 2 subjects differ` | `>\s+<` |
+| 3432 | `mismatch: 1 of 2 subjects differ` | `>[\s]+<` |
+| 3439 | `mismatch: 1 of 2 subjects differ` | `^[[:digit:]]+$` |
 | 154 | `mismatch: 1 of 3 subjects differ` | `   abc\Q abc\Eabc` |
-| 2909 | `mismatch: 1 of 3 subjects differ` | `[^\d]+` |
-| 3164 | `mismatch: 1 of 3 subjects differ` | `   abc\Q abc\Eabc` |
-| 2634 | `mismatch: 10 of 19 subjects differ` | `^[[:^graph:]]+$` |
-| 2635 | `mismatch: 15 of 24 subjects differ` | `^[[:^print:]]+$` |
-| 2631 | `mismatch: 15 of 31 subjects differ` | `^[[:graph:]]+$` |
-| 2629 | `mismatch: 2 of 2 subjects differ` | `^A\s+Z` |
-| 2630 | `mismatch: 2 of 2 subjects differ` | `^A[\s]+Z` |
-| 2806 | `mismatch: 2 of 2 subjects differ` | `^A[\s]+Z` |
-| 3024 | `mismatch: 2 of 2 subjects differ` | `>[[:space:]]+<` |
-| 3389 | `mismatch: 2 of 2 subjects differ` | `^A\s+Z` |
-| 3390 | `mismatch: 2 of 2 subjects differ` | `^A[\s]+Z` |
-| 3445 | `mismatch: 2 of 2 subjects differ` | `>[[:space:]]+<` |
+| 2905 | `mismatch: 1 of 3 subjects differ` | `[^\d]+` |
+| 3159 | `mismatch: 1 of 3 subjects differ` | `   abc\Q abc\Eabc` |
+| 720 | `mismatch: 1 of 4 subjects differ` | `[[:digit:]-   ]` |
+| 721 | `mismatch: 1 of 4 subjects differ` | `[\d-   ]` |
+| 2630 | `mismatch: 10 of 19 subjects differ` | `^[[:^graph:]]+$` |
+| 2631 | `mismatch: 15 of 24 subjects differ` | `^[[:^print:]]+$` |
+| 2627 | `mismatch: 15 of 31 subjects differ` | `^[[:graph:]]+$` |
+| 2625 | `mismatch: 2 of 2 subjects differ` | `^A\s+Z` |
+| 2626 | `mismatch: 2 of 2 subjects differ` | `^A[\s]+Z` |
+| 2802 | `mismatch: 2 of 2 subjects differ` | `^A[\s]+Z` |
+| 3019 | `mismatch: 2 of 2 subjects differ` | `>[[:space:]]+<` |
+| 3384 | `mismatch: 2 of 2 subjects differ` | `^A\s+Z` |
+| 3385 | `mismatch: 2 of 2 subjects differ` | `^A[\s]+Z` |
+| 3440 | `mismatch: 2 of 2 subjects differ` | `>[[:space:]]+<` |
 | 8 | `mismatch: 2 of 4 subjects differ` | `^   a\ b[c ]d       $` |
-| 2955 | `mismatch: 2 of 4 subjects differ` | `[^[:ascii:]\W]` |
-| 3071 | `mismatch: 2 of 4 subjects differ` | `^   a\ b[c ]d       $` |
-| 2633 | `mismatch: 2 of 5 subjects differ` | `^[[:punct:]]+$` |
-| 2636 | `mismatch: 2 of 5 subjects differ` | `^[[:^punct:]]+$` |
-| 3023 | `mismatch: 2 of 5 subjects differ` | `^[[:xdigit:]]+$` |
-| 2649 | `mismatch: 2 of 6 subjects differ` | `[^[:ascii:]\W]` |
-| 2632 | `mismatch: 21 of 31 subjects differ` | `^[[:print:]]+$` |
+| 2950 | `mismatch: 2 of 4 subjects differ` | `[^[:ascii:]\W]` |
+| 3066 | `mismatch: 2 of 4 subjects differ` | `^   a\ b[c ]d       $` |
+| 2629 | `mismatch: 2 of 5 subjects differ` | `^[[:punct:]]+$` |
+| 2632 | `mismatch: 2 of 5 subjects differ` | `^[[:^punct:]]+$` |
+| 3018 | `mismatch: 2 of 5 subjects differ` | `^[[:xdigit:]]+$` |
+| 2645 | `mismatch: 2 of 6 subjects differ` | `[^[:ascii:]\W]` |
+| 2628 | `mismatch: 21 of 31 subjects differ` | `^[[:print:]]+$` |
 
 ## HF full match
 

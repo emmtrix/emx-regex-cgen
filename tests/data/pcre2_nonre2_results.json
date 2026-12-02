@@ -7,9 +7,9 @@
     "pcre2_rejected": 551,
     "modifier_not_applied": 981,
     "needs_non_utf": 2,
-    "no_subjects": 625,
+    "no_subjects": 631,
     "subjects_left_out": 118,
-    "test_cases_with_subjects": 3463
+    "test_cases_with_subjects": 3457
   },
   "test_cases": [
     {
@@ -2695,7 +2695,7 @@
           "match": false
         },
         {
-          "input": "\\",
+          "input": "",
           "match": false
         },
         {
@@ -11727,7 +11727,7 @@
           "match": false
         },
         {
-          "input": " \\",
+          "input": " ",
           "match": false
         }
       ]
@@ -11753,7 +11753,7 @@
           "match": false
         },
         {
-          "input": " \\",
+          "input": " ",
           "match": false
         }
       ]
@@ -14392,14 +14392,6 @@
       "subjects": [
         {
           "input": "[a]{60}",
-          "match": false
-        },
-        {
-          "input": "\"(*LIMIT_HEAP=21)()((?))()()()()()()()()()()()()()()()()()()()()()()()(())()()()()()()()()()()()()()()()()()()()()()(())()()()()()()()()()()()()()\"",
-          "match": false
-        },
-        {
-          "input": "xx",
           "match": false
         }
       ]
@@ -19198,22 +19190,6 @@
         {
           "input": "ax",
           "match": false
-        },
-        {
-          "input": "'a*(*ACCEPT)b'aftertext",
-          "match": false
-        },
-        {
-          "input": "abc",
-          "match": false
-        },
-        {
-          "input": "bbb",
-          "match": false
-        },
-        {
-          "input": "",
-          "match": false
         }
       ]
     },
@@ -19976,22 +19952,6 @@
       ]
     },
     {
-      "pattern": "(?>.*)(?<=(abcd)|(wxyz))",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput2",
-      "subjects": [
-        {
-          "input": "\"(?>.*)foo\"I",
-          "match": false
-        },
-        {
-          "input": "\"(?>.*?)foo\"I",
-          "match": false
-        }
-      ]
-    },
-    {
       "pattern": "(?:(a)+(?C1)bb|aa(?C2)b)",
       "flags": "",
       "pcre2_options": [],
@@ -20746,70 +20706,6 @@
       ]
     },
     {
-      "pattern": "(*NO_DOTSTAR_ANCHOR)(?s).*\\d",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput2",
-      "subjects": [
-        {
-          "input": "'^(?:(a)|b)(?(1)A|B)'",
-          "match": false
-        },
-        {
-          "input": "aA123",
-          "match": true
-        },
-        {
-          "input": "aA123",
-          "match": true
-        },
-        {
-          "input": "'^(?:(?<AA>a)|b)(?(<AA>)A|B)'",
-          "match": false
-        },
-        {
-          "input": "aA123",
-          "match": true
-        },
-        {
-          "input": "aA123",
-          "match": true
-        },
-        {
-          "input": "'^(?<AA>)(?:(?<AA>a)|b)(?(<AA>)A|B)'dupnames",
-          "match": false
-        },
-        {
-          "input": "aA123",
-          "match": true
-        },
-        {
-          "input": "aA123",
-          "match": true
-        },
-        {
-          "input": "aA123",
-          "match": true
-        },
-        {
-          "input": "'^(?:(?<AA>X)|)(?:(?<AA>a)|b)\\k{AA}'dupnames",
-          "match": false
-        },
-        {
-          "input": "aa123",
-          "match": true
-        },
-        {
-          "input": "aa123",
-          "match": true
-        },
-        {
-          "input": "aa123",
-          "match": true
-        }
-      ]
-    },
-    {
       "pattern": "(?(?=0)(?=00)?00765)",
       "flags": "",
       "pcre2_options": [],
@@ -20837,30 +20733,6 @@
         },
         {
           "input": "356",
-          "match": false
-        },
-        {
-          "input": "'^(a)*+(\\w)'",
-          "match": false
-        },
-        {
-          "input": "g",
-          "match": false
-        },
-        {
-          "input": "g",
-          "match": false
-        },
-        {
-          "input": "'^(?:a)*+(\\w)'",
-          "match": false
-        },
-        {
-          "input": "g",
-          "match": false
-        },
-        {
-          "input": "g",
           "match": false
         }
       ]
@@ -21028,22 +20900,6 @@
       ]
     },
     {
-      "pattern": "(((?(R)){0,2}) (?'x'((?'X')((?'R')))))",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput2",
-      "subjects": [
-        {
-          "input": "\"(?J)(?'d'(?'d'\\g{d}))\"",
-          "match": false
-        },
-        {
-          "input": "\"(?=!((?2)(?))({8(?<=(?1){29}8bbbb\u0016\\xdÆ^($(©H4){4}h}?1)B))\u0015')\"",
-          "match": false
-        }
-      ]
-    },
-    {
       "pattern": "(?(R))*+",
       "flags": "",
       "pcre2_options": [],
@@ -21051,18 +20907,6 @@
       "subjects": [
         {
           "input": "abcd",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "[[:\\\\](?'abc')[a:]",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput2",
-      "subjects": [
-        {
-          "input": "\"[[[.èNqÿqÿà\\x2|||::Nqÿqÿà\\x6\\x2|||::[[[:[::::::[[[[[::::::::[:[[[:[:::[[[[[[[[[[[[:::::::::::::::::[[.èNqÿqÿà\\x2|||::Nqÿqÿà\\x6\\x2|||::[[[:[::::::[[[[[::::::::[:[[[:[:::[[[[[[[[[[[[[[:::E[[[:[:[[:[:::[[:::E[[[:[:[[:'[:::::E[[[:[::::::[[[:[[[[[[[::E[[[:[::::::[[[:[[[[[[[[:[[::[::::[[:::::::[[:[[[[[[[:[[::[:[[:[~\"",
           "match": false
         }
       ]
@@ -21514,14 +21358,6 @@
         {
           "input": "abc",
           "match": false
-        },
-        {
-          "input": "\".+\\QX\\E+\"B,no_auto_possess",
-          "match": false
-        },
-        {
-          "input": "\".+\\QX\\E+\"B,auto_callout,no_auto_possess",
-          "match": false
         }
       ]
     },
@@ -21533,14 +21369,6 @@
       "subjects": [
         {
           "input": "BAXBAD",
-          "match": false
-        },
-        {
-          "input": "\"(?1){2}(a)\"B",
-          "match": false
-        },
-        {
-          "input": "\"(?1){2,4}(a)\"B",
           "match": false
         }
       ]
@@ -45210,18 +45038,6 @@
       ]
     },
     {
-      "pattern": "$(&.+[\\p{Me}].\\s\\xdcC*?(?(<y>))(?<!^)$C((;*?(R))+(?(R)){0,6}?|){12\\x8a\\X*?\\x8a\\x0b\\xd1^9\\3*+(\\xc1,\\k'P'\\xb4)\\xcc(z\\z(?JJ)(?'X'8};(\\x0b\\xd1^9\\?'3*+(\\xc1.]k+\\x0b'Pm'\\xb4\\xcc4'\\xd1'(?'X'))?-%--\\x95$9*\\4'|\\xd1(''%\\x95*$9)#(?'R')3\\x07?('P\\xed')\\\\x16:;()\\x1e\\x10*:(?<y>)\\xd1+!~:(?)''(d'E:yD!\\s(?'R'\\x1e;\\x10:U))|')g!\\xb0*){29+))#(?'P'})*?",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput5",
-      "subjects": [
-        {
-          "input": "\"(*UTF)(*UCP)(.UTF).+X(\\V+;^(\\D|)!999}(?(?C{7(?C')\\H*\\S*/^\\x5\\xa\\xd3n?(;\\D*(?m).[^mH+((*UCP)(*U:F)})(?!^)(?'\"",
-          "match": false
-        }
-      ]
-    },
-    {
       "pattern": "(*:a\\x{12345}b\\t(d\\)c)xxx",
       "flags": "",
       "pcre2_options": [
@@ -54443,18 +54259,6 @@
         },
         {
           "input": "z",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "((?+1)(\\1))",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput8",
-      "subjects": [
-        {
-          "input": "\"(?1)(?#?'){2}(a)\"",
           "match": false
         }
       ]

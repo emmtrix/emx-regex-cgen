@@ -4,9 +4,9 @@
     "total_patterns": 9473,
     "re2_supported": 3851,
     "re2_unsupported": 4032,
-    "modifier_not_applied": 1590,
+    "re2_modifier_not_applied": 1590,
     "subjects_left_out": 33,
-    "test_cases_with_subjects": 3236
+    "test_cases_with_subjects": 3231
   },
   "test_cases": [
     {
@@ -2382,11 +2382,14 @@
       "source_file": "testinput1",
       "subjects": [
         {
-          "input": "\\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": "",
+          "match": true,
+          "span": [
+            0,
+            0
+          ],
+          "match_string": "",
+          "groups": []
         },
         {
           "input": "A non-empty line",
@@ -10327,11 +10330,14 @@
       "source_file": "testinput1",
       "subjects": [
         {
-          "input": "\\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": "",
+          "match": true,
+          "span": [
+            0,
+            0
+          ],
+          "match_string": "",
+          "groups": []
         }
       ]
     },
@@ -15295,11 +15301,14 @@
       "source_file": "testinput1",
       "subjects": [
         {
-          "input": "\\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": "",
+          "match": true,
+          "span": [
+            0,
+            0
+          ],
+          "match_string": "",
+          "groups": []
         },
         {
           "input": "a",
@@ -22264,20 +22273,6 @@
           "span": null,
           "match_string": null,
           "groups": null
-        },
-        {
-          "input": "!((?:\\s|//.*\\n|/[*](?:\\n|.)*?[*]/)*)!I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "/* this is a C style comment */",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
         }
       ]
     },
@@ -22790,20 +22785,6 @@
         },
         {
           "input": "aaaaaaaaaaaaaz",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "!((?:\\s|//.*\\n|/[*](?:\\n|.)*?[*]/)*)!I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "/* this is a C style comment */",
           "match": false,
           "span": null,
           "match_string": null,
@@ -24030,11 +24011,14 @@
           "groups": []
         },
         {
-          "input": "\\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": "",
+          "match": true,
+          "span": [
+            0,
+            0
+          ],
+          "match_string": "",
+          "groups": []
         },
         {
           "input": "",
@@ -24858,11 +24842,14 @@
       "source_file": "testinput2",
       "subjects": [
         {
-          "input": "\\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": "",
+          "match": true,
+          "span": [
+            0,
+            0
+          ],
+          "match_string": "",
+          "groups": []
         }
       ]
     },
@@ -25195,60 +25182,6 @@
       ]
     },
     {
-      "pattern": "(?P<abc>abc(?P<def>def)(?P<abc>xyz))",
-      "flags": "",
-      "num_groups": 3,
-      "named_groups": {
-        "abc": 1,
-        "def": 2
-      },
-      "source_file": "testinput2",
-      "subjects": [
-        {
-          "input": "\"[((?P<elem>\\d+)(,(?P>elem))*)]\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "[10,20,30,5,5,4,4,2,43,23,4234]",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "[]",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"[((?P<elem>\\d+)(,(?P>elem))*)?]\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "[10,20,30,5,5,4,4,2,43,23,4234]",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "[]",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        }
-      ]
-    },
-    {
       "pattern": "((w\\/|-|with)*(free|immediate)*.*?shipping\\s*[!.-]*)",
       "flags": "i",
       "num_groups": 3,
@@ -25413,146 +25346,6 @@
           "span": null,
           "match_string": null,
           "groups": null
-        },
-        {
-          "input": "\"^(0?[1-9]|[12][0-9]|3[01])/(0?[1-9]|1[012])/(20)?\\d\\d$\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "13/05/04",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "13/5/2004",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "02/05/09",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "1",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "1/2",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "1/2/0",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "1/2/04",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "0",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "02/",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "02/0",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "02/1",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "123",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "33/4/04",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "3/13/04",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "0/1/2003",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "0/",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "02/0/",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "02/13",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
         }
       ]
     },
@@ -25691,20 +25484,6 @@
           "span": null,
           "match_string": null,
           "groups": null
-        },
-        {
-          "input": "\"<(\\w+)/?>(.)*</(\u0001)>\"Igms",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "<!DOCTYPE seite SYSTEM \"http://www.lco.lineas.de/xmlCms.dtd\">\n<seite>\n<dokumenteninformation>\n<seitentitel>Partner der LCO</seitentitel>\n<sprache>de</sprache>\n<seitenbeschreibung>Partner der LINEAS Consulting\nGmbH</seitenbeschreibung>\n<schluesselworte>LINEAS Consulting GmbH Hamburg\nPartnerfirmen</schluesselworte>\n<revisit>30 days</revisit>\n<robots>index,follow</robots>\n<menueinformation>\n<aktiv>ja</aktiv>\n<menueposition>3</menueposition>\n<menuetext>Partner</menuetext>\n</menueinformation>\n<lastedited>\n<autor>LCO</autor>\n<firma>LINEAS Consulting</firma>\n<datum>15.10.2003</datum>\n</lastedited>\n</dokumenteninformation>\n<inhalt>\n\n<absatzueberschrift>Die Partnerfirmen der LINEAS Consulting\nGmbH</absatzueberschrift>\n\n<absatz><link ziel=\"http://www.ca.com/\" zielfenster=\"_blank\">\n<bild name=\"logo_ca.gif\" rahmen=\"no\"/></link> <link\nziel=\"http://www.ey.com/\" zielfenster=\"_blank\"><bild\nname=\"logo_euy.gif\" rahmen=\"no\"/></link>\n</absatz>\n\n<absatz><link ziel=\"http://www.cisco.de/\" zielfenster=\"_blank\">\n<bild name=\"logo_cisco.gif\" rahmen=\"ja\"/></link></absatz>\n\n<absatz><link ziel=\"http://www.atelion.de/\"\nzielfenster=\"_blank\"><bild\nname=\"logo_atelion.gif\" rahmen=\"no\"/></link>\n</absatz>\n\n<absatz><link ziel=\"http://www.line-information.de/\"\nzielfenster=\"_blank\">\n<bild name=\"logo_line_information.gif\" rahmen=\"no\"/></link>\n</absatz>\n\n<absatz><bild name=\"logo_aw.gif\" rahmen=\"no\"/></absatz>\n\n<absatz><link ziel=\"http://www.incognis.de/\"\nzielfenster=\"_blank\"><bild\nname=\"logo_incognis.gif\" rahmen=\"no\"/></link></absatz>\n\n<absatz><link ziel=\"http://www.addcraft.com/\"\nzielfenster=\"_blank\"><bild\nname=\"logo_addcraft.gif\" rahmen=\"no\"/></link></absatz>\n\n<absatz><link ziel=\"http://www.comendo.com/\"\nzielfenster=\"_blank\"><bild\nname=\"logo_comendo.gif\" rahmen=\"no\"/></link></absatz>\n\n</inhalt>\n</seite>",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
         }
       ]
     },
@@ -25750,85 +25529,6 @@
         },
         {
           "input": "abcd",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        }
-      ]
-    },
-    {
-      "pattern": "(){2,4294967295}",
-      "flags": "",
-      "num_groups": 1,
-      "named_groups": {},
-      "source_file": "testinput2",
-      "subjects": [
-        {
-          "input": "\"(?i:a)(?i:b)(?i:c)(?i:d)(?i:e)(?i:f)(?i:g)(?i:h)(?i:i)(?i:j)(k)(?i:l)A\u0001B\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "abcdefghijklAkB",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"(?P<n0>a)(?P<n1>b)(?P<n2>c)(?P<n3>d)(?P<n4>e)(?P<n5>f)(?P<n6>g)(?P<n7>h)(?P<n8>i)(?P<n9>j)(?P<n10>k)(?P<n11>l)A\tB\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "abcdefghijklAkB",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)A\tB\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "abcdefghijklAkB",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"(?P<name0>a)(?P<name1>a)(?P<name2>a)(?P<name3>a)(?P<name4>a)(?P<name5>a)(?P<name6>a)(?P<name7>a)(?P<name8>a)(?P<name9>a)(?P<name10>a)(?P<name11>a)(?P<name12>a)(?P<name13>a)(?P<name14>a)(?P<name15>a)(?P<name16>a)(?P<name17>a)(?P<name18>a)(?P<name19>a)(?P<name20>a)(?P<name21>a)(?P<name22>a)(?P<name23>a)(?P<name24>a)(?P<name25>a)(?P<name26>a)(?P<name27>a)(?P<name28>a)(?P<name29>a)(?P<name30>a)(?P<name31>a)(?P<name32>a)(?P<name33>a)(?P<name34>a)(?P<name35>a)(?P<name36>a)(?P<name37>a)(?P<name38>a)(?P<name39>a)(?P<name40>a)(?P<name41>a)(?P<name42>a)(?P<name43>a)(?P<name44>a)(?P<name45>a)(?P<name46>a)(?P<name47>a)(?P<name48>a)(?P<name49>a)(?P<name50>a)(?P<name51>a)(?P<name52>a)(?P<name53>a)(?P<name54>a)(?P<name55>a)(?P<name56>a)(?P<name57>a)(?P<name58>a)(?P<name59>a)(?P<name60>a)(?P<name61>a)(?P<name62>a)(?P<name63>a)(?P<name64>a)(?P<name65>a)(?P<name66>a)(?P<name67>a)(?P<name68>a)(?P<name69>a)(?P<name70>a)(?P<name71>a)(?P<name72>a)(?P<name73>a)(?P<name74>a)(?P<name75>a)(?P<name76>a)(?P<name77>a)(?P<name78>a)(?P<name79>a)(?P<name80>a)(?P<name81>a)(?P<name82>a)(?P<name83>a)(?P<name84>a)(?P<name85>a)(?P<name86>a)(?P<name87>a)(?P<name88>a)(?P<name89>a)(?P<name90>a)(?P<name91>a)(?P<name92>a)(?P<name93>a)(?P<name94>a)(?P<name95>a)(?P<name96>a)(?P<name97>a)(?P<name98>a)(?P<name99>a)(?P<name100>a)\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)(a)\"I",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "match": false,
           "span": null,
           "match_string": null,
@@ -27312,22 +27012,6 @@
         },
         {
           "input": "xyz",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        }
-      ]
-    },
-    {
-      "pattern": "<tr([\\w\\W\\s\\d][^<>]{0,})><TD([\\w\\W\\s\\d][^<>]{0,})>([\\d]{0,}\\.)(.*)((<BR>([\\w\\W\\s\\d][^<>]{0,})|[\\s]{0,}))<\\/a><\\/TD><TD([\\w\\W\\s\\d][^<>]{0,})>([\\w\\W\\s\\d][^<>]{0,})<\\/TD><TD([\\w\\W\\s\\d][^<>]{0,})>([\\w\\W\\s\\d][^<>]{0,})<\\/TD><\\/TR>",
-      "flags": "is",
-      "num_groups": 11,
-      "named_groups": {},
-      "source_file": "testinput2",
-      "subjects": [
-        {
-          "input": "\"(?>.*/)foo\"I",
           "match": false,
           "span": null,
           "match_string": null,
@@ -29273,34 +28957,6 @@
           "span": null,
           "match_string": null,
           "groups": null
-        },
-        {
-          "input": "\"((?=(?(?=(?(?=(?(?=()))))))))\"",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "a",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"(?(?=)==)(((((((((?=)))))))))\"",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "a",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
         }
       ]
     },
@@ -30987,22 +30643,6 @@
       "source_file": "testinput2",
       "subjects": [
         {
-          "input": "\"(?(?C))\"",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        }
-      ]
-    },
-    {
-      "pattern": "",
-      "flags": "",
-      "num_groups": 0,
-      "named_groups": {},
-      "source_file": "testinput2",
-      "subjects": [
-        {
           "input": "",
           "match": true,
           "span": [
@@ -32377,27 +32017,6 @@
       "subjects": [
         {
           "input": "aabcd",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "--",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "[X]{-10}",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "",
           "match": false,
           "span": null,
           "match_string": null,
@@ -34254,11 +33873,14 @@
           "groups": []
         },
         {
-          "input": "\\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": "",
+          "match": true,
+          "span": [
+            0,
+            0
+          ],
+          "match_string": "",
+          "groups": []
         },
         {
           "input": "",
@@ -47545,7 +47167,7 @@
           "groups": []
         },
         {
-          "input": "    \\",
+          "input": "    ",
           "match": false,
           "span": null,
           "match_string": null,
@@ -47575,7 +47197,7 @@
           "groups": null
         },
         {
-          "input": "     \\",
+          "input": "     ",
           "match": false,
           "span": null,
           "match_string": null,
@@ -47605,7 +47227,7 @@
           "groups": null
         },
         {
-          "input": "     \\",
+          "input": "     ",
           "match": false,
           "span": null,
           "match_string": null,
@@ -58053,27 +57675,6 @@
           ],
           "match_string": "¢ ",
           "groups": []
-        },
-        {
-          "input": "'A#ÑÑ'Bx,newline=any,utf",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "'A#ÑÑ",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "PQ'Bx,newline=any,utf",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
         }
       ]
     },
@@ -58490,11 +58091,14 @@
       "source_file": "testinput5",
       "subjects": [
         {
-          "input": " \\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": " ",
+          "match": true,
+          "span": [
+            0,
+            1
+          ],
+          "match_string": " ",
+          "groups": []
         },
         {
           "input": " ",
@@ -66629,11 +66233,14 @@
       "source_file": "testinput6",
       "subjects": [
         {
-          "input": "\\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": "",
+          "match": true,
+          "span": [
+            0,
+            0
+          ],
+          "match_string": "",
+          "groups": []
         }
       ]
     },
@@ -71590,34 +71197,6 @@
         },
         {
           "input": "qqq\nabc\nzzz",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"(?>.*/)foo\"",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "/this/is/a/very/long/line/in/deed/with/very/many/slashes/in/it/you/see/",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"(?>.*/)foo\"",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "/this/is/a/very/long/line/in/deed/with/very/many/slashes/in/and/foo",
           "match": false,
           "span": null,
           "match_string": null,
@@ -82123,34 +81702,6 @@
           "span": null,
           "match_string": null,
           "groups": null
-        },
-        {
-          "input": "'\\A(?:[^\"]++|\"(?:[^\"]*+|\"\")*+\")++'",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "NON QUOTED \"QUOT\"\"ED\" AFTER \"NOT MATCHED",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "'\\A(?:[^\"]++|\"(?:[^\"]++|\"\")*+\")++'",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "NON QUOTED \"QUOT\"\"ED\" AFTER \"NOT MATCHED",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
         }
       ]
     },
@@ -87474,11 +87025,14 @@
       "source_file": "testinput7",
       "subjects": [
         {
-          "input": " \\",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
+          "input": " ",
+          "match": true,
+          "span": [
+            0,
+            1
+          ],
+          "match_string": " ",
+          "groups": []
         },
         {
           "input": " ",
@@ -92087,29 +91641,6 @@
         },
         {
           "input": ">Abbǅ<",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        }
-      ]
-    },
-    {
-      "pattern": "^((a+)(?U)([ab]+)(?-U)([bc]+)(\\w*))",
-      "flags": "",
-      "num_groups": 5,
-      "named_groups": {},
-      "source_file": "testinput8",
-      "subjects": [
-        {
-          "input": "\"8J$WE<.rX+ix[d1b!H#?vV0vrK:ZH1",
-          "match": false,
-          "span": null,
-          "match_string": null,
-          "groups": null
-        },
-        {
-          "input": "\"$<.X+ix[d1b!H#?vV0vrK:ZH1",
           "match": false,
           "span": null,
           "match_string": null,

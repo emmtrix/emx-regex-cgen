@@ -15,7 +15,7 @@ split PCRE2's patterns.
 A pattern is in this corpus when re2 can apply all its modifiers (``i``,
 ``m``, ``s``, options that do not change what matches and output-only
 modifiers; also those a ``#pattern`` line sets) and compiles it.  The others
-are counted as ``modifier_not_applied`` (``x``, ``ucp``, ``posix``,
+are counted as ``re2_modifier_not_applied`` (``x``, ``ucp``, ``posix``,
 ``newline=...``, ...) or ``re2_unsupported``.  ``flags`` of a case holds the
 ``generate(flags=...)`` letters of its modifiers.
 """
@@ -89,7 +89,11 @@ def decode_pcre2_subject(subject):
     result = []
     i = 0
     while i < len(subject):
-        if subject[i] != "\\" or i + 1 >= len(subject):
+        if subject[i] == "\\" and i + 1 == len(subject):
+            # pcre2test ignores a backslash that ends the line ("\\" alone
+            # is the empty subject).
+            break
+        if subject[i] != "\\":
             result.append(subject[i])
             i += 1
             continue
@@ -168,7 +172,7 @@ def decode_pcre2_subject(subject):
                 i += 1
                 continue
             i = j
-        elif not esc.isalnum():
+        elif not (esc.isascii() and esc.isalnum()):
             # pcre2test: a backslash before a non-alphanumeric character
             # stands for that character.
             result.append(esc)
@@ -240,13 +244,15 @@ def parse_modifiers(flags_raw):
     ``newline=crlf``): single letters split, long names whole; ``None``
     when one is not understood (``posix``, ``newline=...``, ...)."""
     out = []
-    for item in filter(None, (s.strip() for s in flags_raw.split(","))):
+    items = filter(None, (s.strip() for s in flags_raw.split(",")))
+    for n, item in enumerate(items):
         name = item.split("=", 1)[0]
         if "=" in item and name not in INFO_MODIFIERS:
             return None  # newline=..., bsr=..., convert=glob, locale=...
         if name in PCRE2_OPTIONS or name in INFO_MODIFIERS:
             out.append(name)
-        elif re.fullmatch(r"[imnsxBgI]+", name):
+        elif n == 0 and re.fullmatch(r"[imnsxBgI]+", name):
+            # pcre2test takes letter abbreviations in the first item only.
             out += re.findall(r"xx|.", name)
         else:
             return None
@@ -277,7 +283,9 @@ def case_modifiers(defaults, test_case):
         if n > test_case["line"]:
             break
         current = mods
-    return parse_modifiers(current + "," + test_case["flags_raw"])
+    defaults = parse_modifiers(current)
+    own = parse_modifiers(test_case["flags_raw"])
+    return None if defaults is None or own is None else defaults + own
 
 
 def generator_flags(mods):
@@ -289,13 +297,13 @@ def subject_texts(test_case):
     """``(texts, left_out)``: the decoded subjects of *test_case*, subject
     modifiers (``\\=notbol``, ...) stripped (the oracle matches the subject
     as recorded, so the modifier does not change the expected result),
-    without those that are no valid UTF-8."""
+    without those that do not decode or are no valid UTF-8."""
     texts, left_out = [], 0
     for subj in test_case["subjects"]:
-        text = decode_pcre2_subject(strip_subject_modifiers(subj["subject_raw"]))
         try:
+            text = decode_pcre2_subject(strip_subject_modifiers(subj["subject_raw"]))
             text.encode("utf-8")
-        except UnicodeEncodeError:
+        except Exception:  # noqa: BLE001 - an escape it cannot decode, or no UTF-8
             left_out += 1
             continue
         texts.append(text)
@@ -436,11 +444,11 @@ def parse_test_file(filepath):
                     pos += len(sline)
                     continue
 
-                # Blank line between patterns
+                # pcre2test: a blank line ends the subjects (the next
+                # pattern may use another delimiter than '/', e.g. '"',
+                # which this parser skips).
                 if not sstripped:
-                    line_idx += 1
-                    pos += len(sline)
-                    continue
+                    break
 
                 # Subject lines are indented (start with whitespace) or
                 # sometimes not indented in older test files
@@ -553,7 +561,7 @@ def main():
 
     test_cases_out = []
     counts = dict.fromkeys(
-        ("total_patterns", "re2_supported", "re2_unsupported", "modifier_not_applied",
+        ("total_patterns", "re2_supported", "re2_unsupported", "re2_modifier_not_applied",
          "subjects_left_out"), 0,
     )
 
@@ -563,7 +571,7 @@ def main():
             counts["total_patterns"] += 1
             mods = case_modifiers(defaults, tc)
             if mods is None or not set(mods) <= RE2_MODIFIERS:
-                counts["modifier_not_applied"] += 1
+                counts["re2_modifier_not_applied"] += 1
                 continue
             compiled = re2_compile(tc["pattern"], mods)
             if compiled is None:
