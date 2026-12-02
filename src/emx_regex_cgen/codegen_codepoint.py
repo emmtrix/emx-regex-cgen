@@ -116,7 +116,13 @@ def decode_lines(indent: str, ptr: str, end: str, fail: str) -> list[str]:
 
 
 def codepoint_tables(
-    cdfa: CodepointDFA, cmap: ClassMap, *, prefix: str, row_dedup: str, size_threshold: int
+    cdfa: CodepointDFA,
+    cmap: ClassMap,
+    *,
+    prefix: str,
+    row_dedup: str,
+    comb_compression: str,
+    size_threshold: int,
 ) -> _Tables:
     """The transition table of *cdfa*; its ``nbytes`` include *cmap*."""
     trans = {
@@ -130,6 +136,7 @@ def codepoint_tables(
         trans,
         prefix=prefix,
         row_dedup=row_dedup,
+        comb_compression=comb_compression,
         alphabet_compression="no",
         size_threshold=size_threshold,
         num_symbols=cdfa.num_classes,
@@ -144,6 +151,7 @@ def generate_codepoint_c_code(
     prefix: str = "regex",
     emit_main: bool = False,
     row_dedup: str = "auto",
+    comb_compression: str = "auto",
     size_threshold: int = 8192,
     pattern: str | None = None,
     flags: str = "",
@@ -155,7 +163,12 @@ def generate_codepoint_c_code(
     """Emit C code for a table-driven matcher over code-point classes."""
     check_prefix(prefix)
     tables = codepoint_tables(
-        cdfa, cmap, prefix=prefix, row_dedup=row_dedup, size_threshold=size_threshold
+        cdfa,
+        cmap,
+        prefix=prefix,
+        row_dedup=row_dedup,
+        comb_compression=comb_compression,
+        size_threshold=size_threshold,
     )
     global_lines = _class_legend(cdfa)
     global_lines += class_map_lines(cmap, cdfa.num_classes, prefix)
@@ -167,6 +180,7 @@ def generate_codepoint_c_code(
     fields += [
         ("unit", "codepoint"),
         ("row-deduplication", "yes" if tables.row_dedup else "no"),
+        *tables.comb_field(),
         ("early-exit", "yes" if early_exit else "no"),
     ]
     func_name = f"{prefix}_match"

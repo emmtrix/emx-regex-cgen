@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import NamedTuple
 
 from .c_util import (
@@ -87,13 +88,93 @@ class _Tables(NamedTuple):
     alphabet: bool
     row_dedup: bool
     row_map: bool
-    nbytes: int  # size of the tables (alphabet or class map, transitions, row map)
+    nbytes: int  # size of the tables (alphabet or class map, transitions and row map or comb)
+    # Comb compression: None, or the default state of every row if they
+    # all have the same (else -1: the comb_default table).
+    comb_default: int | None = None
+
+    @property
+    def comb(self) -> bool:
+        return self.comb_default is not None
+
+    def comb_field(self) -> list[tuple[str, str]]:
+        """The metadata field of comb compression (only when applied)."""
+        return [("comb-compression", "yes")] if self.comb else []
 
     def next_state(self, prefix: str, byte: str) -> str:
         """C expression for the successor of ``state`` on *byte*."""
         col = f"{prefix}_alphabet[{byte}]" if self.alphabet else byte
+        if self.comb:
+            idx = f"{prefix}_comb_base[state] + {col}"
+            default = (
+                f"{prefix}_comb_default[state]" if self.comb_default < 0 else str(self.comb_default)
+            )
+            return f"{prefix}_comb_check[{idx}] == state ? {prefix}_comb_next[{idx}] : {default}"
         row = f"{prefix}_row_map[state]" if self.row_map else "state"
         return f"{prefix}_transitions[{row}][{col}]"
+
+
+def _comb(rows: list[tuple[int, ...]]) -> tuple[list[int], list[int], list[int], list[int]]:
+    """Comb compression (row displacement) of the transition rows.
+
+    Each row keeps only the entries that differ from its default (its most
+    frequent successor); the rows are overlaid in one array ``next`` so
+    that row *s* starts at ``base[s]`` and none of its entries hits another
+    row's entry; ``check`` records the row that owns a slot (``len(rows)``:
+    free).  Returns ``base``, ``default``, ``next`` and ``check``; every
+    ``base[s] + column`` is inside the arrays.
+    """
+    default = [Counter(row).most_common(1)[0][0] for row in rows]
+    entries = [[c for c, v in enumerate(row) if v != d] for row, d in zip(rows, default)]
+    return _pack(rows, default, entries)
+
+
+def _pack(
+    rows: list[tuple[int, ...]], default: list[int], entries: list[list[int]]
+) -> tuple[list[int], list[int], list[int], list[int]]:
+    """The packing of :func:`_comb` (*entries*: the columns of each row
+    that differ from its default)."""
+    m, ncols = len(rows), len(rows[0])
+    base = [0] * m
+    used = bytearray(ncols)
+    first_free = 0
+    # First fit, the fullest rows first.
+    for s in sorted(range(m), key=lambda s: (-len(entries[s]), s)):
+        cols = entries[s]
+        if not cols:
+            continue
+        while first_free < len(used) and used[first_free]:
+            first_free += 1
+        b = max(0, first_free - cols[0])
+        while True:
+            # The first offset at which the first entry lands on a free slot.
+            free = used.find(0, b + cols[0])
+            b = (len(used) if free < 0 else free) - cols[0]
+            if not any(b + c < len(used) and used[b + c] for c in cols):
+                break
+            b += 1
+        if b + ncols > len(used):
+            used.extend(bytes(b + ncols - len(used)))
+        for c in cols:
+            used[b + c] = 1
+        base[s] = b
+    size = max(b + ncols for b in base)
+    nxt = [0] * size
+    check = [m] * size
+    for s, cols in enumerate(entries):
+        for c in cols:
+            nxt[base[s] + c] = rows[s][c]
+            check[base[s] + c] = s
+    return base, default, nxt, check
+
+
+def _array_lines(c_type: str, name: str, values: list[int]) -> list[str]:
+    """A ``static const`` array, 16 values per line."""
+    lines = [f"static const {c_type} {name}[{len(values)}] = {{"]
+    for i in range(0, len(values), 16):
+        row = ", ".join(str(v) for v in values[i:i + 16])
+        lines.append(f"    {row}{',' if i + 16 < len(values) else ''}")
+    return lines + ["};"]
 
 
 def _transition_tables(
@@ -102,19 +183,23 @@ def _transition_tables(
     *,
     prefix: str,
     row_dedup: str,
+    comb_compression: str,
     alphabet_compression: str,
     size_threshold: int,
     num_symbols: int | None = None,
     map_bytes: int = 0,
 ) -> _Tables:
     """Emit the transition table (state 0 for missing entries), optionally
-    with alphabet compression and row deduplication.
+    with alphabet compression and row deduplication, or comb compression.
 
     The columns are bytes, or with *num_symbols* that many
     symbols (code-point classes, no alphabet compression), whose map takes
     *map_bytes*."""
     check_choice("row_dedup", row_dedup, MODES)
+    check_choice("comb_compression", comb_compression, MODES)
     check_choice("alphabet_compression", alphabet_compression, MODES)
+    if row_dedup == "yes" and comb_compression == "yes":
+        raise ValueError("row_dedup and comb_compression cannot both be 'yes'")
     # States are 0 .. n-1.
     state_t, state_bits = uint_type(n - 1)
 
@@ -181,6 +266,39 @@ def _transition_tables(
     for s, r in enumerate(state_to_row):
         row_to_states[r].append(s)
 
+    map_size = (256 if do_alphabet else 0) + map_bytes
+    nbytes = map_size + num_unique * num_cols * state_bits // 8
+    if has_row_map:
+        row_t, row_bits = uint_type(num_unique - 1)
+        nbytes += n * row_bits // 8
+
+    # Comb compression: a dependent load and a compare more per byte (as
+    # row deduplication), so "auto" applies it under the same rule, in
+    # place of row deduplication when it saves more.
+    comb = None
+    if row_dedup != "yes" and _should_apply(comb_compression, table_size, size_threshold):
+        rows = [row[:num_classes] for row in all_rows]
+        default = [Counter(row).most_common(1)[0][0] for row in rows]
+        entries = [[c for c, v in enumerate(row) if v != d] for row, d in zip(rows, default)]
+        check_t, check_bits = uint_type(n)
+        one_default = len(set(default)) == 1
+
+        def comb_size(base_bits: int, length: int) -> int:
+            per_state = base_bits + (0 if one_default else state_bits)
+            return map_size + (n * per_state + length * (state_bits + check_bits)) // 8
+
+        # Every entry takes a slot of its own: when even that saves too
+        # little, "auto" skips the packing (seconds on large dense tables).
+        least = comb_size(8, sum(map(len, entries)))
+        if comb_compression == "yes" or 4 * (nbytes - least) >= nbytes:
+            base, default, nxt, check = _pack(rows, default, entries)
+            base_t, base_bits = uint_type(max(base))
+            comb_bytes = comb_size(base_bits, len(nxt))
+            if comb_compression == "yes" or 4 * (nbytes - comb_bytes) >= nbytes:
+                comb = (base, default, nxt, check, base_t, check_t, one_default)
+                nbytes = comb_bytes
+                do_dedup = has_row_map = False
+
     global_lines: list[str] = []
 
     if do_alphabet:
@@ -196,6 +314,23 @@ def _transition_tables(
                 global_lines.append(f"    {vals}")
         global_lines.append("};")
         global_lines.append("")
+
+    if comb is not None:
+        base, default, nxt, check, base_t, check_t, one_default = comb
+        global_lines += [
+            "/* Comb compression: the successor of state s on column c is",
+            " * comb_next[comb_base[s] + c] if comb_check[comb_base[s] + c] == s,",
+            " * else the default of s. */",
+        ]
+        global_lines += _array_lines(base_t, f"{prefix}_comb_base", base) + [""]
+        if not one_default:
+            global_lines += _array_lines(state_t, f"{prefix}_comb_default", default) + [""]
+        global_lines += _array_lines(state_t, f"{prefix}_comb_next", nxt) + [""]
+        global_lines += _array_lines(check_t, f"{prefix}_comb_check", check)
+        return _Tables(
+            global_lines, state_t, do_alphabet, False, False, nbytes,
+            default[0] if one_default else -1,
+        )
 
     global_lines.append(
         f"static const {state_t} {prefix}_transitions[{num_unique}][{num_cols}] = {{"
@@ -219,10 +354,7 @@ def _transition_tables(
         global_lines.append(f"    {comment} {row_str},")
     global_lines.append("};")
 
-    nbytes = (256 if do_alphabet else 0) + map_bytes + num_unique * num_cols * state_bits // 8
     if has_row_map:
-        row_t, row_bits = uint_type(num_unique - 1)
-        nbytes += n * row_bits // 8
         global_lines.append("")
         global_lines.append(f"static const {row_t} {prefix}_row_map[{n}] = {{")
         global_lines.append(f"    {', '.join(str(i) for i in state_to_row)}")
@@ -237,6 +369,7 @@ def generate_c_code(
     prefix: str = "regex",
     emit_main: bool = False,
     row_dedup: str = "auto",
+    comb_compression: str = "auto",
     alphabet_compression: str = "auto",
     size_threshold: int = 8192,
     pattern: str | None = None,
@@ -255,6 +388,7 @@ def generate_c_code(
         dfa["transitions"],
         prefix=prefix,
         row_dedup=row_dedup,
+        comb_compression=comb_compression,
         alphabet_compression=alphabet_compression,
         size_threshold=size_threshold,
     )
@@ -269,6 +403,7 @@ def generate_c_code(
     fields += [
         ("alphabet-compression", "yes" if do_alphabet else "no"),
         ("row-deduplication", "yes" if do_dedup else "no"),
+        *tables.comb_field(),
         ("early-exit", "yes" if early_exit else "no"),
     ]
     match_lines = metadata_comment(fields)
@@ -304,6 +439,7 @@ def generate(
     encoding: str = "utf8",
     engine: str = "auto",
     row_dedup: str = "auto",
+    comb_compression: str = "auto",
     alphabet_compression: str = "auto",
     size_threshold: int = 8192,
     early_exit: bool = False,
@@ -360,6 +496,11 @@ def generate(
     check_max_dfa_states(max_dfa_states)
     check_choice("syntax", syntax, SYNTAXES)
     check_choice("unit", unit, UNITS)
+    check_choice("row_dedup", row_dedup, MODES)
+    check_choice("comb_compression", comb_compression, MODES)
+    check_choice("alphabet_compression", alphabet_compression, MODES)
+    if row_dedup == "yes" and comb_compression == "yes":
+        raise ValueError("row_dedup and comb_compression cannot both be 'yes'")
     if unit == "codepoint":
         if encoding == "bytes":
             raise ValueError("unit 'codepoint' requires encoding='utf8'")
@@ -393,6 +534,7 @@ def generate(
                 prefix=prefix,
                 emit_main=emit_main,
                 row_dedup=row_dedup,
+                comb_compression=comb_compression,
                 alphabet_compression=alphabet_compression,
                 size_threshold=size_threshold,
                 pattern=pattern,
@@ -444,6 +586,7 @@ def generate(
         prefix=prefix,
         emit_main=emit_main,
         row_dedup=row_dedup,
+        comb_compression=comb_compression,
         size_threshold=size_threshold,
         pattern=pattern,
         flags=flags,
@@ -483,6 +626,7 @@ def _codepoint_code(
         tables = dict(
             prefix=options["prefix"],
             row_dedup=options["row_dedup"],
+            comb_compression=options["comb_compression"],
             size_threshold=options["size_threshold"],
         )
         byte_bytes = _transition_tables(
@@ -521,6 +665,7 @@ def _scan_code(sdfa: dict, unit: str, options: dict) -> GeneratedCode:
             sizes = dict(
                 prefix=options["prefix"],
                 row_dedup=options["row_dedup"],
+                comb_compression=options["comb_compression"],
                 alphabet_compression=options["alphabet_compression"],
                 size_threshold=options["size_threshold"],
             )

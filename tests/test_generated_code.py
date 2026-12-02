@@ -372,6 +372,7 @@ def test_dfa_state_limit_raises_dedicated_error() -> None:
         ("engine", "nfa"),
         ("encoding", "latin1"),
         ("row_dedup", "maybe"),
+        ("comb_compression", "maybe"),
         ("alphabet_compression", "on"),
     ],
 )
@@ -380,7 +381,7 @@ def test_generate_rejects_invalid_options(option: str, value: str) -> None:
         generate("hello", **{option: value})
 
 
-@pytest.mark.parametrize("option", ["row_dedup", "alphabet_compression"])
+@pytest.mark.parametrize("option", ["row_dedup", "comb_compression", "alphabet_compression"])
 def test_generate_c_code_rejects_invalid_modes(option: str) -> None:
     with pytest.raises(ValueError, match=f"{option} must be one of"):
         generate_c_code(compile_regex("a"), **{option: "on"})

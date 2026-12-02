@@ -116,6 +116,7 @@ generate(
     encoding="utf8",
     engine="auto",
     row_dedup="auto",
+    comb_compression="auto",
     alphabet_compression="auto",
     size_threshold=8192,
     early_exit=False,
@@ -139,8 +140,9 @@ Library arguments map directly to the generator settings:
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
 | `unit` | `str` | `"auto"` | DFA only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it (with `scan=True` only when the byte table has more than `size_threshold` cells), unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
 | `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (above `size_threshold`, when it saves at least 25 % of the table bytes: it costs ~70 % speed) for transition-row deduplication. |
+| `comb_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (above `size_threshold`, when it saves at least 25 % of the table bytes; in place of row deduplication) for comb compression of the transition rows (see [Comb compression](#comb-compression)); `"yes"` with `row_dedup="yes"` raises `ValueError`. |
 | `alphabet_compression` | `str` | `"auto"` | DFA, byte unit only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression; `"yes"` also makes `unit="auto"` take the byte unit. |
-| `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup` and, with `scan=True`, for `unit`. |
+| `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup`, `comb_compression` and, with `scan=True`, for `unit`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
@@ -209,6 +211,7 @@ usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--scan]
                       [--unicode-classes] [--max-dfa-states MAX_DFA_STATES]
                       [--unit {auto,byte,codepoint}]
                       [--row-dedup {auto,yes,no}]
+                      [--comb-compression {auto,yes,no}]
                       [--alphabet-compression {auto,yes,no}]
                       [--size-threshold SIZE_THRESHOLD]
                       [--early-exit {yes,no}] [--engine {auto,dfa,bitnfa}]
@@ -259,6 +262,13 @@ options:
                         (never), auto (when the table exceeds --size-threshold
                         and it saves at least 25 % of the table bytes;
                         default)
+  --comb-compression {auto,yes,no}
+                        Comb compression of the transition rows (each row
+                        keeps only the entries that differ from its most
+                        frequent successor, the rows overlaid in one array):
+                        yes (always; not with --row-dedup yes), no (never),
+                        auto (when the table exceeds --size-threshold and it
+                        saves at least 25 % of the table bytes; default)
   --alphabet-compression {auto,yes,no}
                         Alphabet compression of the byte unit into equivalence
                         classes: yes (unless it needs 256 columns), no
@@ -266,8 +276,8 @@ options:
                         default)
   --size-threshold SIZE_THRESHOLD
                         Table-size threshold (cells = states × columns) for
-                        --row-dedup auto and, with --scan, --unit auto
-                        (default: 8192)
+                        --row-dedup auto, --comb-compression auto and, with
+                        --scan, --unit auto (default: 8192)
   --early-exit {yes,no}
                         Emit early-exit check inside the DFA loop: yes (break
                         when dead state is reached), no (always process full
@@ -444,6 +454,7 @@ match is decided.
 | `--unit byte` | DFA reads bytes (the default `auto` reads code points where that is smaller, as in [unicode.c](tests/golden/unicode.c)) | [unit\_byte.c](tests/golden/unit_byte.c) |
 | `--alphabet-compression yes` | Byte equivalence-class compression (byte unit) | [alphabet\_compression.c](tests/golden/alphabet_compression.c) |
 | `--row-dedup yes` | Transition-row deduplication | [row\_dedup.c](tests/golden/row_dedup.c) |
+| `--comb-compression yes` | Comb compression of the transition rows | [comb\_compression.c](tests/golden/comb_compression.c) |
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
@@ -481,6 +492,8 @@ generator produces:
    With more than 128 classes the table stays at 256 columns.
 3. An optional **row map** (`static const uint8_t regex_row_map[N]`)
    mapping `state → row index` (emitted when row deduplication is active).
+   With comb compression the transition table and row map are replaced
+   by the comb arrays (see [Comb compression](#comb-compression)).
 4. A **match function** with the signature:
    ```c
    bool regex_match(const char *input, size_t len);
@@ -509,6 +522,38 @@ bool regex_match(const char *input, size_t len) {
 }
 ```
 
+#### Comb compression
+
+Most transition rows lead almost everywhere to one state (the dead state,
+or the state a `.*` loops in).  Comb compression keeps of each row only
+the entries that differ from its **default** (its most frequent
+successor) and overlays the rows in one array, each row shifted so that
+its entries hit no other row's entries (first fit, the fullest rows
+first):
+
+```c
+static const uint8_t regex_comb_base[N];     /* row s starts at comb_base[s] */
+static const uint8_t regex_comb_default[N];  /* omitted when all rows share one */
+static const uint8_t regex_comb_next[L];     /* the successors */
+static const uint8_t regex_comb_check[L];    /* the row that owns the slot (N: free) */
+
+state = regex_comb_check[regex_comb_base[state] + c] == state
+            ? regex_comb_next[regex_comb_base[state] + c] : regex_comb_default[state];
+```
+
+It applies to every table (byte unit with or without alphabet
+compression, code-point unit, scan) and takes the place of row
+deduplication.  The lookup costs a dependent load and a compare more
+(gcc emits a branch, which on a run in the dead state costs nothing;
+while the state changes ~70 % speed, as row deduplication), so
+`"auto"` applies it under the same rule: above `size_threshold`, when it
+saves at least 25 % of the table bytes.  On the suites it shrinks long
+literal chains most (a DFA of 1447 states: 311 KB → 9 KB); over all
+suite DFAs the code-point tables shrink from 1.29 MB to 0.75 MB, the
+largest from 311 KB to 14 KB.  The tokenizer DFAs, whose size is the
+class map, hardly change.  See
+[comb\_compression.c](tests/golden/comb_compression.c).
+
 ### Code-point unit
 
 With `unit="codepoint"` (or `"auto"` when it is smaller) the DFA reads
@@ -525,7 +570,7 @@ such state to the same successor form one class.  The generator produces:
    one class and are not stored.
 3. The **transition table** `regex_transitions[M][C]` with one column
    per class (rounded up to a power of two), and an optional row map as
-   for bytes.
+   for bytes, or the comb arrays.
 4. A **match function** that decodes UTF-8: ASCII takes its class from a
    table at once; a multi-byte character is decoded and checked, and
    ill-formed UTF-8 (a stray continuation byte, an overlong form, a

@@ -46,6 +46,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("alphabet_compression.c", r"hello",          {"alphabet_compression": "yes", "unit": "byte"}),
     ("unit_byte.c",            r"\x{00e9}+",              {"unit": "byte"}),
     ("row_dedup.c",            r"hello",                  {"row_dedup": "yes"}),
+    ("comb_compression.c",     r"hello",                  {"comb_compression": "yes"}),
     ("early_exit.c",           r"hello",                  {"early_exit": True}),
     ("scan.c",                 r"a|ab",                   {"scan": True, "emit_main": True}),
     ("scan_unit_codepoint.c",  r"a+(?!é)|é",

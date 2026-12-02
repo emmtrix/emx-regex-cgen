@@ -30,6 +30,7 @@ def scan_tables(
     *,
     prefix: str,
     row_dedup: str,
+    comb_compression: str,
     alphabet_compression: str,
     size_threshold: int,
 ) -> tuple[_Tables, int]:
@@ -41,6 +42,7 @@ def scan_tables(
             dfa["transitions"],
             prefix=prefix,
             row_dedup=row_dedup,
+            comb_compression=comb_compression,
             alphabet_compression=alphabet_compression,
             size_threshold=size_threshold,
         )
@@ -49,7 +51,12 @@ def scan_tables(
         from .codegen_codepoint import codepoint_tables
 
         tables = codepoint_tables(
-            dfa, cmap, prefix=prefix, row_dedup=row_dedup, size_threshold=size_threshold
+            dfa,
+            cmap,
+            prefix=prefix,
+            row_dedup=row_dedup,
+            comb_compression=comb_compression,
+            size_threshold=size_threshold,
         )
         match_back, eoi_back, initial = dfa.match_back, dfa.eoi_back, dfa.initial
         if any(dfa.fail_back):
@@ -68,6 +75,7 @@ def generate_scan_c_code(
     prefix: str = "regex",
     emit_main: bool = False,
     row_dedup: str = "auto",
+    comb_compression: str = "auto",
     alphabet_compression: str = "auto",
     size_threshold: int = 8192,
     pattern: str | None = None,
@@ -92,6 +100,7 @@ def generate_scan_c_code(
         cmap,
         prefix=prefix,
         row_dedup=row_dedup,
+        comb_compression=comb_compression,
         alphabet_compression=alphabet_compression,
         size_threshold=size_threshold,
     )
@@ -154,6 +163,7 @@ def generate_scan_c_code(
     else:
         fields.append(("alphabet-compression", "yes" if tables.alphabet else "no"))
     fields.append(("row-deduplication", "yes" if tables.row_dedup else "no"))
+    fields += tables.comb_field()
     func = metadata_comment(fields)
     first_terminal = dfa["first_terminal"]
     # From a terminal state only the dead state follows: the match is final.

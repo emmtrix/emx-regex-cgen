@@ -21,7 +21,7 @@
 | ID | Description | Status |
 |----|-------------|--------|
 | NF-01 | Generated C code is **static** – no dynamic memory allocation, no external dependencies beyond standard C headers. | ✅ |
-| NF-02 | The byte-unit DFA inner matching loop is **branch-free** (without early exit) and suitable for auto-vectorisation when embedded in a `for` loop.  The code-point unit branches on non-ASCII characters (UTF-8 decoding). | ✅ |
+| NF-02 | The byte-unit DFA inner matching loop is **branch-free** (without early exit) and suitable for auto-vectorisation when embedded in a `for` loop.  The code-point unit branches on non-ASCII characters (UTF-8 decoding); with comb compression the compiler may branch on the comb check. | ✅ |
 | NF-03 | The DFA transition table uses `static const` arrays for read-only, position-independent data. | ✅ |
 | NF-04 | Python ≥ 3.10 support. | ✅ |
 | NF-05 | Generated C code compiles with GCC and Clang without warnings under `-Wall -Wextra`. | ✅ |
