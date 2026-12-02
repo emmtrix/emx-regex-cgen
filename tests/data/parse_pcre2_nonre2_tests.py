@@ -15,9 +15,12 @@ the generated code.
 
 Left out, and counted in the summary:
 
-* patterns PCRE2 rejects too (its error tests);
+* patterns PCRE2 rejects too (its error tests), in UTF mode; those it
+  accepts only without UTF are counted apart (``needs_non_utf``);
 * patterns with a modifier the oracle does not apply (see ``_OPTIONS``,
-  ``_INFO``): ``posix``, ``newline=...``, callouts, ...;
+  ``_INFO``), also one a ``#pattern`` line of the file sets for the
+  patterns after it: ``posix``, ``convert=glob`` (a glob, no regex),
+  ``locale=...``, ``newline=...``, callouts, ...;
 * subjects with a subject modifier (``\\=notbol``, ``\\=offset=...``, ...),
   subjects that are no valid UTF-8 and subjects on which PCRE2 fails with
   an error (match limit, ...); a pattern left without subjects.
@@ -154,6 +157,32 @@ def _modifiers(flags_raw: str) -> list[str] | None:
     return out
 
 
+def _pattern_defaults(path: Path) -> list[tuple[int, str]]:
+    """``(line, modifiers)`` of the ``#pattern`` lines of *path*: the
+    default modifiers of the patterns after it (``-name`` drops one)."""
+    lines = path.read_bytes().decode("latin-1").splitlines()
+    out, active = [], []
+    for n, line in enumerate(lines):
+        if line.startswith("#pattern"):
+            for item in filter(None, (s.strip() for s in line[8:].split(","))):
+                if item.startswith("-"):
+                    active = [a for a in active if a.split("=", 1)[0] != item[1:]]
+                else:
+                    active.append(item)
+            out.append((n, ",".join(active)))
+    return out
+
+
+def _defaults_at(defaults: list[tuple[int, str]], line: int) -> str:
+    """The default modifiers of a pattern that starts at *line*."""
+    current = ""
+    for n, mods in defaults:
+        if n > line:
+            break
+        current = mods
+    return current
+
+
 def main() -> None:
     base._ensure_pcre2_cloned()
     pcre = _PCRE2()
@@ -163,10 +192,11 @@ def main() -> None:
     )
     counts = dict.fromkeys(
         ("total_patterns", "re2_supported", "pcre2_rejected", "modifier_not_applied",
-         "no_subjects", "subjects_left_out"), 0,
+         "needs_non_utf", "no_subjects", "subjects_left_out"), 0,
     )
     cases = []
     for path in files:
+        defaults = _pattern_defaults(path)
         for tc in base.parse_test_file(path):
             counts["total_patterns"] += 1
             try:
@@ -175,7 +205,7 @@ def main() -> None:
                 continue
             except Exception:  # noqa: BLE001 - every re2 error leaves it to PCRE2
                 pass
-            mods = _modifiers(tc["flags_raw"])
+            mods = _modifiers(_defaults_at(defaults, tc["line"]) + "," + tc["flags_raw"])
             if mods is None:
                 counts["modifier_not_applied"] += 1
                 continue
@@ -184,7 +214,12 @@ def main() -> None:
                 options |= _OPTIONS.get(m, 0)
             code = pcre.compile(tc["pattern"], options)
             if code is None:
-                counts["pcre2_rejected"] += 1
+                other = pcre.compile(tc["pattern"], options & ~_UTF)
+                if other is None:
+                    counts["pcre2_rejected"] += 1
+                else:
+                    pcre.free(other)
+                    counts["needs_non_utf"] += 1
                 continue
             subjects = []
             for subj in tc["subjects"]:

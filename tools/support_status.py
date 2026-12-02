@@ -369,8 +369,11 @@ class Provider:
 def _providers() -> list[Provider]:
     out = []
     for name, suite in CODEGEN_SUITES.items():
-        cases = json.loads(suite.cases.read_text(encoding="utf-8"))["test_cases"]
-        out.append(Provider(name, FULLMATCH, suite.cases, suite.oracle, cases, suite.options))
+        data = json.loads(suite.cases.read_text(encoding="utf-8"))
+        oracle = suite.oracle or data["summary"]["oracle"]
+        out.append(
+            Provider(name, FULLMATCH, suite.cases, oracle, data["test_cases"], suite.options)
+        )
     path = DATA / "tokenizer_scan_results.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     oracle = "`" + data["summary"]["oracle"].split(" Split")[0] + "`"

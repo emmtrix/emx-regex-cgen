@@ -3,11 +3,12 @@
     "oracle": "PCRE2 10.46",
     "total_patterns": 9043,
     "re2_supported": 6018,
-    "pcre2_rejected": 472,
-    "modifier_not_applied": 281,
-    "no_subjects": 605,
-    "subjects_left_out": 464,
-    "test_cases_with_subjects": 1667
+    "pcre2_rejected": 428,
+    "modifier_not_applied": 339,
+    "needs_non_utf": 2,
+    "no_subjects": 598,
+    "subjects_left_out": 461,
+    "test_cases_with_subjects": 1658
   },
   "test_cases": [
     {
@@ -1541,82 +1542,6 @@
         {
           "input": "abc",
           "match": true
-        }
-      ]
-    },
-    {
-      "pattern": "(*LF)abc.def",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput18",
-      "subjects": [
-        {
-          "input": "abc\ndef",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "(*LF)abc$",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput18",
-      "subjects": [
-        {
-          "input": "abc",
-          "match": true
-        },
-        {
-          "input": "abc\n",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "(abc\\1)",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput18",
-      "subjects": [
-        {
-          "input": "abc",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "(*ANY)ab.cd",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput18",
-      "subjects": [
-        {
-          "input": "ab-cd",
-          "match": true
-        },
-        {
-          "input": "ab=cd",
-          "match": true
-        },
-        {
-          "input": "ab\ncd",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "(?(DEFINE)(?<sneaky>b\\K))a(?=(?&sneaky))",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput18",
-      "subjects": [
-        {
-          "input": "ab",
-          "match": false
-        },
-        {
-          "input": "zz",
-          "match": false
         }
       ]
     },
@@ -6481,86 +6406,6 @@
         {
           "input": "F",
           "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "<[[:a[:digit:]b]>",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput24",
-      "subjects": [
-        {
-          "input": "<[>",
-          "match": true
-        },
-        {
-          "input": "<:>",
-          "match": true
-        },
-        {
-          "input": "<a>",
-          "match": true
-        },
-        {
-          "input": "<9>",
-          "match": true
-        },
-        {
-          "input": "<b>",
-          "match": true
-        },
-        {
-          "input": "<d>",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "<[[:a[:digit:]b]>",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput24",
-      "subjects": [
-        {
-          "input": "<[>",
-          "match": true
-        },
-        {
-          "input": "<:>",
-          "match": true
-        },
-        {
-          "input": "<a>",
-          "match": true
-        },
-        {
-          "input": "<9>",
-          "match": true
-        },
-        {
-          "input": "<b>",
-          "match": true
-        },
-        {
-          "input": "<d>",
-          "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "(a)\\1b",
-      "flags": "",
-      "pcre2_options": [],
-      "source_file": "testinput24",
-      "subjects": [
-        {
-          "input": "a1b",
-          "match": false
-        },
-        {
-          "input": "aab",
-          "match": true
         }
       ]
     },
@@ -19105,18 +18950,6 @@
         {
           "input": "a",
           "match": false
-        }
-      ]
-    },
-    {
-      "pattern": "(.)\\1",
-      "flags": "i",
-      "pcre2_options": [],
-      "source_file": "testinput3",
-      "subjects": [
-        {
-          "input": "þÞ",
-          "match": true
         }
       ]
     },
