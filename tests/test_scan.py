@@ -81,6 +81,11 @@ HF_CASES = [
     # (?>X) of matches of one length (ERNIE's digit groups, with 3 for 510).
     (r"\p{Nd}{1,3}(?=(?>\p{Nd}{3})*(?:\P{Nd}|$))|\G\p{Nd}{3}", "1234567 89\u0661\u0662 x12",
      [(0, 1), (1, 4), (4, 7), (7, 8), (8, 9), (9, 12), (12, 14), (14, 16)]),
+    # \n of a group of one character (Nemotron-Parse: runs of one punctuation).
+    (r"""[\(\)\[\]\{\}]|([!"\#\$%\&'\*\+,\-\./:;<=>\?\\\^_`\|\~])\1*""",
+     "a!!?..-(x)--- ~~\u00e9**",
+     [(0, 1), (1, 3), (3, 4), (4, 6), (6, 7), (7, 8), (8, 9), (9, 10), (10, 13), (13, 14),
+      (14, 16), (16, 17), (17, 19)]),
     # An iteration that matched the empty string leaves the loop.
     ("(?:b?|a)+", "ba", [(0, 1), (1, 2)]),
     ("(?:b*|a)+", "bba", [(0, 2), (2, 3)]),

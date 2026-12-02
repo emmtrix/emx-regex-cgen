@@ -61,6 +61,7 @@ CASES: list[tuple[str, str, dict]] = [
      {"scan": True, "emit_main": True}),
     ("syntax_oniguruma.c",     r"0x\h{2}?",              {"syntax": "oniguruma"}),
     ("syntax_atomic.c",        r"(?>[0-9]*)x|(?>ab|cd)", {"syntax": "oniguruma"}),
+    ("syntax_backref.c",       r"([.!?])\1*",            {"syntax": "oniguruma"}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),
     ("char_class_bitnfa.c",           r"[a-z0-9_]+",            {"engine": "bitnfa"}),

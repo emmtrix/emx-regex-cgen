@@ -257,6 +257,18 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("(?>(?:ab){1,2}?)ab", "abab", True),
         ("(?>(?:ab){1,2}?)", "abab", False),
         ("(?>(?:a|bc)*?)a", "a", True),
+        # \n: a group of one character of a list, then the same character.
+        ("(a)\\1", "aa", True),
+        ("(a|b)\\1", "ba", False),
+        ("(a|b)\\1", "bb", True),
+        ("(a)\\1", "aA", False),
+        ("(a)(?:\\1)*", "aaa", True),
+        ("(a)\\1+", "aaa", True),
+        ("((a)\\2)", "aa", True),
+        ("(a)(?=\\1)a", "aa", True),
+        ("([a-c])(b)\\1\\2", "cbcb", True),
+        ("(a)\\10", "a\x08", True),  # octal: there is no group 10
+        ("(a)\\1\u0663", "aa\u0663", True),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
@@ -282,7 +294,6 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         (r"\pL", r"bad escape \\p \(use \\p\{...\}\)"),
         (r"\Q", r"bad escape \\Q"),
         (r"\C", r"bad escape \\C"),
-        (r"\1", r"bad escape \\1"),
         (r"\y", r"bad escape \\y"),
         (r"\K", r"bad escape \\K"),
         (r"\R", r"bad escape \\R"),
@@ -309,6 +320,16 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         ("(?>a|ab)", "atomic group is only supported of matches of one length"),
         ("(?>(?:ab)*)", "atomic group is only supported of matches of one length"),
         ("(?i)(?>ss)", "atomic group is only supported of matches of one length"),
+        ("\\1", "invalid backref number/name"),
+        ("(a)\\2", "invalid backref number/name"),
+        ("(?<n>a)\\1", "numbered backref/call is not allowed"),
+        ("\\1(a)", "back-reference is only supported after its group of one character"),
+        ("(a\\1)", "back-reference is only supported after its group of one character"),
+        ("(?:(a)|b)\\1", "back-reference is only supported after its group of one character"),
+        ("(\\w)\\1", "back-reference is only supported after its group of one character"),
+        ("(?i)(a)\\1", "back-reference is only supported after its group of one character"),
+        ("([\\x{100}-\\x{13f}])" * 3 + "\\1\\2\\3",
+         "back-references expand to more than 4096 alternatives"),
         # A continuation byte outside a class, a lead byte without its
         # continuation bytes, a lead byte followed by no continuation byte.
         (r"\x80", r"bad escape \\x80: invalid code point value"),

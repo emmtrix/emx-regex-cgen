@@ -433,6 +433,19 @@ It differs from re2 in:
   `(?>(?:ab)*)`, and under `(?i)` literals and bracket classes, which may
   fold to several characters) raise `PatternError`
   ([syntax\_atomic.c](tests/golden/syntax_atomic.c)).
+- **Back-references** — `\1` to `\9` are supported after their group
+  when it matches one of at most 64 characters, as a literal, a bracket
+  class of literals and ranges or an alternation of them
+  (`([.!?])\1*`, `(a|b)\1`), not under `(?i)`: `(C)R` becomes the
+  alternation of `cR'` over the characters *c* of *C*, where *R'* is *R*
+  with `\1` replaced by *c*.  A back-reference before or inside its
+  group, in another alternative or outside a repeat of it (`\1(a)`,
+  `(a)|\1`, `(?:(a)|b)\1`) and one to a longer group (`(\w+)\1`)
+  raise `PatternError`, as do `\n` without group *n* and numbered
+  back-references next to named groups, as in Oniguruma, and groups
+  that expand to more than 4096 alternatives together.  `\1` followed
+  by a digit is not a back-reference
+  ([syntax\_backref.c](tests/golden/syntax_backref.c)).
 - **Case folding** — `(?i)` also uses multi-character folds: `ß`
   matches `ss`, `SS` and `ẞ`, and `ss` matches `ß`.  A run of literals
   is cut into folds from the left and not regrouped, so `(?i)sss`
@@ -515,7 +528,7 @@ match is decided.
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
 | `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
 | `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
-| `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) · [atomic group](tests/golden/syntax_atomic.c) |
+| `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) · [atomic group](tests/golden/syntax_atomic.c) · [back-reference](tests/golden/syntax_backref.c) |
 
 ### Bit-NFA Variants
 

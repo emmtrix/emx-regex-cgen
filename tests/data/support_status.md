@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 117 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 118 | 119 |
 
 ## re2/PCRE2
 
@@ -84,7 +84,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **53 of 55**.
+Models with all their regexes supported: **54 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -95,7 +95,7 @@ Models with all their regexes supported: **53 of 55**.
 | bigcode/starcoder2-7b | 1 of 1 | ✅ |
 | ibm-granite/granite-3.1-8b-instruct | 1 of 1 | ✅ |
 | microsoft/phi-2 | 1 of 1 | ✅ |
-| nvidia/NVIDIA-Nemotron-Parse-v1.1 | 1 of 2 | ❌ |
+| nvidia/NVIDIA-Nemotron-Parse-v1.1 | 2 of 2 | ✅ |
 | openai-community/gpt2 | 1 of 1 | ✅ |
 | tahrirchi/tahrirchi-bert-base | 7 of 7 | ✅ |
 | tiiuae/Falcon3-7B-Instruct | 1 of 1 | ✅ |
@@ -144,9 +144,8 @@ Models with all their regexes supported: **53 of 55**.
 | KRAFTON/Raon-1-mini | 1 of 1 | ✅ |
 | openarcane/Volt-TTS | 1 of 1 | ✅ |
 
-### Not supported (2)
+### Not supported (1)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
 | 115 | `ValueError: look-ahead needs more than 10000 DFA states (raise max_dfa_states)` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |
-| 118 | `error: bad escape \1` | nvidia/NVIDIA-Nemotron-Parse-v1.1 | ``[\(\)\[\]\{\}]\|([!"\#\$%\&'\*\+,\-\./:;<=>\?\\\^_`\\|\~])\1*`` |

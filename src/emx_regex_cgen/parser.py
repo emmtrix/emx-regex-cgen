@@ -132,6 +132,9 @@ LOOKAHEAD = _Const("LOOKAHEAD")  # (negate, items): (?=items) / (?!items)
 # (negate, [item]): Oniguruma's (?<=X) / (?<!X) of one character X (a
 # LITERAL, IN or ANY, maybe inside FLAGS), or (?<!A) of an anchor A.
 LOOKBEHIND = _Const("LOOKBEHIND")
+# (BACKREF, (n, position)): Oniguruma's back-reference \n, only between
+# _escape() and _resolve_backrefs(), which replaces it.
+BACKREF = _Const("BACKREF")
 # A possessive quantifier, only between _quantifier() and _piece().
 _POSSESSIVE = _Const("POSSESSIVE")
 # (FOLD_SEQUENCES, None) in an ``IN`` list: under (?i) the class also
@@ -250,6 +253,115 @@ def _char_width(items: list, ignorecase: bool) -> int | None:
     return width
 
 
+_BACKREF_UNSUPPORTED = (
+    "back-reference is only supported after its group of one character "
+    "of at most 64 listed ones"
+)
+# Characters a group a back-reference names may match (its alternatives).
+_MAX_BACKREF_CHARS = 64
+# Alternatives all back-referenced groups together may expand to.
+_MAX_BACKREF_EXPANSION = 4096
+
+
+def _char_set(items: list) -> set[int] | None:
+    """The characters of *items* when it matches one of a few characters
+    (a literal, a bracket class of literals and ranges or an alternation
+    of those, not under (?i)); else ``None``."""
+    while len(items) == 1 and items[0][0] is FLAGS and not items[0][1][0] & IGNORECASE:
+        items = items[0][1][2]
+    if len(items) != 1:
+        return None
+    op, val = items[0]
+    if op is LITERAL:
+        return {val}
+    chars: set[int] = set()
+    if op is BRANCH:
+        for branch in val[1]:
+            sub = _char_set(branch)
+            if sub is None:
+                return None
+            chars |= sub
+        return chars if len(chars) <= _MAX_BACKREF_CHARS else None
+    if op is not IN:
+        return None
+    for sub_op, sub_val in val:
+        if sub_op is FOLD_SEQUENCES:  # only under (?i)
+            continue
+        if sub_op is LITERAL:
+            chars.add(sub_val)
+        elif sub_op is RANGE and sub_val[1] - sub_val[0] < _MAX_BACKREF_CHARS:
+            chars.update(range(sub_val[0], sub_val[1] + 1))
+        else:
+            return None
+    return chars if 0 < len(chars) <= _MAX_BACKREF_CHARS else None
+
+
+def _map_items(node: tuple, fn) -> tuple:
+    """*node* with *fn* applied to each item list it contains; *node*
+    itself when *fn* returns every list unchanged (the same object), so
+    that a capture group keeps its identity."""
+    op, val = node
+    if op is BRANCH:
+        branches = [fn(b) for b in val[1]]
+        if all(new is old for new, old in zip(branches, val[1])):
+            return node
+        return (op, (val[0], branches))
+    index = {FLAGS: 2, REPEAT: 2, LOOKAHEAD: 1, LOOKBEHIND: 1}.get(op)
+    if index is None:
+        return node
+    sub = fn(val[index])
+    if sub is val[index]:
+        return node
+    return (op, (*val[:index], sub, *val[index + 1 :]))
+
+
+def _replace_backref(items: list, n: int, char: int) -> list:
+    """*items* with back-reference *n* replaced by the literal *char*
+    (*items* itself when it has none)."""
+    out = [
+        (LITERAL, char) if node[0] is BACKREF and node[1][0] == n
+        else _map_items(node, lambda sub: _replace_backref(sub, n, char))
+        for node in items
+    ]
+    return items if all(new is old for new, old in zip(out, items)) else out
+
+
+def _expand_backrefs(items: list, nodes: dict[int, int]) -> list:
+    """Expand the groups of *nodes* (``id`` of a capture node -> its
+    number) in *items*: see :meth:`_Parser._resolve_backrefs`."""
+    for i, node in enumerate(items):
+        n = nodes.get(id(node))
+        if n is not None:
+            rest = items[i + 1 :]
+            branches = [
+                _expand_backrefs([(LITERAL, c), *_replace_backref(rest, n, c)], nodes)
+                for c in sorted(_char_set(node[1][2]) or ())
+            ]
+            head = [_map_items(x, lambda sub: _expand_backrefs(sub, nodes)) for x in items[:i]]
+            return [*head, (BRANCH, (None, branches))]
+    out = [_map_items(x, lambda sub: _expand_backrefs(sub, nodes)) for x in items]
+    return items if all(new is old for new, old in zip(out, items)) else out
+
+
+def _first_backref(items: list) -> int | None:
+    """The position of the first back-reference left in *items*."""
+    for op, val in items:
+        if op is BACKREF:
+            return val[1]
+        found: list[int] = []
+
+        def visit(sub: list) -> list:
+            pos = _first_backref(sub)
+            if pos is not None:
+                found.append(pos)
+            return sub
+
+        _map_items((op, val), visit)
+        if found:
+            return found[0]
+    return None
+
+
 def _has_start_anchor(items: list) -> bool:
     """True when *items* contain an anchor a look-ahead may not contain.
 
@@ -276,6 +388,11 @@ class _Parser:
         self.source = source
         self.pos = 0
         self.flags = flags
+        # Capture groups by number: their node and whether (?i) was on.
+        self._captures: dict[int, tuple[tuple, bool]] = {}
+        self._ncaptures = 0
+        self._named = False
+        self._backrefs: list[tuple[int, int, bool]] = []  # number, position, (?i)
 
     # -- helpers -------------------------------------------------------------
 
@@ -304,6 +421,43 @@ class _Parser:
         result = self._regex()
         if not self._at_end:
             raise self._error("unbalanced parenthesis")
+        if self._backrefs:
+            result = self._resolve_backrefs(result)
+        return result
+
+    def _resolve_backrefs(self, items: list) -> list:
+        """Replace Oniguruma's back-references ``\\n``.
+
+        Supported is a back-reference to a group that matches one character
+        of a few (a literal, a bracket class of literals and ranges or an
+        alternation of those), not under (?i), that comes after the group
+        in the same sequence (maybe nested): ``(C)R`` becomes the
+        alternation of ``c R'`` over the characters c of C, where R' is R
+        with ``\\n`` replaced by c.  All groups together expand to at most
+        :data:`_MAX_BACKREF_EXPANSION` alternatives.
+        """
+        for n, pos, ignorecase in self._backrefs:
+            if self._named:
+                raise self._error("numbered backref/call is not allowed (use name)", pos)
+            if n > self._ncaptures:
+                raise self._error("invalid backref number/name", pos)
+            node, group_ignorecase = self._captures[n]
+            if ignorecase or group_ignorecase or _char_set(node[1][2]) is None:
+                raise self._error(_BACKREF_UNSUPPORTED, pos)
+        refs = {n for n, _, _ in self._backrefs}
+        expansion = 1
+        for n in refs:
+            expansion *= len(_char_set(self._captures[n][0][1][2]) or ())
+        if expansion > _MAX_BACKREF_EXPANSION:
+            raise self._error(
+                f"back-references expand to more than {_MAX_BACKREF_EXPANSION} alternatives",
+                self._backrefs[0][1],
+            )
+        nodes = {id(self._captures[n][0]): n for n in refs}
+        result = _expand_backrefs(items, nodes)
+        left = _first_backref(result)
+        if left is not None:
+            raise self._error(_BACKREF_UNSUPPORTED, left)
         return result
 
     # -- verbose-mode helpers ------------------------------------------------
@@ -556,11 +710,17 @@ class _Parser:
 
         # Capturing group: captures do not exist in the automaton, so the
         # content is inlined like a non-capturing group.
+        self._ncaptures += 1
+        number = self._ncaptures
+        ignorecase = bool(self.flags & IGNORECASE)
         items = self._regex()
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        return self._capture(items)
+        node = self._capture(items)
+        if self._onig:
+            self._captures[number] = (node, ignorecase)
+        return node
 
     def _capture(self, items: list):
         """The content of a capturing group.
@@ -674,6 +834,7 @@ class _Parser:
             raise self._error(f"missing {close}, unterminated name", name_start)
         if not _is_group_name(self.source[name_start : self.pos]):
             raise self._error("bad capture group name", name_start)
+        self._named = True
         self._advance()  # consume '>'
 
         items = self._regex()
@@ -1142,6 +1303,12 @@ class _Parser:
                 anything = (FLAGS, (DOTALL, 0, [(ANY, None)]))
                 branches = [[not_newline], [newline, anything]]
                 return (LOOKAHEAD, (True, [(BRANCH, (None, branches))]))
+
+        # Oniguruma's back-reference: a single digit "\1" to "\9" (with
+        # more digits it may be an octal escape).
+        if self._onig and "1" <= ch <= "9" and not "0" <= (self._peek() or "") <= "9":
+            self._backrefs.append((int(ch), esc_pos, bool(self.flags & IGNORECASE)))
+            return (BACKREF, (int(ch), esc_pos))
 
         # Character escapes: "\n", "\x41", octal "\101" (a single "\1" to
         # "\9" would be a back-reference), ...
