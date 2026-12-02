@@ -230,6 +230,7 @@ def parse_test_file(filepath):
 
         # Pattern line starts with '/'
         if stripped.startswith("/"):
+            start_line = line_idx
             pat_start = pos + 1  # skip the opening '/'
             result = find_closing_delimiter(flat, pat_start)
             if result is None:
@@ -316,6 +317,7 @@ def parse_test_file(filepath):
                     "pattern": pattern,
                     "flags": flags,
                     "flags_raw": flags_raw,
+                    "line": start_line,
                     "subjects": subjects,
                 }
             )

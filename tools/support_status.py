@@ -8,8 +8,9 @@ Every *provider* is a corpus of patterns with subjects whose results an
 oracle recorded:
 
 * full match (``tests/suites.py``): the PCRE2 test suite filtered for re2
-  (``re2_compat_results.json``) and the Hugging Face pre-tokenizer regexes
-  (``tokenizer_compat_results.json``).  Each pattern is generated for the
+  (``re2_compat_results.json``), its patterns re2 rejects with PCRE2 as the
+  oracle (``pcre2_nonre2_results.json``) and the Hugging Face pre-tokenizer
+  regexes (``tokenizer_compat_results.json``).  Each pattern is generated for the
   engines ``dfa`` (unit byte and codepoint) and ``bitnfa``, compiled and run
   on its subjects; the match result must equal the recorded one.
 * scan (``tokenizer_scan_results.json``): the ``tokenizer.json`` regexes of
@@ -368,8 +369,11 @@ class Provider:
 def _providers() -> list[Provider]:
     out = []
     for name, suite in CODEGEN_SUITES.items():
-        cases = json.loads(suite.cases.read_text(encoding="utf-8"))["test_cases"]
-        out.append(Provider(name, FULLMATCH, suite.cases, suite.oracle, cases, suite.options))
+        data = json.loads(suite.cases.read_text(encoding="utf-8"))
+        oracle = suite.oracle or data["summary"]["oracle"]
+        out.append(
+            Provider(name, FULLMATCH, suite.cases, oracle, data["test_cases"], suite.options)
+        )
     path = DATA / "tokenizer_scan_results.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     oracle = "`" + data["summary"]["oracle"].split(" Split")[0] + "`"
