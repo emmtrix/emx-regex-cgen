@@ -36,12 +36,17 @@ def _normalize_error(msg: str) -> str:
     return _RE_NFA_POS.sub("NFA has <N> positions", msg)
 
 
-@pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+@pytest.mark.parametrize(
+    ("engine", "unit"),
+    [("dfa", "byte"), ("dfa", "codepoint"), ("bitnfa", "auto")],
+    ids=["dfa", "dfa-codepoint", "bitnfa"],
+)
 def test_fullmatch(
     case_key: tuple[str, int],
     codegen_cases: dict[str, list[dict]],
     codegen_errors: dict[tuple[str, str, int], str],
     engine: str,
+    unit: str,
     tmp_path: Path,
 ) -> None:
     """Generate -> compile -> execute for every subject of *pattern*."""
@@ -54,9 +59,16 @@ def test_fullmatch(
 
     try:
         exe = build_matcher(
-            pattern, tmp_path, flags=flags, engine=engine, **CODEGEN_SUITES[suite].options
+            pattern,
+            tmp_path,
+            flags=flags,
+            engine=engine,
+            unit=unit,
+            **CODEGEN_SUITES[suite].options,
         )
     except Exception as exc:
+        if unit == "codepoint" and "well-formed UTF-8" in str(exc):
+            pytest.skip("the pattern matches ill-formed UTF-8 (\\C)")
         actual_error = format_exception(exc)
         if expected_error is None:
             # Tolerate NFA/DFA limit failures that differ across Python

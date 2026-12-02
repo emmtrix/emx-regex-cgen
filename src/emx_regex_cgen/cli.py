@@ -6,7 +6,7 @@ import argparse
 import inspect
 import sys
 
-from .codegen import ENCODINGS, ENGINES, MODES, SYNTAXES, generate
+from .codegen import ENCODINGS, ENGINES, MODES, SYNTAXES, UNITS, generate
 
 # Option defaults come from generate() so the two cannot drift apart.
 _DEFAULTS = {
@@ -91,6 +91,16 @@ def main(argv: list[str] | None = None) -> None:
         "and engine dfa fails (default: %(default)s)",
     )
     parser.add_argument(
+        "--unit",
+        choices=UNITS,
+        default=_DEFAULTS["unit"],
+        help=(
+            "What a DFA transition reads: byte, codepoint (decodes UTF-8 and "
+            "looks up the code point's class; rejects ill-formed UTF-8), or "
+            "auto (codepoint when its tables are smaller; default)"
+        ),
+    )
+    parser.add_argument(
         "--row-dedup",
         choices=MODES,
         default=_DEFAULTS["row_dedup"],
@@ -104,9 +114,9 @@ def main(argv: list[str] | None = None) -> None:
         choices=MODES,
         default=_DEFAULTS["alphabet_compression"],
         help=(
-            "Alphabet compression into equivalence classes: yes (unless "
-            "it needs 256 columns), no (never), auto (when it makes the "
-            "tables smaller; default)"
+            "Alphabet compression of the byte unit into equivalence classes: "
+            "yes (unless it needs 256 columns), no (never), auto (when it "
+            "makes the tables smaller; default)"
         ),
     )
     parser.add_argument(
@@ -114,7 +124,7 @@ def main(argv: list[str] | None = None) -> None:
         type=int,
         default=_DEFAULTS["size_threshold"],
         help=(
-            "Table-size threshold (cells = states × 256) for --row-dedup "
+            "Table-size threshold (cells = states × columns) for --row-dedup "
             "auto (default: %(default)s)"
         ),
     )
@@ -156,6 +166,7 @@ def main(argv: list[str] | None = None) -> None:
             max_dfa_states=args.max_dfa_states,
             scan=args.scan,
             syntax=args.syntax,
+            unit=args.unit,
         )
     except Exception as exc:
         print(f"error: {exc}", file=sys.stderr)

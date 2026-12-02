@@ -25,6 +25,8 @@ src/emx_regex_cgen/
 ├── codegen.py         # generate() and DFA → C code emission
 ├── codegen_bitnfa.py  # Position NFA → bit-parallel C code emission
 ├── codegen_scan.py    # Scan DFA → <prefix>_find() C code emission
+├── codepoint.py       # Byte DFA → DFA over code-point classes, class map (unit="codepoint")
+├── codegen_codepoint.py # Code-point DFA → C code emission (UTF-8 decoding)
 ├── c_util.py          # Helpers shared by both emitters (literals, comments, main())
 └── result.py          # GeneratedCode result type
 ```
@@ -48,7 +50,13 @@ src/emx_regex_cgen/
    More than `max_dfa_states` (default 10 000) states raise
    `DFAStateLimitExceeded`.
 4. **Minimise** – Hopcroft's algorithm reduces the DFA.
-5. **Emit** – A table-driven C function is generated from the DFA.
+5. **Emit** – A table-driven C function is generated from the DFA.  With
+   `unit="codepoint"` (or `"auto"` when its tables are smaller)
+   `codepoint.py` first turns the byte DFA into a DFA over code-point
+   classes: its states are the byte DFA's states between two characters,
+   so assertions and look-aheads carry over.  It needs a byte DFA that
+   rejects all ill-formed UTF-8 (`rejects_ill_formed_utf8`, which `\C`
+   breaks), because the generated decoder rejects it.
 
 The `bitnfa` engine replaces steps 3–5: the NFA is reduced to a position
 NFA (at most 256 positions) and emitted as bit-parallel C code.
@@ -74,8 +82,8 @@ downloads the UCD files from unicode.org).
 
 `python tools/bench_tables.py [--speed N]` reports the bytes of the DFA
 tables over all suite patterns for each `alphabet_compression` /
-`row_dedup` setting, and with `--speed` the ns per input byte of N of them
-(gcc).  Run it before and after a change to the table layout or the
+`row_dedup` setting and for `unit="codepoint"` (`cp`, class map
+included), and with `--speed` the ns per input byte of N of them (gcc).  Run it before and after a change to the table layout or the
 `"auto"` rules.
 
 ## Coding Conventions

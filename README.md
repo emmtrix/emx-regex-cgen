@@ -18,11 +18,17 @@ static C code for embedded and performance-critical applications.
   with no loops over words. The variant (`uint8`, `uint16`, `uint32`,
   or `uint32_t[N]`) is selected automatically based on the number of
   NFA positions.
+- **Code-point classes** — in UTF-8 mode the DFA can read whole code
+  points instead of bytes (`unit`, default `"auto"`: whenever its tables
+  are smaller).  Code points that the pattern does not tell apart share a
+  class, so `\p{L}` is one column instead of hundreds of UTF-8 byte
+  states: the GPT-2 pre-tokenizer DFA shrinks from 277 KB to 6.5 KB.
 - **No dynamic memory allocation** — all data is `static const`; no
   `malloc`, no `free`.
 - **Simple inner loop** — the matching loop performs a single table
-  lookup per byte (DFA, branch-free unless `early_exit` is set) or one
-  bit test per NFA position (bitnfa); no data-dependent inner loops.
+  lookup per byte (DFA, branch-free unless `early_exit` is set), per code
+  point (DFA over code-point classes, plus the UTF-8 decoding and the
+  class lookup) or one bit test per NFA position (bitnfa).
 - **re2 feature set** — supports the same subset of regular expressions
   as Google's [re2](https://github.com/google/re2) library (no
   back-references, no look-behind), plus look-ahead.  With
@@ -116,6 +122,7 @@ generate(
     max_dfa_states=10000,
     scan=False,
     syntax="re2",
+    unit="auto",
 )
 ```
 
@@ -129,9 +136,10 @@ Library arguments map directly to the generator settings:
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
+| `unit` | `str` | `"auto"` | DFA fullmatch only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `scan=True`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
 | `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for transition-row deduplication. |
-| `alphabet_compression` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression. |
-| `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × 256) used by `"auto"` for `row_dedup`. |
+| `alphabet_compression` | `str` | `"auto"` | DFA, byte unit only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression. |
+| `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
@@ -198,6 +206,7 @@ usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--scan]
                       [--prefix PREFIX] [--syntax {re2,oniguruma}]
                       [--flags FLAGS] [--encoding {utf8,bytes}]
                       [--unicode-classes] [--max-dfa-states MAX_DFA_STATES]
+                      [--unit {auto,byte,codepoint}]
                       [--row-dedup {auto,yes,no}]
                       [--alphabet-compression {auto,yes,no}]
                       [--size-threshold SIZE_THRESHOLD]
@@ -237,17 +246,23 @@ options:
   --max-dfa-states MAX_DFA_STATES
                         DFA state limit; beyond it engine auto falls back to
                         bitnfa and engine dfa fails (default: 10000)
+  --unit {auto,byte,codepoint}
+                        What a DFA transition reads: byte, codepoint (decodes
+                        UTF-8 and looks up the code point's class; rejects
+                        ill-formed UTF-8), or auto (codepoint when its tables
+                        are smaller; default)
   --row-dedup {auto,yes,no}
                         Transition-row deduplication: yes (always), no
                         (never), auto (when table exceeds --size-threshold;
                         default)
   --alphabet-compression {auto,yes,no}
-                        Alphabet compression into equivalence classes: yes
-                        (unless it needs 256 columns), no (never), auto (when
-                        it makes the tables smaller; default)
+                        Alphabet compression of the byte unit into equivalence
+                        classes: yes (unless it needs 256 columns), no
+                        (never), auto (when it makes the tables smaller;
+                        default)
   --size-threshold SIZE_THRESHOLD
-                        Table-size threshold (cells = states × 256) for --row-
-                        dedup auto (default: 8192)
+                        Table-size threshold (cells = states × columns) for
+                        --row-dedup auto (default: 8192)
   --early-exit {yes,no}
                         Emit early-exit check inside the DFA loop: yes (break
                         when dead state is reached), no (always process full
@@ -421,7 +436,8 @@ match is decided.
 | `--encoding bytes` | Raw byte semantics (no UTF-8) | [encoding\_bytes.c](tests/golden/encoding_bytes.c) · [bitnfa](tests/golden/encoding_bytes_bitnfa.c) |
 | `--prefix NAME` | Custom identifier prefix | [prefix.c](tests/golden/prefix.c) · [bitnfa](tests/golden/prefix_bitnfa.c) |
 | `--emit-main` | Include standalone `main()` | [emit\_main.c](tests/golden/emit_main.c) · [bitnfa](tests/golden/emit_main_bitnfa.c) |
-| `--alphabet-compression yes` | Byte equivalence-class compression | [alphabet\_compression.c](tests/golden/alphabet_compression.c) |
+| `--unit byte` | DFA reads bytes (the default `auto` reads code points where that is smaller, as in [unicode.c](tests/golden/unicode.c)) | [unit\_byte.c](tests/golden/unit_byte.c) |
+| `--alphabet-compression yes` | Byte equivalence-class compression (byte unit) | [alphabet\_compression.c](tests/golden/alphabet_compression.c) |
 | `--row-dedup yes` | Transition-row deduplication | [row\_dedup.c](tests/golden/row_dedup.c) |
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
@@ -445,7 +461,8 @@ that can hold all NFA positions:
 
 ### DFA Engine (default)
 
-The generator produces:
+With the byte unit (`unit="byte"`, or `"auto"` when it is smaller) the
+generator produces:
 
 1. An optional **alphabet map** (`static const uint8_t regex_alphabet[256]`)
    mapping each byte to its equivalence class (emitted when alphabet
@@ -486,6 +503,36 @@ bool regex_match(const char *input, size_t len) {
     return state >= 6;
 }
 ```
+
+### Code-point unit
+
+With `unit="codepoint"` (or `"auto"` when it is smaller) the DFA reads
+whole code points.  It is derived from the byte DFA: its states are the
+byte DFA's states between two characters, and code points that lead every
+such state to the same successor form one class.  The generator produces:
+
+1. A **class legend** comment (up to four ranges per class).
+2. The **class map**: `regex_ascii_class[128]` (when the ASCII classes
+   are not read from the leaf table) and one to three stages
+   `regex_cp_stage1`, `regex_cp_stage2`, `regex_cp_class`; equal blocks
+   of a stage are stored once, and the block sizes are those that make
+   the map smallest.  Code points from the last class change on all share
+   one class and are not stored.
+3. The **transition table** `regex_transitions[M][C]` with one column
+   per class (rounded up to a power of two), and an optional row map as
+   for bytes.
+4. A **match function** that decodes UTF-8: ASCII takes its class from a
+   table at once; a multi-byte character is decoded and checked, and
+   ill-formed UTF-8 (a stray continuation byte, an overlong form, a
+   surrogate, more than U+10FFFF, a truncated character) does not match.
+   The byte unit rejects such input as well, so both units match the same
+   strings.
+
+The class lookup does not depend on the state, so it overlaps with the
+transition chain: on mostly ASCII text the code-point unit is as fast as
+the byte unit, on other text faster (one transition per character).  See
+[unicode.c](tests/golden/unicode.c) (`\x{00e9}+`; the byte unit:
+[unit\_byte.c](tests/golden/unit_byte.c)).
 
 ### Scan Mode (`--scan`)
 

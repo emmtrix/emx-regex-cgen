@@ -4,21 +4,11 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* byte classes:
+/* code point classes:
  *   0: 0-'`', 'b'-'d', 'f'-'h', 'j'-'n', ...
  *   1: 'a', 'e', 'i', 'o', ...
- *   2: 128-143
- *   3: 144-159
- *   4: 160-191
- *   5: 194-223
- *   6: 224
- *   7: 225-236, 238-239
- *   8: 237
- *   9: 240
- *  10: 241-243
- *  11: 244
  */
-static const uint8_t regex_alphabet[256] = {
+static const uint8_t regex_cp_class[128] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -26,41 +16,49 @@ static const uint8_t regex_alphabet[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1,
-    0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
-    3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,
-    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
-    1, 1, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
-    5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5,
-    6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 7, 7,
-    9, 10, 10, 10, 11, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1
+    0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-static const uint8_t regex_transitions[10][16] = {
+static const uint8_t regex_transitions[3][2] = {
     /* state 0 */ { 0 },
-    /* state 1 */ { [0] = 9, [5] = 2, [6] = 3, [7] = 4, [8] = 5, [9] = 6, [10] = 7, [11] = 8 },
-    /* state 2 */ { [2] = 9, [3] = 9, [4] = 9 },
-    /* state 3 */ { [4] = 2 },
-    /* state 4 */ { [2] = 2, [3] = 2, [4] = 2 },
-    /* state 5 */ { [2] = 2, [3] = 2 },
-    /* state 6 */ { [3] = 4, [4] = 4 },
-    /* state 7 */ { [2] = 4, [3] = 4, [4] = 4 },
-    /* state 8 */ { [2] = 4 },
-    /* state 9 */ { [0] = 9, [5] = 2, [6] = 3, [7] = 4, [8] = 5, [9] = 6, [10] = 7, [11] = 8 },
+    /* state 1 */ { [0] = 2 },
+    /* state 2 */ { [0] = 2 },
 };
 
-/* regex:                "[^aeiou]+"
- * flags:                ""
- * encoding:             utf8
- * alphabet-compression: yes
- * row-deduplication:    no
- * early-exit:           no
+/* regex:             "[^aeiou]+"
+ * flags:             ""
+ * encoding:          utf8
+ * unit:              codepoint
+ * row-deduplication: no
+ * early-exit:        no
  */
 bool regex_match(const char *input, size_t len) {
+    const unsigned char *p = (const unsigned char *)input, *end = p + len;
     uint8_t state = 1;
-    for (size_t i = 0; i < len; i++) {
-        state = regex_transitions[state][regex_alphabet[(unsigned char)input[i]]];
+    while (p < end) {
+        uint32_t cp = *p++;
+        unsigned cls;
+        if (cp < 0x80) {
+            cls = regex_cp_class[cp];
+        } else {
+            if (cp < 0xC2 || cp > 0xF4)
+                return false;
+            int n = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : 1;
+            if (end - p < n)
+                return false;
+            cp &= 0x3Fu >> n;
+            for (int k = 0; k < n; k++) {
+                if ((p[k] & 0xC0) != 0x80)
+                    return false;
+                cp = (cp << 6) | (p[k] & 0x3F);
+            }
+            p += n;
+            if (n > 1 && (cp < (n == 2 ? 0x800u : 0x10000u) || cp > 0x10FFFF
+                          || (cp >= 0xD800 && cp <= 0xDFFF)))
+                return false;
+            cls = 0;
+        }
+        state = regex_transitions[state][cls];
     }
-    return state >= 9;
+    return state >= 2;
 }

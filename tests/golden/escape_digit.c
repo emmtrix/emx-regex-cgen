@@ -4,24 +4,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* byte classes:
- *   0: 0-',', '.'-'/', ':'-255
+/* code point classes:
+ *   0: 0-',', '.'-'/', ':'-U+10FFFF
  *   1: '-'
  *   2: '0'-'9'
  */
-static const uint8_t regex_alphabet[256] = {
+static const uint8_t regex_cp_class[128] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
     2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -43,17 +35,40 @@ static const uint8_t regex_transitions[12][4] = {
     /* state 11 */ { 0 },
 };
 
-/* regex:                "\d{4}-\d{2}-\d{2}"
- * flags:                ""
- * encoding:             utf8
- * alphabet-compression: yes
- * row-deduplication:    no
- * early-exit:           no
+/* regex:             "\d{4}-\d{2}-\d{2}"
+ * flags:             ""
+ * encoding:          utf8
+ * unit:              codepoint
+ * row-deduplication: no
+ * early-exit:        no
  */
 bool regex_match(const char *input, size_t len) {
+    const unsigned char *p = (const unsigned char *)input, *end = p + len;
     uint8_t state = 1;
-    for (size_t i = 0; i < len; i++) {
-        state = regex_transitions[state][regex_alphabet[(unsigned char)input[i]]];
+    while (p < end) {
+        uint32_t cp = *p++;
+        unsigned cls;
+        if (cp < 0x80) {
+            cls = regex_cp_class[cp];
+        } else {
+            if (cp < 0xC2 || cp > 0xF4)
+                return false;
+            int n = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : 1;
+            if (end - p < n)
+                return false;
+            cp &= 0x3Fu >> n;
+            for (int k = 0; k < n; k++) {
+                if ((p[k] & 0xC0) != 0x80)
+                    return false;
+                cp = (cp << 6) | (p[k] & 0x3F);
+            }
+            p += n;
+            if (n > 1 && (cp < (n == 2 ? 0x800u : 0x10000u) || cp > 0x10FFFF
+                          || (cp >= 0xD800 && cp <= 0xDFFF)))
+                return false;
+            cls = 0;
+        }
+        state = regex_transitions[state][cls];
     }
     return state >= 11;
 }

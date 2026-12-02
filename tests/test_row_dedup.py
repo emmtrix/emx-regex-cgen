@@ -23,8 +23,9 @@ from tests._support import build_matcher, run_matcher
 
 
 def _build(pattern: str, tmp_path: Path, flags: str = "", **kwargs) -> Path:
-    """Generate, write and compile a C matcher; return the executable path."""
-    return build_matcher(pattern, tmp_path, flags=flags, **kwargs)
+    """Generate, write and compile a byte-unit C matcher; return the
+    executable path."""
+    return build_matcher(pattern, tmp_path, flags=flags, unit="byte", **kwargs)
 
 
 def _run(exe: Path, inp: str) -> bool:
