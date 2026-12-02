@@ -102,6 +102,34 @@ def rejects_ill_formed_utf8(dfa: dict) -> bool:
     return True
 
 
+def scan_rejects_ill_formed_utf8(sdfa: dict) -> bool:
+    """Whether scan DFA *sdfa* reads no byte that makes the input
+    ill-formed: after such a byte it is dead or terminal (the byte only
+    decides look-aheads and ends the match attempt)."""
+    trans, first_terminal = sdfa["transitions"], sdfa["first_terminal"]
+    seen = {(s, _V_START) for s in sdfa["initial"]}
+    todo = list(seen)
+    while todo:
+        s, v = todo.pop()
+        for b in range(256):
+            t, w = trans.get((s, b), 0), _validate(v, b)
+            if w == _V_ERR:
+                if 0 < t < first_terminal:
+                    return False
+            elif t and (t, w) not in seen:
+                seen.add((t, w))
+                todo.append((t, w))
+    return True
+
+
+def _class_of(runs: list[tuple[int, int]]) -> list[int]:
+    out = [0] * (MAX_CP + 1)
+    ends = [start for start, _ in runs[1:]] + [MAX_CP + 1]
+    for (start, cls), end in zip(runs, ends):
+        out[start:end] = [cls] * (end - start)
+    return out
+
+
 class CodepointDFA(NamedTuple):
     """A DFA over code-point classes."""
 
@@ -117,99 +145,150 @@ class CodepointDFA(NamedTuple):
 
     def class_of(self) -> list[int]:
         """The class of every code point 0 .. MAX_CP."""
-        out = [0] * (MAX_CP + 1)
-        ends = [start for start, _ in self.runs[1:]] + [MAX_CP + 1]
-        for (start, cls), end in zip(self.runs, ends):
-            out[start:end] = [cls] * (end - start)
-        return out
+        return _class_of(self.runs)
 
 
-def _append(runs: list[tuple[int, int]], start: int, target: int) -> None:
+class CodepointScanDFA(NamedTuple):
+    """A scan DFA (:func:`~.scan.compile_scan`) over code-point classes.
+
+    The fields are those of the byte scan DFA, but *match_back* counts
+    from the start of the character that led to the state: the match ends
+    ``match_back - 1`` bytes before it.  *fail_back* is the *match_back* of
+    the state an ill-formed character leads to: it reads as byte 0xFF,
+    which no character contains (the match attempt ends there)."""
+
+    num_states: int
+    initial: list[int]
+    first_terminal: int
+    num_classes: int
+    transitions: list[list[int]]
+    runs: list[tuple[int, int]]
+    match_back: list[int]
+    eoi_back: list[int]
+    fail_back: list[int]
+
+    def class_of(self) -> list[int]:
+        """The class of every code point 0 .. MAX_CP."""
+        return _class_of(self.runs)
+
+
+def _append(runs: list, start: int, target) -> None:
     if not runs or runs[-1][1] != target:
         runs.append((start, target))
 
 
-def codepoint_dfa(dfa: dict) -> CodepointDFA | None:
-    """The code-point DFA of byte DFA *dfa*, or ``None`` if *dfa* accepts
-    ill-formed UTF-8."""
-    if not rejects_ill_formed_utf8(dfa):
-        return None
-    trans = dfa["transitions"]
+# (lead bytes, first code point of the lead's block, code-point bits below
+# the lead, continuation bytes)
+_LEADS = [(range(0xC2, 0xE0), 0xC0, 6, 1), (range(0xE0, 0xF0), 0xE0, 12, 2),
+          (range(0xF0, 0xF5), 0xF0, 18, 3)]
+
+
+def _char_dfa(
+    trans: dict, roots: list[int], match_back: list[int] | None = None
+) -> tuple[list[tuple[int, int]], list[list[int]], list[tuple[int, int]]]:
+    """The byte DFA *trans* read a character at a time, from *roots*.
+
+    A state is a pair ``(s, back)``: the byte DFA is in boundary state *s*,
+    and *back* is 0 or, for a scan DFA (*match_back* given), the last match
+    event among the bytes of the character just read (a look-ahead can
+    confirm a match in the middle of a character): the match ends
+    ``back - 1`` bytes before the start of the character.  Counting from
+    the start, not the end, keeps one state for characters of any length.
+    Returns the states in ascending order, ``transitions[state][class]`` and
+    the class runs.
+    """
 
     def step(s: int, b: int) -> int:
         return trans.get((s, b), 0)
 
-    # suffix[(s, k)]: runs (offset, state) over the 64**k values of k
-    # continuation bytes read from state s.
-    suffix: dict[tuple[int, int], list[tuple[int, int]]] = {}
+    def event(t: int, after: int) -> int:
+        """The event of entering *t* with *after* bytes of the character
+        still to read."""
+        return after + match_back[t] if match_back and match_back[t] else 0
 
-    def suffix_runs(s: int, k: int) -> list[tuple[int, int]]:
+    # suffix[(s, k)]: runs (offset, (state, event)) over the 64**k values of
+    # k continuation bytes read from state s; the event counts back from
+    # the end of the k bytes.
+    suffix: dict[tuple[int, int], list] = {}
+
+    def suffix_runs(s: int, k: int) -> list:
         key = (s, k)
         if key not in suffix:
-            runs: list[tuple[int, int]] = []
+            runs: list = []
             if k == 0:
-                runs.append((0, s))
+                runs.append((0, (s, 0)))
             else:
                 size = 64 ** (k - 1)
                 for c in range(64):
-                    for off, t in suffix_runs(step(s, 0x80 | c), k - 1):
-                        _append(runs, c * size + off, t)
+                    t1 = step(s, 0x80 | c)
+                    ev = event(t1, k - 1)
+                    for off, (t, back) in suffix_runs(t1, k - 1):
+                        _append(runs, c * size + off, (t, back or ev))
             suffix[key] = runs
         return suffix[key]
 
-    # (lead bytes, first code point of the lead's block, continuation bytes)
-    leads = [(range(0xC2, 0xE0), 0xC0, 6, 1), (range(0xE0, 0xF0), 0xE0, 12, 2),
-             (range(0xF0, 0xF5), 0xF0, 18, 3)]
+    runs_of: dict[int, list] = {}
 
-    def cp_runs(s: int) -> list[tuple[int, int]]:
-        """(first code point, successor state) runs of boundary state s.
+    def cp_runs(s: int) -> list:
+        """(first code point, successor) runs of boundary state s.
         Surrogates are ill-formed (the decoder rejects them); they continue
         the run before them, which keeps the classes few."""
-        runs: list[tuple[int, int]] = []
+        if s in runs_of:
+            return runs_of[s]
+        runs: list = []
         for b in range(0x80):
-            _append(runs, b, step(s, b))
-        for lead_range, base, shift, k in leads:
+            t = step(s, b)
+            _append(runs, b, (t, event(t, 0)))
+
+        def back(ev: int, k: int) -> int:
+            """Event *ev* of a k + 1 byte character, from its start."""
+            if not ev:
+                return 0
+            # A match ends at a character boundary (\C is excluded).
+            assert ev > k
+            return ev - k
+
+        for lead_range, base, shift, k in _LEADS:
             for lead in lead_range:
                 block = (lead - base) << shift
                 lo = max(block, (0x80, 0x800, 0x10000)[k - 1])
                 hi = min(block + (1 << shift) - 1, MAX_CP)
-                for off, t in suffix_runs(step(s, lead), k):
+                t0 = step(s, lead)
+                ev = event(t0, k)
+                for off, (t, ev_rest) in suffix_runs(t0, k):
                     cp = block + off
                     if cp > hi:
                         break
                     if SURROGATES[0] <= cp <= SURROGATES[1]:
                         continue
-                    _append(runs, max(cp, lo), t)
-                # A run that began before lo (overlong part) starts at lo.
+                    # A run that began before lo (overlong part) starts at lo.
+                    _append(runs, max(cp, lo), (t, back(ev_rest or ev, k)))
+        runs_of[s] = runs
         return runs
 
-    # Boundary states, reached from the initial state on whole characters.
-    by_state: dict[int, list[tuple[int, int]]] = {}
-    todo = [dfa["initial"], 0]
+    # States reached from the roots on whole characters.
+    seen: set[tuple[int, int]] = set()
+    todo = [(r, 0) for r in roots]
     while todo:
-        s = todo.pop()
-        if s in by_state:
+        key = todo.pop()
+        if key in seen:
             continue
-        by_state[s] = cp_runs(s)
-        todo.extend(t for _, t in by_state[s] if t not in by_state)
-
-    # Renumber in the byte DFA's order: the dead state stays 0, the
-    # accepting states stay last.
-    order = sorted(by_state)
-    index = {s: i for i, s in enumerate(order)}
-    first_accept = sum(s < dfa["first_accept"] for s in order)
+        seen.add(key)
+        todo.extend(t for _, t in cp_runs(key[0]) if t not in seen)
+    order = sorted(seen)
+    index = {key: i for i, key in enumerate(order)}
 
     # Classes: sweep the run starts of all states; a class is a column of
     # successor states.
-    starts = sorted({start for runs in by_state.values() for start, _ in runs})
-    pos = {s: 0 for s in order}
+    starts = sorted({start for s, _ in order for start, _ in cp_runs(s)})
+    pos = {s: 0 for s, _ in order}
     sig_class: dict[tuple[int, ...], int] = {}
     columns: list[tuple[int, ...]] = []
     runs: list[tuple[int, int]] = []
     for start in starts:
         sig = []
-        for s in order:
-            rs = by_state[s]
+        for s, _ in order:
+            rs = cp_runs(s)
             i = pos[s]
             while i + 1 < len(rs) and rs[i + 1][0] <= start:
                 i += 1
@@ -220,15 +299,83 @@ def codepoint_dfa(dfa: dict) -> CodepointDFA | None:
             sig_class[sig_t] = len(columns)
             columns.append(sig_t)
         _append(runs, start, sig_class[sig_t])
-
     transitions = [[col[i] for col in columns] for i in range(len(order))]
+    return order, transitions, runs
+
+
+def codepoint_dfa(dfa: dict) -> CodepointDFA | None:
+    """The code-point DFA of byte DFA *dfa*, or ``None`` if *dfa* accepts
+    ill-formed UTF-8."""
+    if not rejects_ill_formed_utf8(dfa):
+        return None
+    # Sorted like the byte DFA: the dead state stays 0, the accepting
+    # states stay last.
+    order, transitions, runs = _char_dfa(dfa["transitions"], [dfa["initial"], 0])
     return CodepointDFA(
         num_states=len(order),
-        initial=index[dfa["initial"]],
-        first_accept=first_accept,
-        num_classes=len(columns),
+        initial=order.index((dfa["initial"], 0)),
+        first_accept=sum(s < dfa["first_accept"] for s, _ in order),
+        num_classes=len(transitions[0]),
         transitions=transitions,
         runs=runs,
+    )
+
+
+def codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA | None:
+    """The code-point DFA of scan DFA *sdfa*, or ``None`` if *sdfa* reads
+    bytes that make the input ill-formed (``\\C``).
+
+    It reports the same matches: the match a state reports ends
+    ``match_back - 1`` bytes before the start of the character that led to
+    it (the byte DFA: ``match_back`` bytes before the position after the
+    byte).  On ill-formed UTF-8, the byte DFA's threads all die at the
+    byte that breaks the character, and its pending look-aheads are
+    decided as by any byte that starts no character; *fail_back* reads
+    byte 0xFF for it.
+    """
+    from .scan import _minimize
+
+    if not scan_rejects_ill_formed_utf8(sdfa):
+        return None
+    order, transitions, runs = _char_dfa(
+        sdfa["transitions"], sorted({*sdfa["initial"], 0}), sdfa["match_back"]
+    )
+    index = {key: i for i, key in enumerate(order)}
+    mdfa = _minimize({
+        "num_states": len(order),
+        "initial": [index[(s, 0)] for s in sdfa["initial"]],
+        "transitions": {
+            (s, c): t for s, row in enumerate(transitions) for c, t in enumerate(row)
+        },
+        "match_back": [back for _, back in order],
+        "eoi_back": [sdfa["eoi_back"][s] for s, _ in order],
+        "fail_back": [
+            sdfa["match_back"][sdfa["transitions"].get((s, 0xFF), 0)] for s, _ in order
+        ],
+    })
+    # Merged states can make classes equal: merge them too.
+    n = mdfa["num_states"]
+    old_columns = [
+        tuple(mdfa["transitions"].get((s, c), 0) for s in range(n))
+        for c in range(len(transitions[0]))
+    ]
+    new_class: dict[tuple[int, ...], int] = {}
+    for col in old_columns:
+        new_class.setdefault(col, len(new_class))
+    merged: list[tuple[int, int]] = []
+    for start, cls in runs:
+        _append(merged, start, new_class[old_columns[cls]])
+    columns = list(new_class)
+    return CodepointScanDFA(
+        num_states=n,
+        initial=mdfa["initial"],
+        first_terminal=mdfa["first_terminal"],
+        num_classes=len(columns),
+        transitions=[[col[s] for col in columns] for s in range(n)],
+        runs=merged,
+        match_back=mdfa["match_back"],
+        eoi_back=mdfa["eoi_back"],
+        fail_back=mdfa["fail_back"],
     )
 
 
@@ -275,7 +422,7 @@ def _width(max_val: int) -> int:
     return uint_type(max_val)[1] // 8
 
 
-def class_map(cdfa: CodepointDFA) -> ClassMap:
+def class_map(cdfa: CodepointDFA | CodepointScanDFA) -> ClassMap:
     """The smallest table for the classes of *cdfa*: direct, two or three
     stages."""
     limit, default = cdfa.runs[-1]

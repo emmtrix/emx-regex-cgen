@@ -92,9 +92,13 @@ def _char_offsets(text: str, pieces):
     return [(pos[a], pos[e]) for a, e in pieces]
 
 
+UNITS = pytest.mark.parametrize("unit", ["byte", "codepoint"])
+
+
+@UNITS
 @pytest.mark.parametrize(("pattern", "subject", "expected"), HF_CASES)
-def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
-    exe = _build(pattern, tmp_path, syntax="oniguruma")
+def test_hf_split(pattern: str, subject: str, expected, unit: str, tmp_path: Path) -> None:
+    exe = _build(pattern, tmp_path, syntax="oniguruma", unit=unit)
     data = subject.encode()
     assert _char_offsets(subject, _pieces(_matches(exe, data), len(data))) == expected
 
@@ -109,8 +113,9 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("(?U:a{1,3})a{1,3}", "aaaaa", [(0, 4)]),
     ],
 )
-def test_ungreedy_flag(pattern: str, subject: str, expected, tmp_path: Path) -> None:
-    exe = _build(pattern, tmp_path)
+@UNITS
+def test_ungreedy_flag(pattern: str, subject: str, expected, unit: str, tmp_path: Path) -> None:
+    exe = _build(pattern, tmp_path, unit=unit)
     assert _matches(exe, subject.encode()) == expected
 
 
@@ -122,9 +127,10 @@ def _tokenizer_cases():
     ]
 
 
+@UNITS
 @pytest.mark.parametrize("case", _tokenizer_cases())
-def test_tokenizer_patterns(case: dict, tmp_path: Path) -> None:
-    exe = _build(case["pattern"], tmp_path, syntax=case["syntax"])
+def test_tokenizer_patterns(case: dict, unit: str, tmp_path: Path) -> None:
+    exe = _build(case["pattern"], tmp_path, syntax=case["syntax"], unit=unit)
     for subject in case["subjects"]:
         data = subject["input"].encode()
         if b"\0" in data:

@@ -97,7 +97,8 @@ def main(argv: list[str] | None = None) -> None:
         help=(
             "What a DFA transition reads: byte, codepoint (decodes UTF-8 and "
             "looks up the code point's class; rejects ill-formed UTF-8), or "
-            "auto (codepoint when its tables are smaller and "
+            "auto (codepoint when its tables are smaller, with --scan when "
+            "the byte table also exceeds --size-threshold, and "
             "--alphabet-compression is not yes; default)"
         ),
     )
@@ -127,7 +128,7 @@ def main(argv: list[str] | None = None) -> None:
         default=_DEFAULTS["size_threshold"],
         help=(
             "Table-size threshold (cells = states × columns) for --row-dedup "
-            "auto (default: %(default)s)"
+            "auto and, with --scan, --unit auto (default: %(default)s)"
         ),
     )
     parser.add_argument(

@@ -308,17 +308,20 @@ class _ScanBuilder:
 def _minimize(dfa: dict) -> dict:
     """Merge equivalent states; the dead state stays state 0."""
     n = dfa["num_states"]
-    labels: dict[tuple[int, int], set[int]] = {}
+    # The per-state labels: those of compile_scan(), and "fail_back" of a
+    # code-point scan DFA (codepoint.codepoint_scan_dfa()).
+    keys = [k for k in ("match_back", "eoi_back", "fail_back") if k in dfa]
+    labels: dict[tuple[int, ...], set[int]] = {}
     for s in range(n):
-        labels.setdefault((dfa["match_back"][s], dfa["eoi_back"][s]), set()).add(s)
+        labels.setdefault(tuple(dfa[k][s] for k in keys), set()).add(s)
     state_map, num = _refine_partition(n, dfa["transitions"], list(labels.values()))
     # Blocks are numbered by their smallest state, so the dead state's
     # block is block 0.
-    match_back = [0] * num
-    eoi_back = [0] * num
+    label = {k: [0] * num for k in keys}
     for s in range(n):
-        match_back[state_map[s]] = dfa["match_back"][s]
-        eoi_back[state_map[s]] = dfa["eoi_back"][s]
+        for k in keys:
+            label[k][state_map[s]] = dfa[k][s]
+    eoi_back = label["eoi_back"]
     trans = {
         (state_map[s], b): state_map[t]
         for (s, b), t in dfa["transitions"].items()
@@ -336,7 +339,6 @@ def _minimize(dfa: dict) -> dict:
         "num_states": num,
         "initial": [new[state_map[s]] for s in dfa["initial"]],
         "transitions": {(new[s], b): new[t] for (s, b), t in trans.items()},
-        "match_back": [match_back[s] for s in order],
-        "eoi_back": [eoi_back[s] for s in order],
+        **{k: [label[k][s] for s in order] for k in keys},
         "first_terminal": num - len(terminal),
     }

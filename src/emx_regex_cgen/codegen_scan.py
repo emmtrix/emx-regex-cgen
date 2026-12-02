@@ -9,7 +9,8 @@ from .c_util import (
     pattern_fields,
     uint_type,
 )
-from .codegen import _transition_tables
+from .codegen import _Tables, _transition_tables
+from .codepoint import ClassMap, CodepointScanDFA
 from .compiler import _CTX_EDGE, _byte_ctx
 from .result import GeneratedCode
 
@@ -23,8 +24,46 @@ def _array(lines: list[str], decl: str, values: list[int]) -> None:
     lines.append("};")
 
 
+def scan_tables(
+    dfa: dict | CodepointScanDFA,
+    cmap: ClassMap | None,
+    *,
+    prefix: str,
+    row_dedup: str,
+    alphabet_compression: str,
+    size_threshold: int,
+) -> tuple[_Tables, int]:
+    """The transition tables of scan DFA *dfa* (a byte DFA, or with its
+    class map *cmap* a code-point DFA) and the bytes of all its tables."""
+    if cmap is None:
+        tables = _transition_tables(
+            dfa["num_states"],
+            dfa["transitions"],
+            prefix=prefix,
+            row_dedup=row_dedup,
+            alphabet_compression=alphabet_compression,
+            size_threshold=size_threshold,
+        )
+        match_back, eoi_back, initial = dfa["match_back"], dfa["eoi_back"], dfa["initial"]
+    else:
+        from .codegen_codepoint import codepoint_tables
+
+        tables = codepoint_tables(
+            dfa, cmap, prefix=prefix, row_dedup=row_dedup, size_threshold=size_threshold
+        )
+        match_back, eoi_back, initial = dfa.match_back, dfa.eoi_back, dfa.initial
+        if any(dfa.fail_back):
+            eoi_back = eoi_back + dfa.fail_back
+    back_bits = uint_type(max(match_back + eoi_back))[1]
+    nbytes = tables.nbytes + (len(match_back) + len(eoi_back)) * back_bits // 8
+    if len(set(initial)) > 1:
+        nbytes += 257 * uint_type(len(match_back) - 1)[1] // 8
+    return tables, nbytes
+
+
 def generate_scan_c_code(
-    dfa: dict,
+    dfa: dict | CodepointScanDFA,
+    cmap: ClassMap | None = None,
     *,
     prefix: str = "regex",
     emit_main: bool = False,
@@ -42,30 +81,58 @@ def generate_scan_c_code(
     It reports the leftmost match at or after *from* and, of the matches
     starting there, the one a backtracking engine finds first (see
     :mod:`.scan`).  In UTF-8 mode matches start on character boundaries.
+
+    With *cmap*, *dfa* is a code-point scan DFA (``unit="codepoint"``):
+    the search decodes UTF-8 and stops a match attempt at the first
+    ill-formed character.
     """
     check_prefix(prefix)
-    n = dfa["num_states"]
-    tables = _transition_tables(
-        n,
-        dfa["transitions"],
+    tables, _ = scan_tables(
+        dfa,
+        cmap,
         prefix=prefix,
         row_dedup=row_dedup,
         alphabet_compression=alphabet_compression,
         size_threshold=size_threshold,
     )
+    if cmap is not None:
+        from .codegen_codepoint import _class_legend, class_map_lines
+
+        lines = _class_legend(dfa) + class_map_lines(cmap, dfa.num_classes, prefix)
+        dfa = dfa._asdict()
+    else:
+        lines = []
+    n = dfa["num_states"]
     state_t = tables.state_t
-    lines = list(tables.lines)
+    lines += tables.lines
 
     lines.append("")
-    lines.append(
-        "/* A match ends match_back[s] bytes before the position after the byte that"
-    )
-    lines.append(" * led to state s (0: none); at the end of the input, eoi_back[s] - 1 bytes")
-    lines.append(" * before the end (0: none).  The last match reported is the best one. */")
-    back_t, _ = uint_type(max(dfa["match_back"] + dfa["eoi_back"]))
+    if cmap is None:
+        lines.append(
+            "/* A match ends match_back[s] bytes before the position after the byte that"
+        )
+        lines.append(" * led to state s (0: none); at the end of the input, eoi_back[s] - 1 bytes")
+        lines.append(" * before the end (0: none).  The last match reported is the best one. */")
+    else:
+        lines.append(
+            "/* A match ends match_back[s] - 1 bytes before the start of the character"
+        )
+        lines.append(" * that led to state s (0: none); at the end of the input, eoi_back[s] - 1")
+        lines.append(" * bytes before the end (0: none).  The last match reported is the best")
+        lines.append(" * one. */")
+    fail_back = dfa.get("fail_back") if any(dfa.get("fail_back", ())) else None
+    back_t, _ = uint_type(max(dfa["match_back"] + dfa["eoi_back"] + (fail_back or [])))
     _array(lines, f"static const {back_t} {prefix}_match_back[{n}]", dfa["match_back"])
     lines.append("")
     _array(lines, f"static const {back_t} {prefix}_eoi_back[{n}]", dfa["eoi_back"])
+    if fail_back:
+        lines.append("")
+        lines.append(
+            "/* An ill-formed character in state s reads as byte 0xFF, which no character"
+        )
+        lines.append(" * contains: it ends the match attempt, and a match ends fail_back[s] - 1")
+        lines.append(" * bytes before its start (0: none). */")
+        _array(lines, f"static const {back_t} {prefix}_fail_back[{n}]", fail_back)
 
     initial = dfa["initial"]
     # Start state by the byte before the start position (256: none).
@@ -81,13 +148,13 @@ def generate_scan_c_code(
     fields: list[tuple[str, str]] = []
     if pattern is not None:
         fields += pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
-    fields += [
-        ("scan", "leftmost-first"),
-        ("alphabet-compression", "yes" if tables.alphabet else "no"),
-        ("row-deduplication", "yes" if tables.row_dedup else "no"),
-    ]
+    fields.append(("scan", "leftmost-first"))
+    if cmap is not None:
+        fields.append(("unit", "codepoint"))
+    else:
+        fields.append(("alphabet-compression", "yes" if tables.alphabet else "no"))
+    fields.append(("row-deduplication", "yes" if tables.row_dedup else "no"))
     func = metadata_comment(fields)
-    next_state = tables.next_state(prefix, "s[i]")
     first_terminal = dfa["first_terminal"]
     # From a terminal state only the dead state follows: the match is final.
     stop = [f"        if (state >= {first_terminal}) return found;"] if first_terminal < n else []
@@ -96,13 +163,39 @@ def generate_scan_c_code(
         f"{' ' * len(f'static bool {prefix}_match_at(')}size_t *end) {{",
         f"    {state_t} state = {init_expr};",
         "    bool found = false;",
-        "    size_t i = pos;",
-        "    while (i < len) {",
-        f"        state = {next_state};",
-        "        i++;",
+    ]
+    if cmap is None:
+        func += [
+            "    size_t i = pos;",
+            "    while (i < len) {",
+            f"        state = {tables.next_state(prefix, 's[i]')};",
+            "        i++;",
+        ]
+        here = "i"
+    else:
+        from .codegen_codepoint import ascii_class_expr, class_expr, decode_lines
+
+        fail = "goto ill_formed;" if fail_back else "return found;"
+        func += [
+            "    const unsigned char *p = s + pos, *e = s + len;",
+            "    size_t q;  /* the start of the character */",
+            "    while (p < e) {",
+            "        q = (size_t)(p - s);",
+            "        uint32_t cp = *p++;",
+            "        unsigned cls;",
+            "        if (cp < 0x80) {",
+            f"            cls = {ascii_class_expr(cmap, prefix, 'cp')};",
+            "        } else {",
+            *decode_lines("            ", "p", "e", fail),
+            f"            cls = {class_expr(cmap, prefix, 'cp')};",
+            "        }",
+            f"        state = {tables.next_state(prefix, 'cls')};",
+        ]
+        here = "q + 1"
+    func += [
         "        if (state == 0) return found;",
         f"        if ({prefix}_match_back[state]) {{",
-        f"            *end = i - {prefix}_match_back[state];",
+        f"            *end = {here} - {prefix}_match_back[state];",
         "            found = true;",
         "        }",
         *stop,
@@ -112,6 +205,17 @@ def generate_scan_c_code(
         "        found = true;",
         "    }",
         "    return found;",
+    ]
+    if cmap is not None and fail_back:
+        func += [
+            "ill_formed:",
+            f"    if ({prefix}_fail_back[state]) {{",
+            f"        *end = q + 1 - {prefix}_fail_back[state];",
+            "        found = true;",
+            "    }",
+            "    return found;",
+        ]
+    func += [
         "}",
         "",
         "/* Find the leftmost match in input[from, len) (anchors and look-arounds see",

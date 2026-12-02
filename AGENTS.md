@@ -68,6 +68,12 @@ leftmost-first DFA (RE2-style: a state is an ordered list of NFA threads,
 lower-priority threads are cut once a match is found) from the
 unresolved NFA of `parse_to_nfa(..., full_match=False)`, and
 `codegen_scan.py` emits `<prefix>_find()`.  There is no bitnfa fallback.
+With the code-point unit `codepoint_scan_dfa` derives the scan DFA over
+code-point classes (states also carry the last match event of the
+character, counted from its start; `fail_back` reads an ill-formed
+character as byte 0xFF) and minimises it with `scan._minimize`; it needs
+a scan DFA that dies or ends at every ill-formed byte
+(`scan_rejects_ill_formed_utf8`, which `\C` breaks).
 
 ## Unicode Data
 
