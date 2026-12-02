@@ -9,7 +9,8 @@ oracle recorded:
 
 * full match (``tests/suites.py``): the PCRE2 test suite filtered for re2
   (``re2_compat_results.json``), its patterns re2 cannot run (re2 rejects
-  the pattern or cannot apply a modifier) with PCRE2 as the oracle (``pcre2_nonre2_results.json``) and the Hugging Face pre-tokenizer
+  the pattern or cannot apply a modifier) with PCRE2 as the oracle
+  (``pcre2_nonre2_results.json``) and the Hugging Face pre-tokenizer
   regexes (``tokenizer_compat_results.json``).  Each pattern is generated for the
   engines ``dfa`` (unit byte and codepoint) and ``bitnfa``, compiled and run
   on its subjects; the match result must equal the recorded one.
