@@ -21,22 +21,8 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -e ".[dev]"
-      - run: pytest -n auto -q --tb=short --maxfail=1
-
-  # Regenerates tests/data/support_status.md: committed to the PR branch,
-  # a failure on main when stale.
-  support-status:
-    runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write  # the support status step commits to the PR branch
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,7 +30,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install -e .
+      - run: pip install -e ".[dev]"
+      - run: pytest -n auto -q --tb=short --maxfail=1
+      # tests/data/support_status.md: committed to the PR branch, a failure
+      # on main when stale.
       - run: python tools/support_status.py
       - run: |
           git diff --exit-code && exit 0
