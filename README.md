@@ -442,7 +442,8 @@ It differs from re2 in:
   group, in another alternative or outside a repeat of it (`\1(a)`,
   `(a)|\1`, `(?:(a)|b)\1`) and one to a longer group (`(\w+)\1`)
   raise `PatternError`, as do `\n` without group *n* and numbered
-  back-references next to named groups, as in Oniguruma.  `\1` followed
+  back-references next to named groups, as in Oniguruma, and groups
+  that expand to more than 4096 alternatives together.  `\1` followed
   by a digit is not a back-reference
   ([syntax\_backref.c](tests/golden/syntax_backref.c)).
 - **Case folding** — `(?i)` also uses multi-character folds: `ß`

@@ -268,6 +268,7 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("(a)(?=\\1)a", "aa", True),
         ("([a-c])(b)\\1\\2", "cbcb", True),
         ("(a)\\10", "a\x08", True),  # octal: there is no group 10
+        ("(a)\\1\u0663", "aa\u0663", True),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
@@ -327,6 +328,8 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         ("(?:(a)|b)\\1", "back-reference is only supported after its group of one character"),
         ("(\\w)\\1", "back-reference is only supported after its group of one character"),
         ("(?i)(a)\\1", "back-reference is only supported after its group of one character"),
+        ("([\\x{100}-\\x{13f}])" * 3 + "\\1\\2\\3",
+         "back-references expand to more than 4096 alternatives"),
         # A continuation byte outside a class, a lead byte without its
         # continuation bytes, a lead byte followed by no continuation byte.
         (r"\x80", r"bad escape \\x80: invalid code point value"),

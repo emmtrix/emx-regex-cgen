@@ -255,10 +255,12 @@ def _char_width(items: list, ignorecase: bool) -> int | None:
 
 _BACKREF_UNSUPPORTED = (
     "back-reference is only supported after its group of one character "
-    "of a literal list"
+    "of at most 64 listed ones"
 )
 # Characters a group a back-reference names may match (its alternatives).
 _MAX_BACKREF_CHARS = 64
+# Alternatives all back-referenced groups together may expand to.
+_MAX_BACKREF_EXPANSION = 4096
 
 
 def _char_set(items: list) -> set[int] | None:
@@ -427,10 +429,12 @@ class _Parser:
         """Replace Oniguruma's back-references ``\\n``.
 
         Supported is a back-reference to a group that matches one character
-        of a few (a literal or a bracket class of literals and ranges), not
-        under (?i), that comes after the group in the same sequence (maybe
-        nested): ``(C)R`` becomes the alternation of ``c R'`` over the
-        characters c of C, where R' is R with ``\\n`` replaced by c.
+        of a few (a literal, a bracket class of literals and ranges or an
+        alternation of those), not under (?i), that comes after the group
+        in the same sequence (maybe nested): ``(C)R`` becomes the
+        alternation of ``c R'`` over the characters c of C, where R' is R
+        with ``\\n`` replaced by c.  All groups together expand to at most
+        :data:`_MAX_BACKREF_EXPANSION` alternatives.
         """
         for n, pos, ignorecase in self._backrefs:
             if self._named:
@@ -441,6 +445,14 @@ class _Parser:
             if ignorecase or group_ignorecase or _char_set(node[1][2]) is None:
                 raise self._error(_BACKREF_UNSUPPORTED, pos)
         refs = {n for n, _, _ in self._backrefs}
+        expansion = 1
+        for n in refs:
+            expansion *= len(_char_set(self._captures[n][0][1][2]) or ())
+        if expansion > _MAX_BACKREF_EXPANSION:
+            raise self._error(
+                f"back-references expand to more than {_MAX_BACKREF_EXPANSION} alternatives",
+                self._backrefs[0][1],
+            )
         nodes = {id(self._captures[n][0]): n for n in refs}
         result = _expand_backrefs(items, nodes)
         left = _first_backref(result)
@@ -1294,7 +1306,7 @@ class _Parser:
 
         # Oniguruma's back-reference: a single digit "\1" to "\9" (with
         # more digits it may be an octal escape).
-        if self._onig and "1" <= ch <= "9" and not (self._peek() or "").isdigit():
+        if self._onig and "1" <= ch <= "9" and not "0" <= (self._peek() or "") <= "9":
             self._backrefs.append((int(ch), esc_pos, bool(self.flags & IGNORECASE)))
             return (BACKREF, (int(ch), esc_pos))
 
