@@ -39,27 +39,27 @@ scan function for both units, compiled with `gcc -Werror`).
 | 2 | ✅ | Qwen/Qwen2.5-7B-Instruct, Qwen/Qwen3-8B | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{N}]?\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]+[\r\n]*\|\s*[…` |
 | 3 | ✅ | unsloth/Mistral-Nemo-Instruct-2407 | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+\|[^\r\n\p{L}\p…` |
 | 4 | ✅ | deepseek-ai/DeepSeek-V3 | `\p{N}{1,3}` |
-| 5 | ✅ | baidu/ERNIE-5.5-Flash-Base, deepseek-ai/DeepSeek-V3 | `[一-龥\u3040-ゟ゠-ヿ]+` |
-| 6 | ✅ | baidu/ERNIE-5.5-Flash-Base, deepseek-ai/DeepSeek-V3 | ``[!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{\|}~][A-Za-z]+\|[^\x0d\x0a\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+\| ?[\p{P…`` |
-| 7 | ✅ | deepseek-ai/deepseek-coder-6.7b-base, deepseek-ai/deepseek-llm-7b-base | `[\x0d\x0a]` |
+| 5 | ✅ | baidu/ERNIE-5.5-Flash-Base, deepseek-ai/DeepSeek-V3 | `[一-龥<U+3040>-ゟ゠-ヿ]+` |
+| 6 | ✅ | baidu/ERNIE-5.5-Flash-Base, deepseek-ai/DeepSeek-V3 | ``[!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{\|}~][A-Za-z]+\|[^<U+000D><U+000A>\p{L}\p{P}\p{S}]?[\p{L}\p{M}]+\| ?[\p{P…`` |
+| 7 | ✅ | deepseek-ai/deepseek-coder-6.7b-base, deepseek-ai/deepseek-llm-7b-base | `[<U+000D><U+000A>]` |
 | 8 | ✅ | deepseek-ai/deepseek-coder-6.7b-base | `\s?\p{L}+` |
 | 9 | ✅ | deepseek-ai/deepseek-coder-6.7b-base | `\s?\p{P}+` |
-| 10 | ✅ | deepseek-ai/deepseek-coder-6.7b-base, deepseek-ai/deepseek-llm-7b-base | `[一-龥ࠀ-一가-\ud7ff]+` |
+| 10 | ✅ | deepseek-ai/deepseek-coder-6.7b-base, deepseek-ai/deepseek-llm-7b-base | `[一-龥ࠀ-一가-<U+D7FF>]+` |
 | 11 | ✅ | deepseek-ai/deepseek-llm-7b-base | `\s?[A-Za-zµÀ-ÖØ-öø-ƺƼ-ƿǄ-ʓʕ-ʯͰ-ͳͶͷͻ-ͽͿΆΈ-ΊΌΎ-ΡΣ-ϵϷ-ҁҊ-ԯԱ-ՖႠ-ჅᎠ-Ᏽᏸ-ᏽᲐ-ᲺᲽ-Ჿᴀ-ᴫᵫ-ᵷᵹ-ᶚḀ-ἕἘ-Ἕἠ-…` |
-| 12 | ✅ | deepseek-ai/deepseek-llm-7b-base | `\s?[!-/:-~！-／：-～‘-‟\u3000-。]+` |
+| 12 | ✅ | deepseek-ai/deepseek-llm-7b-base | `\s?[!-/:-~！-／：-～‘-‟<U+3000>-。]+` |
 | 13 | ✅ | deepseek-ai/deepseek-llm-7b-base | `\s+$` |
 | 14 | ✅ | tiiuae/falcon-7b | `[0-9][0-9][0-9]` |
 | 15 | ❌ | bigscience/bloom | ` ?[^(\s\|[.,!?…。，、।۔،])]+` |
 | 16 | ✅ | CohereLabs/North-Mini-Code-1.0, MiniMaxAI/MiniMax-M1-80k, Xenova/gpt-4o +1 | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s\|'t\|'re\|…` |
-| 17 | ✅ | stabilityai/stablelm-2-1_6b | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\x0d\x0a\p{L}\p{N}]?\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]+[\x0d\x0a]*\|\s*[\x0d\x0a]+…` |
+| 17 | ✅ | stabilityai/stablelm-2-1_6b | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^<U+000D><U+000A>\p{L}\p{N}]?\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]+[<U+000D><U+000A>]*\|\s*[<U+000D><U+000A>]+…` |
 | 18 | ❌ | Gen-Verse/MMaDA-8B-Base | `'(?i:[sdmt]\|ll\|ve\|re)\|[^\r\n\p{L}\p{N}]?+\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]++[\r\n]*\|\s*[\r\n]…` |
 | 19 | ❌ | lewtun/riemann-nano | `'(?i:[sdmt]\|ll\|ve\|re)\|[^\r\n\p{L}\p{N}]?+\p{L}+\|\p{N}{1,2}\| ?[^\s\p{L}\p{N}]++[\r\n]*\|\s*[…` |
 | 20 | ❌ | avey-ai/avey-b1-base-exp | `'(?:[sdmt]\|ll\|ve\|re)\| ?\p{L}++\| ?\p{N}++\| ?[^\s\p{L}\p{N}]++\|\s++$\|\s+(?!\S)\|\s` |
 | 21 | ❌ | pysentimiento/robertuito-base-uncased | `(\W)?@usuario(\W)` |
 | 22 | ❌ | pysentimiento/robertuito-base-uncased | `(\W)url(\W)` |
-| 23 | ✅ | Sefaria/BeRTevot, dicta-il/dictabert, sivan22/halacha-siman-classifier | `[^\u0590-\u05ff\x00-\x7f\u200c-‿₠-₿∀-⋿⅐-↋ﬀ-ﭏ]+` |
+| 23 | ✅ | Sefaria/BeRTevot, dicta-il/dictabert, sivan22/halacha-siman-classifier | `[^<U+0590>-<U+05FF><U+0000>-<U+007F><U+200C>-‿₠-₿∀-⋿⅐-↋ﬀ-ﭏ]+` |
 | 24 | ❌ | dicta-il/dictabert | `(שכשה\|ולמ\|שמ\|ולמש\|ו\|כשל\|למב\|ולכשה\|ומש\|ושב\|שה\|כ\|בשה\|מבש\|כש\|לשל\|ומה\|ושל\|וכשמ\|משה\|ומלש\|ובשל\|ו…` |
-| 25 | ✅ | dicta-il/neodictabert-bilingual-embed | `[^\u0590-\u05ff\x00-ÿ\u200c-‿₠-₿∀-⋿⅐-↋ﬀ-ﭏ]+` |
+| 25 | ✅ | dicta-il/neodictabert-bilingual-embed | `[^<U+0590>-<U+05FF><U+0000>-ÿ<U+200C>-‿₠-₿∀-⋿⅐-↋ﬀ-ﭏ]+` |
 | 26 | ❌ | dicta-il/neodictabert-bilingual-embed | `\[UNK\]\|(ושמש\|מבש\|שב\|ומה\|ולמב\|לשל\|שמ\|כב\|כשל\|בש\|ומכש\|ושלש\|ולכש\|לכ\|ושכש\|ושכ\|שמב\|ובכ\|מכש\|לכשה…` |
 | 27 | ✅ | ekwek/Soprano-80M | `\s+` |
 | 28 | ❌ | ekwek/Soprano-80M | `\s+\|\w+\|[^\w\s]+` |
@@ -106,11 +106,11 @@ scan function for both units, compiled with `gcc -Werror`).
 | 69 | ✅ | maxwell-model/Maxwell-V1-Flash | `[^\p{L}\p{N}]?[\p{Han}]+` |
 | 70 | ❌ | maxwell-model/Maxwell-V1-Flash | `[\u0E00-\u0E7F\u0E80-\u0EFF\u1000-\u109F\u1780-\u17FF]+` |
 | 71 | ✅ | maxwell-model/Maxwell-V1-Flash | `[^\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s\|'t\|'re\|'ve\|…` |
-| 72 | ✅ | Horizon-Labs/prompt-injection-guard-small | `\x1b\[[0-9;:]*m` |
-| 73 | ✅ | Horizon-Labs/prompt-injection-guard-small | `\x1b\\\|\x07` |
-| 74 | ✅ | Horizon-Labs/prompt-injection-guard-small | `\x1b\][0-9]*;?` |
-| 75 | ✅ | Horizon-Labs/prompt-injection-guard-small | `\x1b` |
-| 76 | ❌ | Horizon-Labs/prompt-injection-guard-small | `[\xad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff︀-️\ue0000-\ue007f󠄀-󠇯̱̅-̸⃐-\u20ff]` |
+| 72 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>\[[0-9;:]*m` |
+| 73 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>\\\|<U+0007>` |
+| 74 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>\][0-9]*;?` |
+| 75 | ✅ | Horizon-Labs/prompt-injection-guard-small | `<U+001B>` |
+| 76 | ❌ | Horizon-Labs/prompt-injection-guard-small | `[<U+00AD><U+180E><U+200B>-<U+200F><U+202A>-<U+202E><U+2060>-<U+2064><U+2066>-<U+2069><U+FEFF>︀-️<U+E0000>-<U+E007F>󠄀-󠇯̱̅-̸⃐-<U+20FF>]` |
 | 77 | ✅ | PartAI/TookaBERT-Base | `[٠]` |
 | 78 | ✅ | PartAI/TookaBERT-Base | `[١]` |
 | 79 | ✅ | PartAI/TookaBERT-Base | `[٢]` |
@@ -128,9 +128,9 @@ scan function for both units, compiled with `gcc -Werror`).
 | 91 | ✅ | PartAI/TookaBERT-Base | `[ؤ]` |
 | 92 | ✅ | PartAI/TookaBERT-Base | `[–—]` |
 | 93 | ✅ | PartAI/TookaBERT-Base | `[·]` |
-| 94 | ✅ | PartAI/TookaBERT-Base | `[ٕٓٔـ�\x00]` |
-| 95 | ✅ | PartAI/TookaBERT-Base | `[\xad\x9d\x1f\x80\u200b\u200d\u206d\ufeff¬]` |
-| 96 | ❌ | PartAI/TookaBERT-Base | `[\x01\u202a\u202b\u202c\u202d\u200e\u200f\u202e\u206f\x7f\x86\x93\x94\x95\x96\x97\x9e\x84\x88\x89\x98\x8b\x8c️\uf0fc\uf0a7⃣]` |
+| 94 | ✅ | PartAI/TookaBERT-Base | `[ٕٓٔـ�<U+0000>]` |
+| 95 | ✅ | PartAI/TookaBERT-Base | `[<U+00AD><U+009D><U+001F><U+0080><U+200B><U+200D><U+206D><U+FEFF>¬]` |
+| 96 | ❌ | PartAI/TookaBERT-Base | `[<U+0001><U+202A><U+202B><U+202C><U+202D><U+200E><U+200F><U+202E><U+206F><U+007F><U+0086><U+0093><U+0094><U+0095><U+0096><U+0097><U+009E><U+0084><U+0088><U+0089><U+0098><U+008B><U+008C>️<U+F0FC><U+F0A7>⃣]` |
 | 97 | ✅ | PartAI/TookaBERT-Base | ` *<mask> *` |
 | 98 | ❌ | llm-jp/llm-jp-modernbert-base | `(?<!\n)^` |
 | 99 | ✅ | llm-jp/llm-jp-modernbert-base | ` ` |
@@ -147,8 +147,8 @@ scan function for both units, compiled with `gcc -Werror`).
 | 110 | ✅ | knowledgator/gliformer-0.4b-v1.5 | `\s{2,}\|[\n\r\t]` |
 | 111 | ❌ | knowledgator/gliformer-0.4b-v1.5 | `▁?(?<![\d.,])(?:\d{4}-\d{1,2}-\d{1,2}(?:T\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?\|\d{1,2}[/.\-…` |
 | 112 | ❌ | mistralai/Mistral-Large-4-1T-A52B | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+\|[^\r\n\p{L}\p…` |
-| 113 | ❌ | KRAFTON/Raon-1-mini | ` ?[一-龥\u3040-ゟ゠-ヿ]+\| ?(?:(?:(?![一-龥\u3040-ゟ゠-ヿ])\p{L})\p{M}*)+(?: (?:(?:(?![一-龥\u3040-ゟ゠-ヿ])\p{L})\p{M}*)…` |
-| 114 | ❌ | openarcane/Volt-TTS | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{M}\p{N}]?(?:(?=[\p{L}\p{M}])[ঀ-\u09ffऀ-ॿ꣠-ꣿ᳐-\u1cff\u0a80-૿ಀ-\u0cff…` |
+| 113 | ❌ | KRAFTON/Raon-1-mini | ` ?[一-龥<U+3040>-ゟ゠-ヿ]+\| ?(?:(?:(?![一-龥<U+3040>-ゟ゠-ヿ])\p{L})\p{M}*)+(?: (?:(?:(?![一-龥<U+3040>-ゟ゠-ヿ])\p{L})\p{M}*)…` |
+| 114 | ❌ | openarcane/Volt-TTS | `(?i:'s\|'t\|'re\|'ve\|'m\|'ll\|'d)\|[^\r\n\p{L}\p{M}\p{N}]?(?:(?=[\p{L}\p{M}])[ঀ-<U+09FF>ऀ-ॿ꣠-ꣿ᳐-<U+1CFF><U+0A80>-૿ಀ-<U+0CFF>…` |
 | 115 | ❌ | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |
 | 116 | ❌ | baidu/ERNIE-5.5-Flash-Base | `\A\p{Nd}{1,2}(?=\p{Nd}{3}+\z)` |
 | 117 | ❌ | baidu/ERNIE-5.5-Flash-Base | `\A\p{Nd}{3}\|\G\p{Nd}{3}` |

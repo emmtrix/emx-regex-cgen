@@ -70,10 +70,15 @@ def check(case: dict) -> str:
                 return _error(exc)
             src, exe = Path(tmp) / f"{unit}.c", Path(tmp) / unit
             src.write_text(code.render(), encoding="utf-8")
-            comp = subprocess.run(
-                ["gcc", "-O1", "-std=c99", "-Wall", "-Wextra", "-Werror", "-o", str(exe), str(src)],
-                capture_output=True,
-            )
+            try:
+                comp = subprocess.run(
+                    ["gcc", "-O1", "-std=c99", "-Wall", "-Wextra", "-Werror", "-o", str(exe),
+                     str(src)],
+                    capture_output=True,
+                    timeout=300,
+                )
+            except subprocess.TimeoutExpired:
+                return "gcc: timeout"
             if comp.returncode:
                 errors = re.findall(r"error: (.*)", comp.stderr.decode(errors="replace"))
                 return f"gcc: {errors[0] if errors else 'failed'}"
@@ -81,7 +86,14 @@ def check(case: dict) -> str:
             subjects = [s for s in case["subjects"] if "\0" not in s["input"]]
             for subject in subjects:
                 data = subject["input"].encode()
-                out = subprocess.run([str(exe), data], capture_output=True, check=True).stdout
+                try:
+                    out = subprocess.run(
+                        [str(exe), data], capture_output=True, check=True, timeout=60
+                    ).stdout
+                except subprocess.TimeoutExpired:
+                    return f"timeout (unit {unit})"
+                except subprocess.CalledProcessError as exc:
+                    return f"crash: exit status {exc.returncode} (unit {unit})"
                 matches = [tuple(map(int, line.split())) for line in out.decode().splitlines()]
                 if _pieces(matches, len(data)) != [tuple(p) for p in subject["pieces"]]:
                     bad += 1
@@ -91,12 +103,13 @@ def check(case: dict) -> str:
 
 
 def _code(text: str, limit: int = 90) -> str:
-    """*text* as inline code in a table cell: invisible characters escaped,
-    ``|`` escaped, cut at *limit* characters."""
+    """*text* as inline code in a table cell: invisible characters as
+    ``<U+XXXX>`` (distinct from a regex escape such as ``\\x1b``), ``|``
+    escaped, cut at *limit* characters."""
     out = []
     for ch in text[:limit]:
         if unicodedata.category(ch)[0] in "CZ" and ch != " ":
-            out.append(f"\\x{ord(ch):02x}" if ord(ch) < 0x100 else f"\\u{ord(ch):04x}")
+            out.append(f"<U+{ord(ch):04X}>")
         else:
             out.append(ch)
     body = "".join(out).replace("|", "\\|") + ("…" if len(text) > limit else "")

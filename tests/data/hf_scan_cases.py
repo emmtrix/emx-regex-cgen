@@ -33,7 +33,6 @@ from parse_hf_tokenizers import (  # noqa: E402
     _download,
 )
 
-DATA = Path(__file__).parent
 EXTRA_SUBJECTS = [
     "",
     " ",
@@ -71,7 +70,9 @@ def _patterns() -> dict[str, list[str]]:
     for model in MODELS + SUPPORT_MODELS:
         path = _download(model)
         if path is None:
-            continue
+            # Never record a partial set: the patterns of the model would
+            # silently drop out of the tests and the support report.
+            raise SystemExit(f"cannot load the tokenizer.json of {model}")
         data = json.loads(path.read_text(encoding="utf-8"))
         found: list[tuple[str, str]] = []
         for section in ("normalizer", "pre_tokenizer"):

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from emx_regex_cgen import DFAStateLimitExceeded, PatternError, generate
+from emx_regex_cgen import DFAStateLimitExceeded, generate
 from emx_regex_cgen.cli import main as cli_main
 from emx_regex_cgen.scan import compile_scan
 
@@ -119,33 +119,30 @@ def test_ungreedy_flag(pattern: str, subject: str, expected, unit: str, tmp_path
     assert _matches(exe, subject.encode()) == expected
 
 
-def _tokenizer_cases():
-    with open(DATA / "tokenizer_scan_results.json", encoding="utf-8") as fh:
-        cases = json.load(fh)["test_cases"]
-    return [
-        pytest.param(case, id=f"scan{i}_{case['pattern'][:30]}") for i, case in enumerate(cases)
-    ]
-
-
 # Pattern -> "ok" or why it fails, from tools/hf_support_status.py.
 with open(DATA / "hf_support_status.json", encoding="utf-8") as _fh:
     _SUPPORT_STATUS = json.load(_fh)
 
 
+def _tokenizer_cases():
+    """A pattern that hf_support_status.json does not list as ``ok`` is an
+    expected failure (test first: the data is there before the feature);
+    once it works, pytest reports XPASS until the status is regenerated."""
+    with open(DATA / "tokenizer_scan_results.json", encoding="utf-8") as fh:
+        cases = json.load(fh)["test_cases"]
+    params = []
+    for i, case in enumerate(cases):
+        status = _SUPPORT_STATUS.get(case["pattern"], "ok")
+        marks = [] if status == "ok" else [pytest.mark.xfail(reason=status, strict=False)]
+        params.append(pytest.param(case, id=f"scan{i}_{case['pattern'][:30]}", marks=marks))
+    return params
+
+
 @UNITS
 @pytest.mark.parametrize("case", _tokenizer_cases())
 def test_tokenizer_patterns(case: dict, unit: str, tmp_path: Path) -> None:
-    """The pieces of every HF regex match tokenizers'.  A pattern that
-    hf_support_status.md does not list as supported is an expected failure
-    (test first: the data is there before the feature)."""
-    status = _SUPPORT_STATUS.get(case["pattern"], "ok")
-    if status == "ok":
-        _check_tokenizer_case(case, unit, tmp_path)
-        return
-    try:
-        _check_tokenizer_case(case, unit, tmp_path)
-    except (PatternError, DFAStateLimitExceeded, AssertionError):
-        pytest.xfail(status)
+    """The pieces of every HF regex match tokenizers'."""
+    _check_tokenizer_case(case, unit, tmp_path)
 
 
 def _check_tokenizer_case(case: dict, unit: str, tmp_path: Path) -> None:
