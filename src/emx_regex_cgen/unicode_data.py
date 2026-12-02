@@ -181,6 +181,33 @@ WHITE_SPACE: tuple[tuple[int, int], ...] = (
 )
 
 
+# Word characters of Oniguruma's ``\w`` beyond the general categories L,
+# M, Nd, Pc and Nl: the letters among the symbols (Other_Alphabetic "So":
+# circled and squared Latin letters), as of Unicode 16.0 (checked against
+# tokenizers 0.23.3 on every code point).
+_ONIG_WORD_EXTRA: tuple[tuple[int, int], ...] = (
+    (0x24B6, 0x24E9), (0x1F130, 0x1F149), (0x1F150, 0x1F169), (0x1F170, 0x1F189),
+)
+
+
+@_lru_cache(maxsize=None)
+def onig_word(version: str) -> tuple[tuple[int, int], ...]:
+    """The sorted, merged ``(lo, hi)`` ranges of Oniguruma's ``\\w`` in
+    Unicode *version*: Alphabetic, M, Nd and Pc, as Hugging Face
+    tokenizers (Oniguruma 6.9) match it in a bracket class."""
+    ranges = sorted(
+        [r for cat in ("L", "M", "Nd", "Pc", "Nl") for r in _category_ranges(cat, version)]
+        + list(_ONIG_WORD_EXTRA)
+    )
+    merged: list[tuple[int, int]] = []
+    for lo, hi in ranges:
+        if merged and lo <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+    return tuple(merged)
+
+
 def resolve_property(name: str, version: str = DEFAULT_VERSION) -> tuple[tuple[int, int], ...]:
     """Return the sorted ``(lo, hi)`` code-point ranges of property *name*
     in Unicode *version*.

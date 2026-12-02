@@ -91,6 +91,10 @@ HF_CASES = [
     ("x?+y|x", "xy x", [(0, 2), (2, 3), (3, 4)]),
     ("[ab]++|a", "abab", [(0, 4)]),
     ("(\\s)++|\\s", "  a", [(0, 2), (2, 3)]),
+    # \w is Unicode; a bare \w also takes "²" and "½", the \w of a class not.
+    ("\\w+|[^\\w\\s]+", "a²b ½é·ç_Ⓐ!", [(0, 3), (3, 4), (4, 6), (6, 7), (7, 10), (10, 11)]),
+    ("[\\w]+", "a²b ½é·ç_Ⓐ!", [(0, 1), (1, 2), (2, 3), (3, 5), (5, 6), (6, 7), (7, 10), (10, 11)]),
+    ("(\\W)url(\\W)", " url!xurl ", [(0, 5), (5, 10)]),
 ]
 
 # Full matches under (?i), from tokenizers: "ss" matches "ß"; a run of
@@ -182,9 +186,17 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("a?+a", "aa", True),
         ("[ab]++", "abba", True),
         ("(?i)ß++", "ssß", True),
+        ("\\w", "\u24b6", True),  # circled letters are Other_Alphabetic
+        ("\\w", "\u0660", True),
+        ("\\w", "\u00b2", True),
+        ("[\\w]", "\u00b2", False),
+        ("\\W", "\u00bd", False),
+        ("[\\W]", "\u00bd", True),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
+    if engine == "bitnfa" and pattern in ("\\w", "\\W", "[\\w]", "[\\W]"):
+        pytest.skip("Unicode \\w exceeds the bitnfa position limit, as \\p{L} does")
     exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
     assert run_matcher(exe, subject, tmp_path) is expected
 
@@ -201,7 +213,6 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
 @pytest.mark.parametrize(
     ("pattern", "message"),
     [
-        (r"\w", r"\\w is not supported with syntax 'oniguruma'"),
         (r"\b", r"\\b is not supported with syntax 'oniguruma'"),
         ("[[:alpha:]]", "not supported with syntax 'oniguruma'"),
         (r"\pL", r"bad escape \\p \(use \\p\{...\}\)"),
