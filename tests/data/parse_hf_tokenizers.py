@@ -73,7 +73,7 @@ MODELS = [
 # of 6308 Hugging Face tokenizer.json files, 2026-12-02), with the feature
 # it needs.  Only ``hf_scan_cases.py`` reads them: their regexes are
 # Oniguruma, the ``regex`` oracle of this script reads some differently.
-# ``tools/hf_support_status.py`` reports which of them work.
+# ``tools/support_status.py`` reports which of them work.
 SUPPORT_MODELS = [
     "bigscience/bloom",  # nested character class
     "Gen-Verse/MMaDA-8B-Base",  # possessive quantifier
