@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 94 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 95 | 119 |
 
 ## re2/PCRE2
 
@@ -84,7 +84,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **33 of 55**.
+Models with all their regexes supported: **34 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -115,7 +115,7 @@ Models with all their regexes supported: **33 of 55**.
 | baidu/ERNIE-5.5-Flash-Base | 2 of 5 | ❌ |
 | deepseek-ai/deepseek-coder-6.7b-base | 4 of 4 | ✅ |
 | deepseek-ai/deepseek-llm-7b-base | 5 of 5 | ✅ |
-| bigscience/bloom | 0 of 1 | ❌ |
+| bigscience/bloom | 1 of 1 | ✅ |
 | CohereLabs/North-Mini-Code-1.0 | 1 of 2 | ❌ |
 | MiniMaxAI/MiniMax-M1-80k | 1 of 1 | ✅ |
 | Xenova/gpt-4o | 1 of 1 | ✅ |
@@ -144,7 +144,7 @@ Models with all their regexes supported: **33 of 55**.
 | KRAFTON/Raon-1-mini | 0 of 1 | ❌ |
 | openarcane/Volt-TTS | 0 of 1 | ❌ |
 
-### Not supported (25)
+### Not supported (24)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
@@ -168,7 +168,6 @@ Models with all their regexes supported: **33 of 55**.
 | 104 | `error: look-behind is not supported` | neuropark/sahajBERT | `(?<=[\u0980-\u09ff]):` |
 | 109 | `error: look-behind is not supported` | tahrirchi/tahrirchi-bert-base | ``(?<=\w)[ʼ'`´](?=\w)`` |
 | 111 | `error: look-behind is not supported` | knowledgator/gliformer-0.4b-v1.5 | `▁?(?<![\d.,])(?:\d{4}-\d{1,2}-\d{1,2}(?:T\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?\|\d{1,2}[/.\-…` |
-| 15 | `error: nested character class or && is not supported` | bigscience/bloom | ` ?[^(\s\|[.,!?…。，、।۔،])]+` |
 | 18 | `error: possessive quantifier is not supported` | Gen-Verse/MMaDA-8B-Base | `'(?i:[sdmt]\|ll\|ve\|re)\|[^\r\n\p{L}\p{N}]?+\p{L}+\|\p{N}\| ?[^\s\p{L}\p{N}]++[\r\n]*\|\s*[\r\n]…` |
 | 19 | `error: possessive quantifier is not supported` | lewtun/riemann-nano | `'(?i:[sdmt]\|ll\|ve\|re)\|[^\r\n\p{L}\p{N}]?+\p{L}+\|\p{N}{1,2}\| ?[^\s\p{L}\p{N}]++[\r\n]*\|\s*[…` |
 | 20 | `error: possessive quantifier is not supported` | avey-ai/avey-b1-base-exp | `'(?:[sdmt]\|ll\|ve\|re)\| ?\p{L}++\| ?\p{N}++\| ?[^\s\p{L}\p{N}]++\|\s++$\|\s+(?!\S)\|\s` |

@@ -909,7 +909,7 @@ class NFABuilder:
                 return list(_WHITE_SPACE)
         return _set_to_intervals(_category_bytes(cat))
 
-    def _class_intervals(self, items: list) -> list[tuple[int, int]]:
+    def _class_intervals(self, items: list, fold: bool | None = None) -> list[tuple[int, int]]:
         """Resolve a UTF-8 mode ``IN`` item list to sorted code-point intervals.
 
         Follows re2: with case folding, every item is folded first; negated
@@ -917,7 +917,8 @@ class NFABuilder:
         complemented after folding.  Oniguruma (:attr:`onig_fold`) complements
         a negated item before folding it.  Surrogates are never included.
         """
-        fold = self.case_insensitive
+        if fold is None:
+            fold = self.case_insensitive
         negate = False
         acc: list[tuple[int, int]] = []
         for op, value in items:
@@ -938,9 +939,13 @@ class NFABuilder:
                 prop_name, item_negate = value
                 ivs = list(_resolve_property(prop_name, self.unicode_version))
             elif op == IN:
-                # Nested class (POSIX [:name:]); folds and negates itself.
-                acc.extend(self._class_intervals(value))
-                continue
+                if not self.onig_fold:
+                    # Nested class (POSIX [:name:]); folds and negates itself.
+                    acc.extend(self._class_intervals(value))
+                    continue
+                # Oniguruma folds the whole class once: a nested class
+                # ("[a[^x]]", "&&") is resolved unfolded, then folded here.
+                ivs = self._class_intervals(value, fold=False)
             else:
                 continue
             ivs = _normalize(ivs)

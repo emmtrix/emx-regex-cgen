@@ -387,7 +387,11 @@ It differs from re2 in:
   the Oniguruma of tokenizers 0.23 does (`\p{Garay}`, `(?i)\x{1c89}`
   matches U+1C8A).  `\p{LC}` is `Lu`, `Ll` and `Lt`.
 - **Classes** — `\d`, `\s` follow Unicode (as with `unicode_classes`).
-  `\w`, `\b`, POSIX classes, nested classes `[a[b]]` and `&&` are
+  A nested class is a union (`[a[xy]]`), `&&` an intersection
+  (`[a-z&&[^aeiou]]`, an empty operand is the empty set), and a leading
+  `^` negates the whole class; `(?i)` folds the whole class once, after
+  its nested classes (`(?i)[a[^x]]` matches `X`).
+  `\w`, `\b` and POSIX classes are
   rejected, as are escapes Oniguruma reads as a plain letter (`\y`,
   `\Q`, `\R`, `\K`, …: these mean something else in other engines).
 - **Case folding** — `(?i)` also uses multi-character folds: `ß`

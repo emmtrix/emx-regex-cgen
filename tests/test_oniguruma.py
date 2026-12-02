@@ -123,6 +123,11 @@ FOLD_CASES = [
     ("(?i)[\\P{Lu}]", {"S": True}),
     ("(?i)\\P{Lu}", {"S": False, "s": True}),
     ("(?i)[^\\P{Lu}]", {"S": False, "s": False}),
+    # The whole class is folded once, after nested classes and "&&".
+    ("(?i)[a[^x]]", {"X": True, "ss": True}),
+    ("(?i)[a-z&&[^a]]", {"A": False, "E": True}),
+    ("(?i)[^a-z&&[^b]]", {"B": True, "A": False}),
+    ("(?i)[ß&&[^a]]", {"ss": True}),
 ]
 
 
@@ -151,6 +156,20 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("a(\\Z)+", "a", True),
         ("(^)*a", "a", True),
         ("\\N", "\n", False),
+        # A nested class is a union, "&&" an intersection; "[^" negates all.
+        ("[a[xy]]", "y", True),
+        ("[^a[xy]]", "x", False),
+        ("[^a[xy]]", "b", True),
+        ("[a-z&&[^aeiou]]", "b", True),
+        ("[a-z&&[^aeiou]]", "e", False),
+        ("[a-z&&b-y&&[^x]]", "x", False),
+        ("[a-z&&b-y&&[^x]]", "y", True),
+        ("[^a-z&&[^x]]", "x", True),
+        ("[^a-z&&[^x]]", "b", False),
+        ("[a&&]", "a", False),  # an empty operand is the empty set
+        ("[[a]-z]", "-", True),  # "-" after a nested class is a literal
+        ("[a-z&&[^b]-]", "-", False),
+        ("[a-&&b]", "-", False),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
@@ -161,7 +180,7 @@ def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp
 @pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
 @pytest.mark.parametrize(("pattern", "subjects"), FOLD_CASES)
 def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> None:
-    if engine == "bitnfa" and pattern == r"(?i)[\P{Lu}]":
+    if engine == "bitnfa" and pattern in (r"(?i)[\P{Lu}]", "(?i)[a[^x]]"):
         pytest.skip("the folds of ~100 class members exceed the bitnfa position limit")
     exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
     assert {s: run_matcher(exe, s, tmp_path) for s in subjects} == subjects
@@ -187,8 +206,8 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         ("(?U)a", "unknown extension"),
         ("(?P<n>a)", "unknown extension"),
         ("(?#c)*", "nothing to repeat"),
-        ("[a[b]]", "nested character class or && is not supported"),
-        ("[a&&b]", "nested character class or && is not supported"),
+        ("[a-[x]]", "bad character class range"),
+        ("[a[]", "unterminated character set"),
         (r"[\d-z]", "bad character class range"),
         (r"(?=a\Z)", "inside look-ahead is not supported"),
         ("^*", "target of repeat operator is invalid"),
