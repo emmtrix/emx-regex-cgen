@@ -42,6 +42,9 @@ CASES: list[tuple[str, str, dict]] = [
     # 16 DFA states needed: falls back to the bit-parallel NFA.
     ("max_dfa_states.c",       r"(a|b)*a(a|b)(a|b)(a|b)", {"max_dfa_states": 8}),
     ("prefix.c",               r"[a-z]+",                 {"prefix": "my_matcher"}),
+    ("linkage_static.c",       r"[a-z]+",                 {"linkage": "static"}),
+    ("scan_linkage_static.c",  r"[a-z]+",
+     {"scan": True, "linkage": "static"}),
     ("emit_main.c",            r"\d+",                    {"emit_main": True}),
     ("alphabet_compression.c", r"hello",          {"alphabet_compression": "yes", "unit": "byte"}),
     ("unit_byte.c",            r"\x{00e9}+",              {"unit": "byte"}),
@@ -98,6 +101,8 @@ CASES: list[tuple[str, str, dict]] = [
      {"engine": "bitnfa", "prefix": "my_matcher"}),
     ("emit_main_bitnfa.c",        r"\d+",
      {"engine": "bitnfa", "emit_main": True}),
+    ("linkage_static_bitnfa.c",   r"[a-z]+",
+     {"engine": "bitnfa", "linkage": "static"}),
     # --- bitnfa variant-specific ---
     ("bitnfa_uint8.c",        r"ab",                              {"engine": "bitnfa"}),
     ("bitnfa_uint16.c",       r"cat|dog|fish",                    {"engine": "bitnfa"}),

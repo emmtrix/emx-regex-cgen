@@ -127,6 +127,7 @@ generate(
     scan=False,
     syntax="re2",
     unit="auto",
+    linkage="extern",
 )
 ```
 
@@ -138,6 +139,7 @@ Library arguments map directly to the generator settings:
 | `flags` | `str` | `""` | Regex flags: `i` (ignore case), `s` (dot-all), `m` (multiline). `x` is accepted and ignored; inline `(?x)` enables free-spacing syntax. |
 | `emit_main` | `bool` | `False` | Include a standalone `main()` function in the generated C code. |
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
+| `linkage` | `str` | `"extern"` | Linkage of the entry function (`<prefix>_match`, or `<prefix>_find` with `scan=True`): `"extern"` or `"static"`, for code included in a larger translation unit (which must call it: an uncalled `static` function warns with `-Wunused-function`). Tables and helper functions are always `static`, `main()` is always external. |
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
 | `unit` | `str` | `"auto"` | What a DFA transition or a bitnfa step reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit) and [bitnfa over code-point classes](#over-code-point-classes)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it (with `scan=True` only when the byte table has more than `size_threshold` cells), unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"` or a pattern that matches ill-formed UTF-8 (`\C`). |
@@ -208,9 +210,10 @@ gcc -O2 -o scanner scanner.c
 
 ```
 usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--scan]
-                      [--prefix PREFIX] [--syntax {re2,oniguruma}]
-                      [--flags FLAGS] [--encoding {utf8,bytes}]
-                      [--unicode-classes] [--max-dfa-states MAX_DFA_STATES]
+                      [--prefix PREFIX] [--linkage {extern,static}]
+                      [--syntax {re2,oniguruma}] [--flags FLAGS]
+                      [--encoding {utf8,bytes}] [--unicode-classes]
+                      [--max-dfa-states MAX_DFA_STATES]
                       [--unit {auto,byte,codepoint}]
                       [--row-dedup {auto,yes,no}]
                       [--comb-compression {auto,yes,no}]
@@ -236,6 +239,10 @@ options:
   --prefix PREFIX       Prefix for all generated C identifiers: arrays and
                         match function; must be a C identifier (default:
                         regex)
+  --linkage {extern,static}
+                        Linkage of the match (or find) function: extern
+                        (default) or static, for code embedded in a larger
+                        translation unit; tables and helpers are always static
   --syntax {re2,oniguruma}
                         Pattern syntax: re2 (default) or oniguruma (Hugging
                         Face tokenizers: ^/$ match at lines, (?m) is dot-all,
@@ -523,6 +530,7 @@ match is decided.
 | `--flags x` | Accepted and ignored; free-spacing needs inline `(?x)` (as in the golden) | [flag\_verbose.c](tests/golden/flag_verbose.c) · [bitnfa](tests/golden/flag_verbose_bitnfa.c) |
 | `--encoding bytes` | Raw byte semantics (no UTF-8) | [encoding\_bytes.c](tests/golden/encoding_bytes.c) · [bitnfa](tests/golden/encoding_bytes_bitnfa.c) |
 | `--prefix NAME` | Custom identifier prefix | [prefix.c](tests/golden/prefix.c) · [bitnfa](tests/golden/prefix_bitnfa.c) |
+| `--linkage static` | `static` match (or find) function, for code included in a larger translation unit | [linkage\_static.c](tests/golden/linkage_static.c) · [bitnfa](tests/golden/linkage_static_bitnfa.c) · [scan](tests/golden/scan_linkage_static.c) |
 | `--emit-main` | Include standalone `main()` | [emit\_main.c](tests/golden/emit_main.c) · [bitnfa](tests/golden/emit_main_bitnfa.c) |
 | `--unit byte` | DFA reads bytes (the default `auto` reads code points where that is smaller, as in [unicode.c](tests/golden/unicode.c)) | [unit\_byte.c](tests/golden/unit_byte.c) |
 | `--alphabet-compression yes` | Byte equivalence-class compression (byte unit) | [alphabet\_compression.c](tests/golden/alphabet_compression.c) |

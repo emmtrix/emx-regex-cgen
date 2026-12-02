@@ -77,6 +77,19 @@ def byte_designator(b: int) -> str:
     return f"[{byte_literal(b)}]"
 
 
+LINKAGES = ("extern", "static")
+
+
+def storage(linkage: str) -> str:
+    """The storage-class specifier that starts the definition of an
+    emitted entry function: ``""`` for *linkage* ``"extern"``,
+    ``"static "`` for ``"static"`` (helper functions are always static)."""
+    if linkage not in LINKAGES:
+        allowed = ", ".join(repr(v) for v in LINKAGES)
+        raise ValueError(f"linkage must be one of {allowed}, got {linkage!r}")
+    return "static " if linkage == "static" else ""
+
+
 def includes(emit_main: bool) -> list[str]:
     """Headers the generated code needs."""
     out = ["stddef.h", "stdbool.h", "stdint.h"]

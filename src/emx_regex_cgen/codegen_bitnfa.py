@@ -10,6 +10,7 @@ from .c_util import (
     main_function,
     metadata_comment,
     pattern_fields,
+    storage,
     uint_type,
 )
 from .result import GeneratedCode
@@ -131,6 +132,7 @@ def _emit_single_word(
     encoding: str,
     unicode_classes: bool,
     syntax: str,
+    linkage: str,
 ) -> GeneratedCode:
     initial = nfa["initial"]
     accept = nfa["accept"]
@@ -166,7 +168,7 @@ def _emit_single_word(
     )
 
     func_name = f"{prefix}_match"
-    match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
+    match_lines.append(f"{storage(linkage)}bool {func_name}(const char *input, size_t len) {{")
     match_lines.append(f"    {state_t} state = {_mask_lit(initial, bits)};")
     match_lines += reader.loop(bool(active_positions))
     match_lines.append(f"        {state_t} next = 0;")
@@ -203,6 +205,7 @@ def _emit_array_variant(
     encoding: str,
     unicode_classes: bool,
     syntax: str,
+    linkage: str,
 ) -> GeneratedCode:
     initial = nfa["initial"]
     accept = nfa["accept"]
@@ -246,7 +249,7 @@ def _emit_array_variant(
     )
 
     func_name = f"{prefix}_match"
-    match_lines.append(f"bool {func_name}(const char *input, size_t len) {{")
+    match_lines.append(f"{storage(linkage)}bool {func_name}(const char *input, size_t len) {{")
     for w in range(num_words):
         match_lines.append(f"    uint32_t s{w} = 0x{init_words[w]:08x}u;")
     match_lines += reader.loop(bool(active_positions))
@@ -319,10 +322,12 @@ def generate_bitnfa_c_code(
     encoding: str = "utf8",
     unicode_classes: bool = False,
     syntax: str = "re2",
+    linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit C code for a bit-parallel NFA matcher; over code-point classes
     for an NFA of :func:`~.codepoint.atoms_bitnfa`."""
     check_prefix(prefix)
+    storage(linkage)
     num_pos = nfa["num_positions"]
 
     if num_pos <= 8:
@@ -342,6 +347,7 @@ def generate_bitnfa_c_code(
             encoding=encoding,
             unicode_classes=unicode_classes,
             syntax=syntax,
+            linkage=linkage,
         )
 
     return _emit_single_word(
@@ -355,4 +361,5 @@ def generate_bitnfa_c_code(
         encoding=encoding,
         unicode_classes=unicode_classes,
         syntax=syntax,
+        linkage=linkage,
     )
