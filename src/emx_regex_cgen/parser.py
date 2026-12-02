@@ -128,6 +128,8 @@ RANGE = _Const("RANGE")
 CATEGORY = _Const("CATEGORY")
 UNICODE_PROPERTY = _Const("UNICODE_PROPERTY")
 LOOKAHEAD = _Const("LOOKAHEAD")  # (negate, items): (?=items) / (?!items)
+# A possessive quantifier, only between _quantifier() and _piece().
+_POSSESSIVE = _Const("POSSESSIVE")
 # (FOLD_SEQUENCES, None) in an ``IN`` list: under (?i) the class also
 # matches the multi-character case folds of its members ("[ß]" matches
 # "ss"), as an Oniguruma bracket class does.
@@ -350,10 +352,9 @@ class _Parser:
             items = atom_result if isinstance(atom_result, list) else [atom_result]
             if len(items) == 1 and items[0][0] in (AT, LOOKAHEAD):
                 raise self._error("target of repeat operator is invalid", self.pos - 1)
-            node = (op, (lo, hi, items, lazy))
+            node = self._onig_repeat(quant, items)
             while (quant := self._quantifier()) is not None:
-                op, lo, hi, lazy = quant
-                node = (op, (lo, hi, [node], lazy))
+                node = self._onig_repeat(quant, node if isinstance(node, list) else [node])
                 self._skip_verbose()
             return node
         pos = self.pos
@@ -368,6 +369,27 @@ class _Parser:
         if isinstance(atom_result, list):
             return (op, (lo, hi, atom_result, lazy))
         return (op, (lo, hi, [atom_result], lazy))
+
+    def _onig_repeat(self, quant: tuple, items: list):
+        """The repeat of *items* by an Oniguruma quantifier.
+
+        A possessive quantifier of one character X is a greedy one that
+        ends where X cannot go on: ``X*+`` is ``X*(?!X)``, ``X++`` is
+        ``X+(?!X)`` and ``X?+`` is ``(?:X|(?!X))``."""
+        op, lo, hi, lazy = quant
+        if op is not _POSSESSIVE:
+            return (op, (lo, hi, items, lazy))
+        one = items
+        while len(one) == 1 and one[0][0] is FLAGS:  # "\p{L}", a capture
+            one = one[0][1][2]
+        if not (len(one) == 1 and one[0][0] in (LITERAL, IN, CATEGORY, UNICODE_PROPERTY, ANY)):
+            raise self._error(
+                "possessive quantifier is only supported on one character or class", lazy
+            )
+        not_x = (LOOKAHEAD, (True, items))
+        if hi == 1:
+            return [(BRANCH, (None, [items, [not_x]]))]
+        return [(REPEAT, (lo, hi, items, False)), not_x]
 
     def _atom(self):
         """Parse a single atom.
@@ -605,7 +627,8 @@ class _Parser:
             lo, hi = {"*": (0, MAXREPEAT), "+": (1, MAXREPEAT), "?": (0, 1)}[ch]
             lazy = self._lazy()
             if self._onig and not lazy and self._peek() == "+":
-                raise self._error("possessive quantifier is not supported", pos)
+                self._advance()
+                return (_POSSESSIVE, lo, hi, pos)
             return (REPEAT, lo, hi, lazy)
         if ch == "{":
             return self._bounded_quantifier()

@@ -84,6 +84,13 @@ HF_CASES = [
     ("(?i)ß+", "ßssSS ſs", [(0, 5), (5, 6), (6, 8)]),
     ("(?i)st|s", "ﬆﬅst", [(0, 1), (1, 2), (2, 4)]),
     ("(?i)ﬃ|ff", "ffiﬀi", [(0, 3), (3, 4), (4, 5)]),
+    # ?+, *+ and ++ are possessive: no backtracking into the repeat
+    # ("{n,m}+" is a repeat of a repeat).
+    ("a*+b|a", "aaa", [(0, 1), (1, 2), (2, 3)]),
+    ("\\s++$|\\s", " \n x", [(0, 1), (1, 2), (2, 3), (3, 4)]),
+    ("x?+y|x", "xy x", [(0, 2), (2, 3), (3, 4)]),
+    ("[ab]++|a", "abab", [(0, 4)]),
+    ("(\\s)++|\\s", "  a", [(0, 2), (2, 3)]),
 ]
 
 # Full matches under (?i), from tokenizers: "ss" matches "ß"; a run of
@@ -170,6 +177,11 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("[[a]-z]", "-", True),  # "-" after a nested class is a literal
         ("[a-z&&[^b]-]", "-", False),
         ("[a-&&b]", "-", False),
+        ("a*+a", "aa", False),
+        ("a?+a", "a", False),
+        ("a?+a", "aa", True),
+        ("[ab]++", "abba", True),
+        ("(?i)ß++", "ssß", True),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
@@ -200,8 +212,8 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         (r"\K", r"bad escape \\K"),
         (r"\R", r"bad escape \\R"),
         (r"\p{IsLatin}", "unknown Unicode property name"),
-        ("a*+", "possessive quantifier is not supported"),
-        ("a?+", "possessive quantifier is not supported"),
+        ("(?:ab)*+", "possessive quantifier is only supported on one character or class"),
+        ("(?=a*+)", "inside look-ahead is not supported"),
         ("(?s)a", "unknown extension"),
         ("(?U)a", "unknown extension"),
         ("(?P<n>a)", "unknown extension"),
