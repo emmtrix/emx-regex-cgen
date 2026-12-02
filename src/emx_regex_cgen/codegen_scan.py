@@ -11,7 +11,7 @@ from .c_util import (
 )
 from .codegen import _Tables, _transition_tables
 from .codepoint import ClassMap, CodepointScanDFA
-from .compiler import _CTX_EDGE, _byte_ctx
+from .compiler import _CTX_EDGE, _CTX_OTHER, _CTX_WORD, _byte_ctx
 from .result import GeneratedCode
 
 
@@ -24,48 +24,69 @@ def _array(lines: list[str], decl: str, values: list[int]) -> None:
     lines.append("};")
 
 
+def _lookahead_function(name: str, title: str, la, sizes: dict) -> tuple[list[str], int]:
+    """``<name>(s, len, pos)``: whether look-ahead *la* holds at *pos*, and
+    the bytes of its tables.  It runs the DFA of R·Σ* from *pos* until the
+    check is decided, or to the end of the input."""
+    n = 1 + max(max(s, t) for (s, _), t in la.transitions.items())
+    tables = _transition_tables(n, la.transitions, prefix=name, **sizes)
+    verdict = []
+    for st in range(n):
+        res = la.decided(st)
+        verdict.append(int(la.at_end(st)) if not isinstance(res, bool) else 3 - res)
+    lines = ["", f"/* {title} */", *tables.lines]
+    lines.append("/* 0: undecided, fails at the end of the input; 1: undecided, holds there;")
+    lines.append(" * 2: holds; 3: fails. */")
+    _array(lines, f"static const uint8_t {name}_verdict[{n}]", verdict)
+    lines += [
+        "",
+        f"static bool {name}(const unsigned char *s, size_t len, size_t pos) {{",
+        f"    {tables.state_t} state = {la.initial};",
+        "    for (;;) {",
+        f"        unsigned v = {name}_verdict[state];",
+        "        if (v >= 2) return v == 2;",
+        "        if (pos == len) return v == 1;",
+        f"        state = {tables.next_state(name, 's[pos]')};",
+        "        pos++;",
+        "    }",
+        "}",
+    ]
+    return lines, tables.nbytes + n
+
+
 def _lookahead_lines(
     checks: dict, lookaheads: list, prefix: str, sizes: dict
 ) -> tuple[list[str], int]:
-    """The C functions that evaluate the look-aheads the check states name,
-    and the bytes of their tables.
-
-    ``<prefix>_la<k>(s, len, pos)`` runs the DFA of look-ahead *k* (of
-    R·Σ*) from *pos* until it is decided, or to the end of the input.
-    """
+    """The C functions ``<prefix>_la<k>`` that evaluate the look-aheads the
+    check states name, and the bytes of their tables."""
     lines: list[str] = []
     nbytes = 0
     for k in sorted({idx for las, _ in checks.values() for idx in las}):
         la = lookaheads[k]
-        n = 1 + max(max(s, t) for (s, _), t in la.transitions.items())
-        tables = _transition_tables(n, la.transitions, prefix=f"{prefix}_la{k}", **sizes)
-        # 0: pending, fails at the end of the input; 1: pending, holds there;
-        # 2: holds; 3: fails.
-        verdict = []
-        for st in range(n):
-            res = la.decided(st)
-            verdict.append(int(la.at_end(st)) if not isinstance(res, bool) else 3 - res)
-        nbytes += tables.nbytes + n
-        lines += ["", f"/* Look-ahead {k}: {'(?!' if la.negate else '(?='}...) */"]
-        lines += tables.lines
-        lines.append(
-            "/* 0: undecided, fails at the end of the input; 1: undecided, holds there;"
-        )
-        lines.append(" * 2: holds; 3: fails. */")
-        _array(lines, f"static const uint8_t {prefix}_la{k}_verdict[{n}]", verdict)
-        lines += [
-            "",
-            f"static bool {prefix}_la{k}(const unsigned char *s, size_t len, size_t pos) {{",
-            f"    {tables.state_t} state = {la.initial};",
-            "    for (;;) {",
-            f"        unsigned v = {prefix}_la{k}_verdict[state];",
-            "        if (v >= 2) return v == 2;",
-            "        if (pos == len) return v == 1;",
-            f"        state = {tables.next_state(f'{prefix}_la{k}', 's[pos]')};",
-            "        pos++;",
-            "    }",
-            "}",
-        ]
+        title = f"Look-ahead {k}: {'(?!' if la.negate else '(?='}...)"
+        more, size = _lookahead_function(f"{prefix}_la{k}", title, la, sizes)
+        lines += more
+        nbytes += size
+    return lines, nbytes
+
+
+def _prev_word_lines(prev_word, prefix: str, sizes: dict) -> tuple[list[str], int]:
+    """``<prefix>_prev_word(s, pos)``: whether the character that ends at
+    *pos* (> 0) is a word character of Oniguruma's ``\\b``, and the bytes
+    of the tables."""
+    lines, nbytes = _lookahead_function(
+        f"{prefix}_word", "Look-ahead (?=\\w): a word character of \\b follows.", prev_word,
+        sizes,
+    )
+    lines += [
+        "",
+        "/* Whether the character that ends at pos (> 0) is a word character. */",
+        f"static bool {prefix}_prev_word(const unsigned char *s, size_t pos) {{",
+        "    size_t i = pos - 1;",
+        "    while (i > 0 && pos - i < 4 && (s[i] & 0xC0) == 0x80) i--;",
+        f"    return {prefix}_word(s, pos, i);",
+        "}",
+    ]
     return lines, nbytes
 
 
@@ -145,6 +166,11 @@ def scan_tables(
         # The next[] arrays of <prefix>_resolve (one look-ahead: a ternary).
         state_bits = uint_type(len(match_back) - 1)[1]
         nbytes += sum(len(t) for las, t in checks.values() if len(las) > 1) * state_bits // 8
+    prev_word = dfa.prev_word if cmap is not None else dfa.get("prev_word")
+    if prev_word is not None and initial[_CTX_WORD] != initial[_CTX_OTHER]:
+        sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
+                     alphabet_compression=alphabet_compression, size_threshold=size_threshold)
+        nbytes += _prev_word_lines(prev_word, prefix, sizes)[1]
     if len(set(initial)) > 1:
         nbytes += 257 * uint_type(len(match_back) - 1)[1] // 8
     return tables, nbytes
@@ -235,6 +261,18 @@ def generate_scan_c_code(
         init_expr = f"{prefix}_initial[pos == 0 ? 256 : s[pos - 1]]"
     else:
         init_expr = str(by_prev[0])
+    # Oniguruma's \b: after a non-ASCII byte the start state depends on
+    # whether the character it ends is a word character.
+    prev_word = dfa.get("prev_word")
+    word_start, other_start = initial[_CTX_WORD], initial[_CTX_OTHER]
+    if prev_word is not None and word_start != other_start:
+        sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
+                     alphabet_compression=alphabet_compression, size_threshold=size_threshold)
+        lines += _prev_word_lines(prev_word, prefix, sizes)[0]
+        init_expr = (
+            f"pos > 0 && s[pos - 1] >= 0x80 ? ({prefix}_prev_word(s, pos) ? {word_start} "
+            f": {other_start}) : {init_expr}"
+        )
 
     checks = dfa.get("checks") or {}
     if checks:

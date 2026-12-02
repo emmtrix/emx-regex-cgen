@@ -14,6 +14,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from .parser import (
+    _ONIG_LATIN1_WORD,
     ANY,
     AT,
     AT_BEGINNING,
@@ -25,6 +26,8 @@ from .parser import (
     AT_END_LINE,
     AT_END_STRING,
     AT_NON_BOUNDARY,
+    AT_UNI_BOUNDARY,
+    AT_UNI_NON_BOUNDARY,
     BRANCH,
     BYTE,
     CATEGORY,
@@ -231,6 +234,21 @@ def _remove_surrogates(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return _clip(ivs, 0, 0xD7FF) + _clip(ivs, 0xE000, _MAX_CP)
 
 
+def _intersect(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The intersection of two sorted, disjoint interval lists."""
+    out: list[tuple[int, int]] = []
+    i = j = 0
+    while i < len(a) and j < len(b):
+        lo, hi = max(a[i][0], b[j][0]), min(a[i][1], b[j][1])
+        if lo <= hi:
+            out.append((lo, hi))
+        if a[i][1] < b[j][1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
 def _complement(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     """Complement normalized *ivs* within all scalar values (no surrogates)."""
     out: list[tuple[int, int]] = []
@@ -333,7 +351,14 @@ _ASSERTION_KIND = {
     AT_END_LINE: "$m",
     AT_BOUNDARY: "b",
     AT_NON_BOUNDARY: "B",
+    # Oniguruma's: turned into look-aheads by :func:`_tag_words`.
+    AT_UNI_BOUNDARY: "bu",
+    AT_UNI_NON_BOUNDARY: "Bu",
 }
+_WORD_KINDS = frozenset({"bu", "Bu"})
+# The items of Oniguruma's bare \w, whose characters \b counts as word
+# characters (including "²³¹¼½¾").
+_ONIG_WORD_ITEMS = [(CATEGORY, CATEGORY_WORD), *_ONIG_LATIN1_WORD]
 _START_KINDS = frozenset(
     {AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE, AT_BEGINNING_LINE_ONIG}
 )
@@ -434,6 +459,7 @@ class NFABuilder:
         onig_fold: bool = False,
         unicode_version: str = DEFAULT_VERSION,
         max_dfa_states: int = MAX_DFA_STATES,
+        word_tags: bool = False,
     ):
         self._next: int = 0
         self.transitions: dict[tuple[int, int], set[int]] = {}
@@ -465,6 +491,19 @@ class NFABuilder:
         # The Unicode version of properties and case folding.
         self.unicode_version = unicode_version
         self.max_dfa_states = max_dfa_states  # for look-ahead bodies
+        # Oniguruma's \b / \B in the pattern: every character ends in a
+        # state of :attr:`char_word` (True: a word character), which
+        # :func:`_tag_words` reads.  A look-ahead whose DFA depends on the
+        # character before it has one per kind: idx -> {word: idx}.
+        self.word_tags = word_tags
+        self.char_word: dict[int, bool] = {}
+        self._word_ends: dict[tuple[int, bool], int] = {}
+        self._word_ivs: list[tuple[int, int]] | None = None
+        self.la_variants: dict[int, dict[bool, int]] = {}
+        # Set by :func:`_tag_words` for a search: the start state after a
+        # word character (True) and after anything else (False).
+        self.word_starts: dict[bool, int] | None = None
+        self.word_lookahead: int | None = None  # (?=\w), with word_starts
 
     # -- state helpers -------------------------------------------------------
 
@@ -495,6 +534,31 @@ class NFABuilder:
 
     # -- character helpers ---------------------------------------------------
 
+    def word_intervals(self) -> list[tuple[int, int]]:
+        """The word characters of Oniguruma's ``\\b``: those of a bare ``\\w``."""
+        if self._word_ivs is None:
+            self._word_ivs = self._class_intervals(_ONIG_WORD_ITEMS, fold=False)
+        return self._word_ivs
+
+    def _word_end(self, dst: int, word: bool) -> int:
+        """With :attr:`word_tags`, the state a character of kind *word*
+        ends in on its way to *dst*; else *dst*."""
+        if not self.word_tags or self.bytes_mode:
+            return dst
+        key = (dst, word)
+        end = self._word_ends.get(key)
+        if end is None:
+            end = self._word_ends[key] = self._new()
+            self.char_word[end] = word
+            self._eps(end, dst)
+        return end
+
+    def _ascii_tr(self, src: int, b: int, dst: int) -> None:
+        """A transition on ASCII byte *b*, a whole character."""
+        if self.word_tags:
+            dst = self._word_end(dst, _in_intervals(self.word_intervals(), b))
+        self._tr(src, b, dst)
+
     def _add_char(self, src: int, code: int, dst: int) -> None:
         """Add transition(s) for a single character code point."""
         if self.case_insensitive:
@@ -511,6 +575,8 @@ class NFABuilder:
             return
         if _is_surrogate(code):
             return
+        if self.word_tags:
+            dst = self._word_end(dst, _in_intervals(self.word_intervals(), code))
         if code <= 127:
             self._tr(src, code, dst)
         else:
@@ -538,6 +604,9 @@ class NFABuilder:
 
         Uses shared intermediate states for a compact NFA.
         """
+        if self.word_tags:
+            self._add_utf8_intervals(src, dst, _remove_surrogates([(0x80, _MAX_CP)]))
+            return
         # -- 2-byte sequences (U+0080 .. U+07FF) --
         inter = self._new()
         for first in range(0xC2, 0xE0):
@@ -597,6 +666,17 @@ class NFABuilder:
         share prefix states (a trie keyed by byte range) and trailing
         ``[80-BF]`` continuation states, which keeps the NFA small.
         """
+        if self.word_tags:
+            words = self.word_intervals()
+            for word, ivs in ((True, _intersect(intervals, words)),
+                              (False, _intersect(intervals, _complement(words)))):
+                if ivs:
+                    self._add_utf8_trie(src, self._word_end(dst, word), ivs)
+            return
+        self._add_utf8_trie(src, dst, intervals)
+
+    def _add_utf8_trie(self, src: int, dst: int, intervals: list[tuple[int, int]]) -> None:
+        """:meth:`_add_utf8_intervals` for one target state."""
         tails: list[int] = [dst]
         trie: dict[tuple[int, int, int], int] = {}
 
@@ -814,42 +894,68 @@ class NFABuilder:
 
         Copies made by a counted repeat share one compiled look-ahead.
         """
-        key = (negate, repr(items), self.case_insensitive, self.dot_all)
-        idx = self._lookahead_index.get(key)
-        if idx is None:
-            sub = NFABuilder(
-                case_insensitive=self.case_insensitive,
-                dot_all=self.dot_all,
-                bytes_mode=self.bytes_mode,
-                unicode_classes=self.unicode_classes,
-                onig_fold=self.onig_fold,
-                unicode_version=self.unicode_version,
-                max_dfa_states=self.max_dfa_states,  # for nested look-aheads
-            )
-            start, accept = sub._seq(items)
-            # R·Σ*: a match of the DFA ends at the end of the input, so a
-            # nested look-ahead or an end anchor in R that is still open
-            # where R ends is decided by the bytes after it.
-            rest = sub._new()
-            sub._eps(accept, rest)
-            for b in range(256):
-                sub._tr(rest, b, rest)
-            sub, start, accept = _resolve_lookaheads(sub, start, rest)
-            try:
-                dfa = _nfa_to_dfa(sub, start, accept, self.max_dfa_states)
-            except DFAStateLimitExceeded:
-                # Not a DFAStateLimitExceeded: the bitnfa fallback needs
-                # this DFA too, so it would fail the same way.
-                raise ValueError(
-                    f"look-ahead needs more than {self.max_dfa_states} DFA states "
-                    "(raise max_dfa_states)"
-                ) from None
-            dfa = _minimize_dfa(_add_dead_state(dfa))
-            idx = self._lookahead_index[key] = len(self.lookaheads)
-            self.lookaheads.append(_Lookahead.from_dfa(negate, dfa))
+        idx = self.lookahead_index(negate, items)
         s0, s1 = self._new(), self._new()
         self.lookahead_epsilon.setdefault(s0, []).append((s1, idx))
         return s0, s1
+
+    def lookahead_index(self, negate: bool, items: list) -> int:
+        """The index in :attr:`lookaheads` of ``(?=items)`` / ``(?!items)``.
+
+        With Oniguruma's ``\\b`` / ``\\B`` in *items*, the DFA depends on
+        the character before the look-ahead: one is built for a word
+        character and one for anything else, and :attr:`la_variants` maps
+        the index to them.
+        """
+        key = (negate, repr(items), self.case_insensitive, self.dot_all)
+        idx = self._lookahead_index.get(key)
+        if idx is not None:
+            return idx
+        sub = NFABuilder(
+            case_insensitive=self.case_insensitive,
+            dot_all=self.dot_all,
+            bytes_mode=self.bytes_mode,
+            unicode_classes=self.unicode_classes,
+            onig_fold=self.onig_fold,
+            unicode_version=self.unicode_version,
+            max_dfa_states=self.max_dfa_states,  # for nested look-aheads
+            word_tags=self.word_tags,
+        )
+        start, accept = sub._seq(items)
+        # R·Σ*: a match of the DFA ends at the end of the input, so a
+        # nested look-ahead or an end anchor in R that is still open
+        # where R ends is decided by the bytes after it.
+        rest = sub._new()
+        sub._eps(accept, rest)
+        for b in range(256):
+            sub._tr(rest, b, rest)
+        if sub.assertion_kinds & _WORD_KINDS or sub.la_variants:
+            variants = {
+                word: self._add_lookahead(negate, *_tag_words(sub, start, rest, word))
+                for word in (True, False)
+            }
+            idx = variants[True]
+            self.la_variants[idx] = variants
+        else:
+            idx = self._add_lookahead(negate, sub, start, rest)
+        self._lookahead_index[key] = idx
+        return idx
+
+    def _add_lookahead(self, negate: bool, sub: NFABuilder, start: int, accept: int) -> int:
+        """Compile the NFA of R·Σ* to a :class:`_Lookahead`; its index."""
+        sub, start, accept = _resolve_lookaheads(sub, start, accept)
+        try:
+            dfa = _nfa_to_dfa(sub, start, accept, self.max_dfa_states)
+        except DFAStateLimitExceeded:
+            # Not a DFAStateLimitExceeded: the bitnfa fallback needs
+            # this DFA too, so it would fail the same way.
+            raise ValueError(
+                f"look-ahead needs more than {self.max_dfa_states} DFA states "
+                "(raise max_dfa_states)"
+            ) from None
+        dfa = _minimize_dfa(_add_dead_state(dfa))
+        self.lookaheads.append(_Lookahead.from_dfa(negate, dfa))
+        return len(self.lookaheads) - 1
 
     def _literal(self, code: int) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
@@ -869,7 +975,7 @@ class NFABuilder:
         # ASCII bytes (except \n in non-dotall mode)
         for b in range(128):
             if self.dot_all or b != 10:  # '\n' == 10
-                self._tr(s0, b, s1)
+                self._ascii_tr(s0, b, s1)
         # Multi-byte UTF-8 sequences (all valid non-ASCII code points)
         self._add_utf8_paths(s0, s1)
         return s0, s1
@@ -893,7 +999,7 @@ class NFABuilder:
             if lo > 0x7F:
                 break
             for b in range(lo, min(hi, 0x7F) + 1):
-                self._tr(s0, b, s1)
+                self._ascii_tr(s0, b, s1)
         self._add_utf8_intervals(s0, s1, _clip(ivs, 0x80, 0x10FFFF))
         if self.onig_fold and self.case_insensitive and (FOLD_SEQUENCES, None) in items:
             # An Oniguruma bracket class also matches the full folds of its
@@ -1201,6 +1307,77 @@ def _resolve_lookaheads(
                 continue
             for t in builder.transitions[(q, b)]:
                 out._tr(src, b, state(t, nxt))
+    return out, new_start, new_accept
+
+
+def _tag_words(
+    builder: NFABuilder, start: int, accept: int, start_word: bool | None
+) -> tuple[NFABuilder, int, int]:
+    """Replace Oniguruma's ``\\b`` / ``\\B`` by look-aheads.
+
+    A state of the result is an NFA state paired with whether the
+    character before it is a word character (``None`` inside a
+    character); every character ends in a state of
+    :attr:`NFABuilder.char_word`.  With that known, ``\\b`` is ``(?!\\w)``
+    after a word character and ``(?=\\w)`` after any other, ``\\B`` the
+    reverse, and a look-ahead that contains them takes its variant for
+    the character before it.  The start state is preceded by a word
+    character if *start_word*; with ``None`` (a search) the result has
+    one start state for each case in :attr:`~NFABuilder.word_starts`
+    and returns the one for no word character.
+    """
+    out = NFABuilder(max_dfa_states=builder.max_dfa_states)
+    out.lookaheads = builder.lookaheads
+    out._lookahead_index = builder._lookahead_index
+    ids: dict[tuple[int, bool | None], int] = {}
+    queue: deque[tuple[int, bool | None]] = deque()
+
+    def state(q: int, word: bool | None) -> int:
+        key = (q, word)
+        if key not in ids:
+            ids[key] = out._new()
+            queue.append(key)
+        return ids[key]
+
+    new_accept = out._new()
+    if start_word is None:
+        out.word_starts = {word: state(start, word) for word in (True, False)}
+        new_start = out.word_starts[False]
+        # The search classifies the character before its start with it.
+        out.word_lookahead = builder.lookahead_index(False, [(IN, _ONIG_WORD_ITEMS)])
+    else:
+        new_start = state(start, start_word)
+    state_bytes = _state_bytes(builder)
+    while queue:
+        q, word = queue.popleft()
+        src = ids[(q, word)]
+        if q == accept:
+            out._eps(src, new_accept)
+        for t in builder.epsilon.get(q, ()):
+            dst = state(t, word)
+            out._eps(src, dst)
+            loop = builder.loop_entries.get((q, t))
+            if loop is not None:
+                out.loop_entries[(src, dst)] = loop
+        end = builder.loop_ends.get(q)
+        if end is not None:
+            out.loop_ends[src] = (end[0], state(end[1], word))
+        for t, kind in builder.assertion_epsilon.get(q, ()):
+            if kind in _WORD_KINDS:
+                # \b: the next character is a word character iff this one
+                # is not; \B: iff it is.
+                idx = builder.lookahead_index((kind == "bu") == word, [(IN, _ONIG_WORD_ITEMS)])
+                out.lookahead_epsilon.setdefault(src, []).append((state(t, word), idx))
+            else:
+                out._assertion_eps(src, state(t, word), kind)
+        for t, idx in builder.lookahead_epsilon.get(q, ()):
+            variants = builder.la_variants.get(idx)
+            if variants is not None:
+                idx = variants[word]
+            out.lookahead_epsilon.setdefault(src, []).append((state(t, word), idx))
+        for b in sorted(state_bytes.get(q, ())):
+            for t in builder.transitions[(q, b)]:
+                out._tr(src, b, state(t, builder.char_word.get(t)))
     return out, new_start, new_accept
 
 
@@ -1619,9 +1796,27 @@ def parse_to_nfa(
         onig_fold=onig,
         unicode_version=UNICODE_VERSIONS[syntax],
         max_dfa_states=max_dfa_states,
+        word_tags=_has_word_boundary(parsed),
     )
     start, accept = builder.build(parsed, full_match=full_match)
+    if builder.assertion_kinds & _WORD_KINDS or builder.la_variants:
+        # Matched as a whole, the input is preceded by no word character.
+        return _tag_words(builder, start, accept, None if not full_match else False)
     return builder, start, accept
+
+
+def _has_word_boundary(items: list) -> bool:
+    """True when *items* contain Oniguruma's ``\\b`` or ``\\B``."""
+    for op, val in items:
+        if op == AT and val in (AT_UNI_BOUNDARY, AT_UNI_NON_BOUNDARY):
+            return True
+        if op == BRANCH and any(_has_word_boundary(b) for b in val[1]):
+            return True
+        if op in (FLAGS, REPEAT) and _has_word_boundary(val[2]):
+            return True
+        if op == LOOKAHEAD and _has_word_boundary(val[1]):
+            return True
+    return False
 
 
 def check_max_dfa_states(value: int) -> None:
