@@ -42,9 +42,10 @@ src/emx_regex_cgen/
    as a backtracking engine tries them); only scan mode uses the order.
    Zero-width assertions (`^`, `$`, `\b`, `\B`, `\A`, `\z`) become
    conditional ε-edges, evaluated against the previous/next byte.
-   A look-ahead `(?=R)` / `(?!R)` is an ε-edge tagged with the DFA of R;
-   `_resolve_lookaheads` replaces these by a product NFA whose states also
-   carry the pending look-ahead checks.
+   A look-ahead `(?=R)` / `(?!R)` is an ε-edge tagged with the DFA of R·Σ*
+   (nested look-aheads of R resolved first); `_resolve_lookaheads` replaces
+   these by a product NFA whose states also carry the pending look-ahead
+   checks.
 3. **DFA** – Subset construction converts the NFA to a DFA; with
    assertions a DFA state also records the class of the previous byte.
    More than `max_dfa_states` (default 10 000) states raise

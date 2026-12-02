@@ -44,6 +44,13 @@ CASES = [
     # Combined with assertions outside the look-ahead.
     (r"\bfoo(?!bar)\w*\b", "", False, [("foobaz", True), ("foobar", False), ("foo", True)]),
     (r"(?m)a(?=\n)\n^b", "", False, [("a\nb", True)]),
+    # Nested look-aheads and end anchors inside a look-ahead.
+    (r"a(?!b\z)\w*", "", False, [("ab", False), ("abc", True), ("a", True)]),
+    (r"a(?!(?=b))\w*", "", False, [("ab", False), ("ac", True), ("a", True)]),
+    (r"a(?=b(?!c))\w*", "", False, [("ab", True), ("abc", False), ("abd", True)]),
+    (r"[0-9]{1,3}(?=(?:[0-9]{3})*(?![0-9]))[0-9]*", "", False, [("1234", True)]),
+    (r"[0-9]{2}(?=(?:[0-9]{3})*(?![0-9]))[0-9]*", "", False, [("1234", False), ("12345", True)]),
+    (r"(?m)a(?=$)\n?", "", False, [("a\n", True), ("a", True)]),
 ]
 
 
@@ -86,9 +93,9 @@ def test_generated_c(engine: str, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "pattern",
-    [r"a(?=^b)", r"a(?!b$)", r"a(?=\b)", r"a(?!(?=b))", r"a(?=(?:b|\Ac)*)"],
+    [r"a(?=^b)", r"a(?=\b)", r"a(?!(?=\Bb))", r"a(?=(?:b|\Ac)*)"],
 )
-def test_zero_width_inside_rejected(pattern: str) -> None:
+def test_start_anchor_inside_rejected(pattern: str) -> None:
     with pytest.raises(PatternError, match="inside look-ahead is not supported"):
         compile_regex(pattern)
 

@@ -190,16 +190,25 @@ class _FlagDirective:
 # Recursive-descent parser
 # ---------------------------------------------------------------------------
 
-def _has_zero_width(items: list) -> bool:
-    """True when *items* contain an anchor or a look-around."""
+# Anchors that only look at what follows them: a look-ahead's DFA can
+# check them.  The others (``^``, ``\A``, ``\b``, ``\B``) depend on the
+# character before the look-ahead, which its DFA does not see.
+_END_ANCHORS = frozenset({AT_END, AT_END_STRING, AT_END_LINE})
+
+
+def _has_start_anchor(items: list) -> bool:
+    """True when *items* contain an anchor other than an end anchor.
+
+    The bodies of nested look-aheads were checked when they were parsed.
+    """
     for op, val in items:
-        if op in (AT, LOOKAHEAD):
+        if op == AT and val not in _END_ANCHORS:
             return True
-        if op == BRANCH and any(_has_zero_width(b) for b in val[1]):
+        if op == BRANCH and any(_has_start_anchor(b) for b in val[1]):
             return True
-        if op == FLAGS and _has_zero_width(val[2]):
+        if op == FLAGS and _has_start_anchor(val[2]):
             return True
-        if op == REPEAT and _has_zero_width(val[2]):
+        if op == REPEAT and _has_start_anchor(val[2]):
             return True
     return False
 
@@ -504,9 +513,9 @@ class _Parser:
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        if _has_zero_width(items):
+        if _has_start_anchor(items):
             raise self._error(
-                "anchor or look-around inside look-ahead is not supported", start_pos
+                "start anchor or word boundary inside look-ahead is not supported", start_pos
             )
         return (LOOKAHEAD, (negate, items))
 
@@ -1172,8 +1181,8 @@ def parse(pattern: str, flags: int = 0) -> list:
     together with UNICODE_CLASSES, and its ``m`` flag is DOTALL.
 
     Nodes are ``(opcode, value)`` pairs; ``(?=R)`` / ``(?!R)`` become
-    ``(LOOKAHEAD, (negate, items))``, where *items* contain no anchors and
-    no further look-arounds.
+    ``(LOOKAHEAD, (negate, items))``, where *items* contain no anchors but
+    end anchors (and further look-aheads).
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be a str, not {type(pattern).__name__}")

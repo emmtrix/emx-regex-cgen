@@ -824,8 +824,17 @@ class NFABuilder:
                 unicode_classes=self.unicode_classes,
                 onig_fold=self.onig_fold,
                 unicode_version=self.unicode_version,
+                max_dfa_states=self.max_dfa_states,  # for nested look-aheads
             )
             start, accept = sub._seq(items)
+            # R·Σ*: a match of the DFA ends at the end of the input, so a
+            # nested look-ahead or an end anchor in R that is still open
+            # where R ends is decided by the bytes after it.
+            rest = sub._new()
+            sub._eps(accept, rest)
+            for b in range(256):
+                sub._tr(rest, b, rest)
+            sub, start, accept = _resolve_lookaheads(sub, start, rest)
             try:
                 dfa = _nfa_to_dfa(sub, start, accept, self.max_dfa_states)
             except DFAStateLimitExceeded:
@@ -1052,11 +1061,19 @@ class NFABuilder:
 # ---------------------------------------------------------------------------
 
 class _Lookahead(NamedTuple):
-    """A look-ahead ``(?=R)`` / ``(?!R)`` as the minimised DFA of *R*."""
+    """A look-ahead ``(?=R)`` / ``(?!R)`` as the minimised DFA of R·Σ*.
+
+    The check is decided once its state is *sure* (every continuation
+    matches: R has matched) or dead (none does); at the end of the input
+    it holds when R matches there (:meth:`at_end`).  An accepting state
+    that is not sure is one where R ends only if the input ends, e.g.
+    after ``a`` in ``(?=a\\z)``.
+    """
 
     negate: bool
     initial: int
     accept: frozenset[int]
+    sure: frozenset[int]  # states from which every continuation matches
     dead: int | None  # the state from which R can no longer match
     transitions: dict[tuple[int, int], int]
 
@@ -1072,7 +1089,34 @@ class _Lookahead(NamedTuple):
             ),
             None,
         )
-        return cls(negate, dfa["initial"], accept, dead, trans)
+        # The greatest set of accepting states closed under every byte:
+        # drop a state with a byte leading out, then recheck its predecessors.
+        preds: dict[int, set[int]] = {}
+        for (s, _), t in trans.items():
+            preds.setdefault(t, set()).add(s)
+        sure = set(accept)
+        work = [s for s in sure if any(trans[(s, b)] not in sure for b in range(256))]
+        while work:
+            s = work.pop()
+            if s not in sure:
+                continue
+            sure.discard(s)
+            work.extend(p for p in preds.get(s, ()) if p in sure)
+        return cls(negate, dfa["initial"], accept, frozenset(sure), dead, trans)
+
+    def decided(self, state: int) -> bool | int:
+        """``True`` / ``False`` when the check is decided in *state*
+        (the look-ahead holds / fails), otherwise *state*."""
+        if state in self.sure:
+            return self.negate is False
+        if state == self.dead:
+            return self.negate
+        return state
+
+    def entry(self) -> bool | None:
+        """The check decided where the look-ahead is entered, else ``None``."""
+        res = self.decided(self.initial)
+        return res if isinstance(res, bool) else None
 
     def step(self, state: int, byte: int) -> bool | int:
         """Advance a pending check by *byte*.
@@ -1080,12 +1124,11 @@ class _Lookahead(NamedTuple):
         Returns ``True`` when the look-ahead now holds, ``False`` when it
         fails, otherwise the new DFA state of the still pending check.
         """
-        nxt = self.transitions[(state, byte)]
-        if nxt in self.accept:
-            return self.negate is False
-        if nxt == self.dead:
-            return self.negate
-        return nxt
+        return self.decided(self.transitions[(state, byte)])
+
+    def at_end(self, state: int) -> bool:
+        """Whether a check pending in *state* holds at the end of the input."""
+        return (state in self.accept) is not self.negate
 
 
 def _advance_pending(
@@ -1110,9 +1153,11 @@ def _resolve_lookaheads(
     A state of the result is an NFA state paired with the look-aheads
     entered on the way to it that have not been decided yet, each with
     the state of its DFA.  Every byte advances them; a check that fails
-    drops the path.  At the end of the input a pending ``(?!R)`` holds
-    (R did not match) and a pending ``(?=R)`` fails, as in the ``regex``
-    module and PCRE when the match ends at the end of the subject.
+    drops the path.  At the end of the input a pending check holds when
+    R matches there (:meth:`_Lookahead.at_end`): a pending ``(?!R)``
+    usually holds and a pending ``(?=R)`` usually fails, as in the
+    ``regex`` module and PCRE when the match ends at the end of the
+    subject.
     """
     if not builder.lookaheads:
         return builder, start, accept
@@ -1137,7 +1182,7 @@ def _resolve_lookaheads(
     while queue:
         q, pending = queue.popleft()
         src = ids[(q, pending)]
-        if q == accept and all(las[idx].negate for idx, _ in pending):
+        if q == accept and all(las[idx].at_end(st) for idx, st in pending):
             out._eps(src, new_accept)
         for t in builder.epsilon.get(q, ()):
             out._eps(src, state(t, pending))
@@ -1145,12 +1190,7 @@ def _resolve_lookaheads(
             out._assertion_eps(src, state(t, pending), kind)
         for t, idx in builder.lookahead_epsilon.get(q, ()):
             la = las[idx]
-            if la.initial in la.accept:  # R matches the empty string
-                holds: bool | None = not la.negate
-            elif la.initial == la.dead:  # R matches nothing
-                holds = la.negate
-            else:
-                holds = None
+            holds = la.entry()
             if holds is None:
                 out._eps(src, state(t, pending | {(idx, la.initial)}))
             elif holds:

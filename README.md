@@ -343,8 +343,9 @@ The accepted syntax and the match semantics follow re2:
 - **Look-ahead** — `(?=R)` and `(?!R)` are supported (re2 rejects them),
   as used by Hugging Face tokenizers (`\s+(?!\S)`).  The look-ahead only
   sees the input: at its end a pending `(?!R)` holds and a pending `(?=R)`
-  fails, as in Python and PCRE.  *R* may not contain anchors or further
-  look-arounds.
+  fails, as in Python and PCRE.  *R* may contain further look-aheads and
+  end anchors (`(?=(?:\d{3})*(?!\d))`, `(?=a\z)`), not `^`, `\A` or
+  `\b`, which would need the character before the look-ahead.
 - **Errors as in re2** — back-references, look-behind,
   unknown escapes (`\h`, `\R`, `\Z`, …: only ASCII punctuation may be
   escaped to stand for itself), reversed ranges (`[z-a]`), `{m,n}` with
@@ -370,8 +371,8 @@ It differs from re2 in:
   give back what they matched (`a*+a` matches nothing); they are
   supported on one character or class (`[^\s\p{L}]++`, also in a
   group: `(\s)++`), as a greedy repeat followed by a negative look-ahead
-  (`x*+` is `x*(?!x)`, `x?+` is `(?:x|(?!x))`), so not inside a
-  look-ahead; on a longer group (`(?:ab)*+`) they raise `PatternError`.
+  (`x*+` is `x*(?!x)`, `x?+` is `(?:x|(?!x))`); on a longer group
+  (`(?:ab)*+`) they raise `PatternError`.
 - **Escapes** — `\h` / `\H` are (non-)hex digits, `\N` is any character
   but `\n` and `\O` any character.  Further character escapes are `\e`,
   `\cX`, `\C-X`, `\o{…}`, `\xN` with one digit and `\uHHHH` (exactly
