@@ -561,7 +561,7 @@ class _Parser:
             return (LOOKBEHIND, (True, one))
         if not (len(one) == 1 and one[0][0] in (LITERAL, IN, ANY)):
             raise self._error(
-                "look-behind of more than one character is not supported", start_pos
+                "look-behind is only supported of one character or anchor", start_pos
             )
         return (LOOKBEHIND, (negate, items))
 

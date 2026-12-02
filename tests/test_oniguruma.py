@@ -279,8 +279,10 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
         (r"(?:\Z)+", "target of repeat operator is invalid"),
         ("(?=a)*", "target of repeat operator is invalid"),
         ("(?<=a)*", "target of repeat operator is invalid"),
-        ("(?<=ab)", "look-behind of more than one character is not supported"),
-        ("(?<!a|b)", "look-behind of more than one character is not supported"),
+        ("(?<=ab)", "look-behind is only supported of one character or anchor"),
+        ("(?<!a|b)", "look-behind is only supported of one character or anchor"),
+        (r"(?<!\Z)", "look-behind is only supported of one character or anchor"),
+        ("(?<=)", "look-behind is only supported of one character or anchor"),
         ("(?=(?<!^))", "start anchor or word boundary inside look-ahead is not supported"),
         # A continuation byte outside a class, a lead byte without its
         # continuation bytes, a lead byte followed by no continuation byte.

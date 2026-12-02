@@ -71,6 +71,9 @@ HF_CASES = [
      [(0, 1), (1, 3), (3, 9), (9, 10), (10, 11), (11, 12)]),
     ("(?i)(?<=k)a", "Ka ka \u212aa ba",
      [(0, 1), (1, 2), (2, 4), (4, 5), (5, 7), (7, 8), (8, 11)]),
+    # Three classes (\w, "\u00b2", "\u2014") in the mask of the character before.
+    ("(?<=\u00b2)\\Ba|(?<=\u2014)\\B.", "\u00b2a \u2014\u2014 a\u2014x \u00e9\u00b2a",
+     [(0, 1), (1, 2), (2, 4), (4, 5), (5, 6), (6, 12), (12, 13)]),
     # An iteration that matched the empty string leaves the loop.
     ("(?:b?|a)+", "ba", [(0, 1), (1, 2)]),
     ("(?:b*|a)+", "bba", [(0, 2), (2, 3)]),
@@ -222,6 +225,12 @@ def test_errors() -> None:
     many = "|".join(f"(?=x*{c})" for c in "abcdefg")
     with pytest.raises(ValueError, match="more than 6 look-aheads to check at one position"):
         compile_scan(f"(?:{many})x")
+    # More look-behind classes than the mask of the character before holds.
+    many = "|".join(f"(?<={c})x" for c in "abcdefg")
+    with pytest.raises(ValueError, match="more than 6 different look-behind classes"):
+        compile_scan(many, syntax="oniguruma")
+    # A look-behind that is never built.
+    assert compile_scan("(?:(?<=a)b){0}c", syntax="oniguruma")["num_states"] > 1
 
 
 def test_check_states() -> None:

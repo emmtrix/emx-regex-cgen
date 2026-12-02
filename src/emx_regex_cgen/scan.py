@@ -370,7 +370,10 @@ class _ScanBuilder:
         # generated code decodes.
         starts = self.nfa.tag_starts or {0: self.start}
         nfa = self.nfa
-        befores = [(_byte_ctx(b), nfa.mask_of(b) if b < 0x80 else 0) for b in range(256)]
+        befores = [
+            (_byte_ctx(b), nfa.mask_of(b) if b < 0x80 and nfa.tag_starts else 0)
+            for b in range(256)
+        ]
         befores.append((_CTX_EDGE, 0))
         if len(starts) > 1:
             befores += [(_CTX_OTHER, m) for m in range(len(starts))]
