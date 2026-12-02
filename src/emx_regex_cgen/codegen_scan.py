@@ -232,6 +232,7 @@ def generate_scan_c_code(
     It reports the leftmost match at or after *from* and, of the matches
     starting there, the one a backtracking engine finds first (see
     :mod:`.scan`).  In UTF-8 mode matches start on character boundaries.
+    Oniguruma's ``\\G`` holds at the first position tried, *from*.
 
     With *cmap*, *dfa* is a code-point scan DFA (``unit="codepoint"``):
     the search decodes UTF-8 and stops a match attempt at the first
