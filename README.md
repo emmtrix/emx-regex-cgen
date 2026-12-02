@@ -145,7 +145,7 @@ Library arguments map directly to the generator settings:
 | `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup`, `comb_compression` and, with `scan=True`, for `unit`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
-| `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it `"auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`. |
+| `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it (or beyond the NFA's limit) `unit` `"auto"` and `"codepoint"` build the DFA over code-point classes (see [Code-point classes](#code-point-classes)), then `engine="auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`; other size limits raise `SizeLimitExceeded`, its base class. |
 | `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; it always stops early, so `early_exit=True` raises `ValueError`. |
 | `syntax` | `str` | `"re2"` | Pattern syntax: `"re2"` or `"oniguruma"` (Hugging Face tokenizers, see [Oniguruma syntax](#oniguruma-syntax)). `"oniguruma"` implies `unicode_classes=True`; flag `m` and `encoding="bytes"` raise `ValueError`. |
 
@@ -248,8 +248,10 @@ options:
                         Face tokenizers; rejects \w, \b and POSIX classes
                         (utf8 only)
   --max-dfa-states MAX_DFA_STATES
-                        DFA state limit; beyond it engine auto falls back to
-                        bitnfa and engine dfa fails (default: 10000)
+                        DFA state limit; beyond it unit auto and codepoint
+                        build the DFA over code-point classes, then engine
+                        auto falls back to bitnfa and engine dfa fails
+                        (default: 10000)
   --unit {auto,byte,codepoint}
                         What a DFA transition reads: byte, codepoint (decodes
                         UTF-8 and looks up the code point's class; rejects
@@ -526,8 +528,8 @@ match is decided.
 | `--comb-compression yes` | Comb compression of the transition rows | [comb\_compression.c](tests/golden/comb_compression.c) |
 | `--early-exit yes` | Break DFA loop on dead state (early exit) | [early\_exit.c](tests/golden/early_exit.c) |
 | `--unicode-classes` | Unicode `\d` (Nd) and `\s` (White_Space) | [unicode\_classes.c](tests/golden/unicode_classes.c) · [bitnfa](tests/golden/unicode_classes_bitnfa.c) |
-| `--max-dfa-states N` | DFA state limit (default 10000); `auto` falls back to bitnfa beyond it | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) |
-| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
+| `--max-dfa-states N` | DFA state limit (default 10000); beyond it the DFA is built over code-point classes, then `auto` falls back to bitnfa | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) · [code-point classes](tests/golden/unit_codepoint_classes.c) |
+| `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [code-point classes](tests/golden/scan_codepoint_classes.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) · [atomic group](tests/golden/syntax_atomic.c) · [back-reference](tests/golden/syntax_backref.c) |
 
 ### Bit-NFA Variants
@@ -666,6 +668,30 @@ which on small tables costs up to ~60 % speed, so `"auto"` takes the
 code-point unit only when the byte table has more than `size_threshold`
 cells; on the large tokenizer DFAs it is ~8 % faster.  See
 [scan\_unit\_codepoint.c](tests/golden/scan_unit_codepoint.c).
+
+#### Code-point classes
+
+Over UTF-8 bytes a large class costs a state for every byte position of
+its characters: `\p{Nd}{510}` is a chain of 510 tries of byte ranges,
+37 000 NFA states.  When the byte construction exceeds a size limit (the
+NFA's, `max_dfa_states`, or that of a look-ahead's DFA), `unit` `"auto"`
+and `"codepoint"` build the automaton over *code-point classes* instead:
+the character sets of the pattern cut the code points into atoms, every
+set is a union of atoms, and an atom is one symbol of the NFA, so
+`\p{Nd}{510}` takes 1020 states.  The subset construction, the scan DFA
+and the look-aheads run unchanged on these symbols, which keep the
+context of the bytes they replace (`"\n"` and the ASCII word characters
+are atoms of their own) for the anchors and `\b`; atoms with equal
+columns share a class.  Checked look-aheads then read classes too
+(`regex_next_class` decodes the next character for them), and a match
+must be decided by the character after it (a delay counts characters,
+which `regex_match_back` cannot express), else its look-aheads are
+checked.  Oniguruma's look-behinds and `\b` and the byte escape `\C`
+need the byte construction.  ERNIE's
+`\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}|$))|\G\p{Nd}{510}` becomes a
+scan DFA of 3061 states and 2 classes with a look-ahead of 512 states.  See
+[unit\_codepoint\_classes.c](tests/golden/unit_codepoint_classes.c) and
+[scan\_codepoint\_classes.c](tests/golden/scan_codepoint_classes.c).
 
 ### Scan Mode (`--scan`)
 

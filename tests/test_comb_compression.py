@@ -17,7 +17,11 @@ import pytest
 
 from emx_regex_cgen import generate
 from emx_regex_cgen.codegen import _comb, generate_c_code
+from emx_regex_cgen.codegen_codepoint import generate_codepoint_c_code
+from emx_regex_cgen.codegen_scan import generate_scan_c_code
+from emx_regex_cgen.codepoint import atoms_codepoint_dfa, atoms_codepoint_scan_dfa, class_map
 from emx_regex_cgen.compiler import compile_regex
+from emx_regex_cgen.scan import compile_scan
 from tests.test_unit_codepoint import (
     FUZZ_HARNESS,
     FUZZ_PATTERNS,
@@ -58,7 +62,7 @@ def _differential(tmp_path: Path, harness: str, inputs: list[bytes]) -> list[str
     exe = tmp_path / "fuzz"
     subprocess.run(
         ["gcc", "-O1", "-Wall", "-Werror", "-o", str(exe),
-         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "main.c"))],
+         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "cls.c", "main.c"))],
         check=True,
     )
     data = tmp_path / "inputs.bin"
@@ -66,7 +70,8 @@ def _differential(tmp_path: Path, harness: str, inputs: list[bytes]) -> list[str
     return subprocess.run([str(exe), str(data)], capture_output=True, check=True).stdout.decode()
 
 
-# The dense table is <byte>_match, the comb one <cp>_match (the harness names).
+# The dense table is <byte>_match, the comb ones <cp>_match and, over
+# code-point classes, <cls>_match (the harness names).
 @pytest.mark.parametrize(
     "options",
     [{"unit": "byte", "alphabet_compression": "no"},
@@ -83,15 +88,20 @@ def test_fuzz_comb_vs_dense(pattern, pattern_options, options, tmp_path: Path) -
         )
         assert ("comb-compression:" in code.match_function) == (comb == "yes")
         (tmp_path / f"{prefix}.c").write_text(code.render(), encoding="utf-8")
+    cdfa = atoms_codepoint_dfa(compile_regex(pattern, codepoint=True, **pattern_options))
+    code = generate_codepoint_c_code(
+        cdfa, class_map(cdfa), prefix="cls", row_dedup="no", comb_compression="yes"
+    )
+    (tmp_path / "cls.c").write_text(code.render(), encoding="utf-8")
     rng = random.Random(pattern)
     inputs = [_random_input(rng) for _ in range(2000)] + [s.encode() for s in WELL_FORMED]
     inputs += _EXTRA
     out = _differential(tmp_path, FUZZ_HARNESS, inputs)
-    results = [out[i:i + 2] for i in range(0, len(out), 2)]
+    results = [out[i:i + 3] for i in range(0, len(out), 3)]
     assert len(results) == len(inputs)
-    diffs = [(i, r) for i, r in zip(inputs, results) if r[0] != r[1]]
+    diffs = [(i, r) for i, r in zip(inputs, results) if len(set(r)) > 1]
     assert not diffs, diffs[:5]
-    assert any(r == "11" for r in results)  # the fuzz reaches matches
+    assert any(r == "111" for r in results)  # the fuzz reaches matches
 
 
 @pytest.mark.parametrize("unit", ["byte", "codepoint"])
@@ -104,11 +114,17 @@ def test_scan_comb_vs_dense(pattern, pattern_options, unit, tmp_path: Path) -> N
         )
         assert ("comb-compression:" in code.match_function) == (comb == "yes")
         (tmp_path / f"{prefix}.c").write_text(code.render(), encoding="utf-8")
+    cdfa = atoms_codepoint_scan_dfa(compile_scan(pattern, codepoint=True, **pattern_options))
+    code = generate_scan_c_code(
+        cdfa, class_map(cdfa), prefix="cls", row_dedup="no", comb_compression="yes"
+    )
+    (tmp_path / "cls.c").write_text(code.render(), encoding="utf-8")
     rng = random.Random(pattern)
     inputs = [_random_input(rng) for _ in range(1000)] + [s.encode() for s in WELL_FORMED]
     lines = _differential(tmp_path, SCAN_HARNESS, inputs).splitlines()
     assert len(lines) == sum(len(i) + 1 for i in inputs)
-    diffs = [line for line in lines if line.split()[:3] != line.split()[3:]]
+    diffs = [line for line in lines
+             if not line.split()[:3] == line.split()[3:6] == line.split()[6:]]
     assert not diffs, diffs[:5]
     assert sum(line.startswith("1") for line in lines) > len(lines) // 20
 

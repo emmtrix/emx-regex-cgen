@@ -7,7 +7,7 @@ explicit dead state.
 
 from __future__ import annotations
 
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import deque
 from functools import cache
 from types import MappingProxyType
@@ -87,7 +87,18 @@ def check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
         raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
 
 
-class DFAStateLimitExceeded(ValueError):
+class SizeLimitExceeded(ValueError):
+    """A construction would exceed a size limit: the NFA's states, or a
+    DFA's (``max_dfa_states``), also a look-ahead's.
+
+    Over UTF-8 bytes a large code-point class costs a state per byte of
+    its characters; :func:`~emx_regex_cgen.generate` then builds the
+    automaton over code-point classes instead (*unit* ``"auto"`` or
+    ``"codepoint"``).
+    """
+
+
+class DFAStateLimitExceeded(SizeLimitExceeded):
     """The subset construction would need more than ``max_dfa_states`` states.
 
     :func:`~emx_regex_cgen.generate` with ``engine="auto"`` catches it and
@@ -532,15 +543,16 @@ class NFABuilder:
         # Set by :func:`_resolve_search_start` for a search with \G: the
         # start states (per mask, as tag_starts) where the search starts.
         self.g_starts: dict[int, int] | None = None
+        # The symbols: bytes, or with :class:`_Atoms` code-point classes
+        # (:class:`_CodepointNFABuilder`).
+        self.atoms: _Atoms | None = None
 
     # -- state helpers -------------------------------------------------------
 
     def _new(self) -> int:
         s = self._next
         if s >= _MAX_NFA_STATES:
-            raise ValueError(
-                f"NFA state limit exceeded ({_MAX_NFA_STATES})"
-            )
+            raise SizeLimitExceeded(f"NFA state limit exceeded ({_MAX_NFA_STATES})")
         self._next += 1
         return s
 
@@ -1055,17 +1067,7 @@ class NFABuilder:
         idx = self._lookahead_index.get(key)
         if idx is not None:
             return idx
-        sub = NFABuilder(
-            case_insensitive=self.case_insensitive,
-            dot_all=self.dot_all,
-            bytes_mode=self.bytes_mode,
-            unicode_classes=self.unicode_classes,
-            onig_fold=self.onig_fold,
-            unicode_version=self.unicode_version,
-            max_dfa_states=self.max_dfa_states,  # for nested look-aheads
-            watched=self.watched,
-        )
-        sub._mask_atoms = self._mask_atoms
+        sub = self._sub_builder()
         start, accept = sub._seq(items)
         # R·Σ*: a match of the DFA ends at the end of the input, so a
         # nested look-ahead or an end anchor in R that is still open
@@ -1082,6 +1084,25 @@ class NFABuilder:
             idx = self._add_lookahead(negate, sub, start, rest)
         self._lookahead_index[key] = idx
         return idx
+
+    def _options(self) -> dict:
+        """The options a builder of a look-ahead's body shares."""
+        return dict(
+            case_insensitive=self.case_insensitive,
+            dot_all=self.dot_all,
+            bytes_mode=self.bytes_mode,
+            unicode_classes=self.unicode_classes,
+            onig_fold=self.onig_fold,
+            unicode_version=self.unicode_version,
+            max_dfa_states=self.max_dfa_states,  # for nested look-aheads
+            watched=self.watched,
+        )
+
+    def _sub_builder(self) -> NFABuilder:
+        """A builder for the body of a look-ahead."""
+        sub = NFABuilder(**self._options())
+        sub._mask_atoms = self._mask_atoms
+        return sub
 
     def lookahead_variant(self, idx: int, mask: int) -> int:
         """The variant of look-ahead *idx* (of :attr:`la_variants`) after a
@@ -1100,7 +1121,7 @@ class NFABuilder:
         except DFAStateLimitExceeded:
             # Not a DFAStateLimitExceeded: the bitnfa fallback needs
             # this DFA too, so it would fail the same way.
-            raise ValueError(
+            raise SizeLimitExceeded(
                 f"look-ahead needs more than {self.max_dfa_states} DFA states "
                 "(raise max_dfa_states)"
             ) from None
@@ -1143,15 +1164,9 @@ class NFABuilder:
             for b in self._char_set(items):
                 self._tr(s0, b, s1)
             return s0, s1
-        # UTF-8 mode: resolve the whole class to code-point intervals, then
-        # emit ASCII bytes directly and everything else as UTF-8 sequences.
+        # UTF-8 mode: resolve the whole class to code-point intervals.
         ivs = self._class_intervals(items)
-        for lo, hi in ivs:
-            if lo > 0x7F:
-                break
-            for b in range(lo, min(hi, 0x7F) + 1):
-                self._ascii_tr(s0, b, s1)
-        self._add_utf8_intervals(s0, s1, _clip(ivs, 0x80, 0x10FFFF))
+        self._add_intervals(s0, s1, ivs)
         if self.onig_fold and self.case_insensitive and (FOLD_SEQUENCES, None) in items:
             # An Oniguruma bracket class also matches the full folds of its
             # members, after the class itself ("[sß]" finds "s" in "ss").
@@ -1166,6 +1181,16 @@ class NFABuilder:
                     *(self._concat([self._literal(ord(c)) for c in f]) for f in folds),
                 ])
         return s0, s1
+
+    def _add_intervals(self, src: int, dst: int, ivs: list[tuple[int, int]]) -> None:
+        """Transitions on the code points in *ivs*: ASCII bytes directly,
+        everything else as UTF-8 sequences."""
+        for lo, hi in ivs:
+            if lo > 0x7F:
+                break
+            for b in range(lo, min(hi, 0x7F) + 1):
+                self._ascii_tr(src, b, dst)
+        self._add_utf8_intervals(src, dst, _clip(ivs, 0x80, 0x10FFFF))
 
     def _category_intervals(self, cat) -> list[tuple[int, int]]:
         """Code-point intervals of a positive ``\\d`` / ``\\s`` / ``\\w``."""
@@ -1314,6 +1339,143 @@ class NFABuilder:
 
 
 # ---------------------------------------------------------------------------
+# NFA over code-point classes
+# ---------------------------------------------------------------------------
+
+# The symbols of atoms that are neither "\n" nor ASCII word characters
+# (bytes of context _CTX_OTHER); 0xFF stands for an ill-formed character.
+_ILL_FORMED = 0xFF
+_OTHER_SYMBOLS = tuple(b for b in range(_ILL_FORMED) if b != 10 and b not in _WORD)
+_SURROGATE_START = 0xD800
+
+
+class _Atoms:
+    """The code points cut into *atoms* by the character sets of a pattern:
+    every set is a union of atoms.
+
+    An atom is a symbol of :class:`_CodepointNFABuilder`, a byte value of
+    the same context (:func:`_byte_ctx`) as its characters: ``"\n"`` and
+    the ASCII word characters are cut off from the others, ``"\n"`` is
+    symbol 10, word characters take word bytes, the rest other bytes.  So
+    the DFA constructions evaluate assertions on atoms as they do on
+    bytes.  No atom takes 0xFF, which stands for an ill-formed character.
+    """
+
+    def __init__(self, sets) -> None:
+        sets = [[(10, 10)], _set_to_intervals(_WORD), *sets]
+        cuts = {0, _SURROGATE_START, 0xE000, _MAX_CP + 1}
+        for ivs in sets:
+            for lo, hi in ivs:
+                cuts.update((lo, hi + 1))
+        # Elementary intervals [starts[i], starts[i + 1]): no set cuts one.
+        self.starts = sorted(cuts)[:-1]
+        member = [0] * len(self.starts)
+        for j, ivs in enumerate(sets):
+            for lo, hi in _remove_surrogates(list(ivs)):
+                i = bisect_left(self.starts, lo)
+                while i < len(self.starts) and self.starts[i] <= hi:
+                    member[i] |= 1 << j
+                    i += 1
+        # The symbol of every elementary interval (-1: the surrogates),
+        # one per combination of sets.
+        word_symbols = iter(sorted(_WORD))
+        other_symbols = iter(_OTHER_SYMBOLS)
+        by_sets: dict[int, int] = {}
+        self.symbol: list[int] = []
+        for start, m in zip(self.starts, member):
+            if start == _SURROGATE_START:
+                self.symbol.append(-1)
+                continue
+            if m not in by_sets:
+                if m & 1:
+                    by_sets[m] = 10
+                elif m & 2:  # at most 63 word atoms: one per word character
+                    by_sets[m] = next(word_symbols)
+                else:
+                    sym = next(other_symbols, None)
+                    if sym is None:
+                        raise ValueError(
+                            f"more than {len(_OTHER_SYMBOLS)} code-point classes"
+                        )
+                    by_sets[m] = sym
+            self.symbol.append(by_sets[m])
+        self._symbols: dict[tuple, list[int]] = {}
+
+    def symbols(self, ivs: list[tuple[int, int]]) -> list[int]:
+        """The atoms of code-point set *ivs* (one of the sets, or a union)."""
+        key = tuple(ivs)
+        out = self._symbols.get(key)
+        if out is None:
+            found: set[int] = set()
+            for lo, hi in _remove_surrogates(list(ivs)):
+                i = bisect_right(self.starts, lo) - 1
+                while i < len(self.starts) and self.starts[i] <= hi:
+                    found.add(self.symbol[i])
+                    i += 1
+            out = self._symbols[key] = sorted(found)
+        return out
+
+    def runs(self) -> list[tuple[int, int]]:
+        """``(first code point, symbol)`` runs over all code points; the
+        surrogates continue the run before them."""
+        runs: list[tuple[int, int]] = []
+        for start, sym in zip(self.starts, self.symbol):
+            if sym >= 0 and (not runs or runs[-1][1] != sym):
+                runs.append((start, sym))
+        return runs
+
+
+class _CodepointNFABuilder(NFABuilder):
+    """A Thompson NFA over the atoms of the pattern's character sets
+    (:class:`_Atoms`) instead of UTF-8 bytes: a set of any size is one
+    transition per atom, where UTF-8 needs a trie of byte ranges, and a
+    counted repeat ``\\p{Nd}{510}`` copies a few states, not hundreds.
+
+    :func:`parse_to_nfa` builds it twice: a first pass (*atoms* ``None``)
+    only collects the sets into *sets* and compiles no look-ahead.  It
+    rejects what reads bytes (``\\C``) or classifies the character before
+    a position (Oniguruma's look-behinds and ``\\b``).
+    """
+
+    def __init__(self, atoms: _Atoms | None, sets: dict, **options) -> None:
+        super().__init__(**options)
+        self.atoms = atoms
+        self.sets = sets
+
+    def _sub_builder(self) -> NFABuilder:
+        return _CodepointNFABuilder(self.atoms, self.sets, **self._options())
+
+    def _watch(self, ivs: list[tuple[int, int]]) -> int:
+        raise ValueError("look-behinds and Oniguruma's \\b need the byte construction")
+
+    def _add_intervals(self, src: int, dst: int, ivs: list[tuple[int, int]]) -> None:
+        if self.atoms is None:
+            self.sets.setdefault(tuple(ivs))
+            return
+        for sym in self.atoms.symbols(ivs):
+            self._tr(src, sym, dst)
+
+    def _add_char_raw(self, src: int, code: int, dst: int) -> None:
+        if not _is_surrogate(code):
+            self._add_intervals(src, dst, [(code, code)])
+
+    def _any(self) -> tuple[int, int]:
+        s0, s1 = self._new(), self._new()
+        ivs = [(0, _MAX_CP)] if self.dot_all else [(0, 9), (11, _MAX_CP)]
+        self._add_intervals(s0, s1, _remove_surrogates(ivs))
+        return s0, s1
+
+    def _byte(self) -> tuple[int, int]:
+        raise ValueError("\\C needs the byte construction")
+
+    def _add_lookahead(self, negate: bool, sub: NFABuilder, start: int, accept: int) -> int:
+        if self.atoms is None:  # collecting the sets
+            self.lookaheads.append(None)
+            return len(self.lookaheads) - 1
+        return super()._add_lookahead(negate, sub, start, accept)
+
+
+# ---------------------------------------------------------------------------
 # NFA → DFA (subset construction)
 # ---------------------------------------------------------------------------
 
@@ -1428,8 +1590,8 @@ def _resolve_lookaheads(
         if key not in ids:
             try:
                 ids[key] = out._new()
-            except ValueError as exc:
-                raise ValueError(f"{exc} while resolving look-aheads") from None
+            except SizeLimitExceeded as exc:
+                raise SizeLimitExceeded(f"{exc} while resolving look-aheads") from None
             queue.append(key)
         return ids[key]
 
@@ -1975,11 +2137,14 @@ def parse_to_nfa(
     *,
     full_match: bool = True,
     syntax: str = "re2",
+    codepoint: bool = False,
 ) -> tuple[NFABuilder, int, int]:
     """Parse *pattern* and build its Thompson NFA (look-aheads unresolved).
 
     *full_match* drops anchors at the pattern's edges, which always hold
-    when the whole input has to match.
+    when the whole input has to match.  *codepoint* builds it over
+    code-point classes (:class:`_CodepointNFABuilder`): the builder's
+    ``atoms`` then name its symbols.
     """
     check_choice("encoding", encoding, ENCODINGS)
     check_choice("syntax", syntax, SYNTAXES)
@@ -2022,7 +2187,7 @@ def parse_to_nfa(
 
     parsed = _parse_regex(pattern, re_flags)
 
-    builder = NFABuilder(
+    options = dict(
         case_insensitive=ci,
         dot_all=da,
         bytes_mode=(encoding == "bytes"),
@@ -2031,12 +2196,22 @@ def parse_to_nfa(
         unicode_version=UNICODE_VERSIONS[syntax],
         max_dfa_states=max_dfa_states,
     )
+    if codepoint:
+        if encoding == "bytes":
+            raise ValueError("the code-point construction requires encoding='utf8'")
+        sets: dict = {}
+        _CodepointNFABuilder(None, sets, **options).build(parsed, full_match=full_match)
+        builder: NFABuilder = _CodepointNFABuilder(_Atoms(sets), sets, **options)
+    else:
+        builder = NFABuilder(**options)
     start, accept = builder.build(parsed, full_match=full_match)
+    atoms = builder.atoms
     if builder.needs_tags:
         # Matched as a whole, the input is preceded by no character.
         builder, start, accept = _tag_prev(builder, start, accept, 0 if full_match else None)
     if builder.assertion_kinds & _G_KINDS:
         builder, start, accept = _resolve_search_start(builder, start, accept, not full_match)
+    builder.atoms = atoms
     return builder, start, accept
 
 
@@ -2056,6 +2231,7 @@ def compile_regex(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     syntax: str = "re2",
+    codepoint: bool = False,
 ) -> dict:
     """Compile *pattern* to a minimised, renumbered DFA.
 
@@ -2083,16 +2259,24 @@ def compile_regex(
         tokenizers (Ruby syntax).  It implies *unicode_classes*, gives
         ``\\w`` its Unicode meaning, makes ``^``/``$`` line anchors, and
         rejects flag ``m`` and ``encoding="bytes"``.
+    codepoint:
+        Build the DFA over code-point classes (:class:`_Atoms`, in
+        ``"atoms"``) instead of bytes.
     """
     check_max_dfa_states(max_dfa_states)
-    builder, start, accept = _build_nfa(
-        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax
+    builder, start, accept = parse_to_nfa(
+        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax=syntax,
+        codepoint=codepoint,
     )
+    atoms = builder.atoms
+    builder, start, accept = _resolve_lookaheads(builder, start, accept)
 
     dfa = _nfa_to_dfa(builder, start, accept, max_dfa_states)
     dfa = _add_dead_state(dfa)
     dfa = _minimize_dfa(dfa)
     dfa = _renumber(dfa)
+    if atoms is not None:
+        dfa["atoms"] = atoms
     return dfa
 
 

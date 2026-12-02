@@ -6,14 +6,16 @@ Each provider is a corpus of patterns with subjects whose results an oracle
 recorded.  *Full match*: the pattern is generated for the engines `dfa`
 (unit byte and codepoint) and `bitnfa`; every match result must equal the
 oracle's.  *Scan*: the scan function (unit byte and codepoint) must split
-every subject into the oracle's pieces.  Generated code is compiled with
-`gcc -Werror`.  A pattern is supported when every check passes.
+every subject into the oracle's pieces; one unit may exceed a size limit
+where the other does not (`unit="auto"` takes that one).  Generated code
+is compiled with `gcc -Werror`.  A pattern is supported when every check
+passes.
 
 | Provider | Patterns | Oracle | Check | Supported | Total |
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 118 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 |
 
 ## re2/PCRE2
 
@@ -21,7 +23,6 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 | # | Reason | Pattern |
 |---:|---|---|
-| 2007 | `ValueError: NFA state limit exceeded (50000)` | `&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]…` |
 | 442 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$)…` |
 | 719 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `abc#abcdef#defghi#ghijkl#<U+000A>  abc#abcdef#defghi#ghijkl#jklmno#<U+000A>  abc#abcdef#defghi#ghijkl#jk…` |
 | 1619 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `    \x{34e}\x{34e}X<U+000A>    \x04X<U+000A>    \x{1100}X<U+000A>    \x{1100}\x{34e}X<U+000A>    \x{1b04}\x{1b04}X<U+000A>   …` |
@@ -52,6 +53,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 | 2574 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `[.\p{Lu}][.\p{Ll}][.\P{Lu}][.\P{Ll}]` |
 | 2589 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
 | 2590 | `bitnfa: ValueError: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | `\[(a)]{1000}` |
+| 2007 | `dfa: SizeLimitExceeded: NFA state limit exceeded (50000); bitnfa: SizeLimitExceeded: NFA state limit exceeded (50000)` | `&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]]&&[\pN--[\pC\|\|\x{9F5}]…` |
 | 492 | `error: the repetition number is too large` | `(){2,4294967295}` |
 
 ## HF full match
@@ -84,7 +86,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **54 of 55**.
+Models with all their regexes supported: **55 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -112,7 +114,7 @@ Models with all their regexes supported: **54 of 55**.
 | Qwen/Qwen3-8B | 1 of 1 | ✅ |
 | unsloth/Mistral-Nemo-Instruct-2407 | 1 of 1 | ✅ |
 | deepseek-ai/DeepSeek-V3 | 3 of 3 | ✅ |
-| baidu/ERNIE-5.5-Flash-Base | 4 of 5 | ❌ |
+| baidu/ERNIE-5.5-Flash-Base | 5 of 5 | ✅ |
 | deepseek-ai/deepseek-coder-6.7b-base | 4 of 4 | ✅ |
 | deepseek-ai/deepseek-llm-7b-base | 5 of 5 | ✅ |
 | bigscience/bloom | 1 of 1 | ✅ |
@@ -144,8 +146,6 @@ Models with all their regexes supported: **54 of 55**.
 | KRAFTON/Raon-1-mini | 1 of 1 | ✅ |
 | openarcane/Volt-TTS | 1 of 1 | ✅ |
 
-### Not supported (1)
+### Not supported (0)
 
-| # | Reason | Models | Pattern |
-|---:|---|---|---|
-| 115 | `ValueError: look-ahead needs more than 10000 DFA states (raise max_dfa_states)` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |
+None.
