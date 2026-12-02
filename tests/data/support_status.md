@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 111 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 116 | 119 |
 
 ## re2/PCRE2
 
@@ -84,7 +84,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **48 of 55**.
+Models with all their regexes supported: **53 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -97,7 +97,7 @@ Models with all their regexes supported: **48 of 55**.
 | microsoft/phi-2 | 1 of 1 | ✅ |
 | nvidia/NVIDIA-Nemotron-Parse-v1.1 | 1 of 2 | ❌ |
 | openai-community/gpt2 | 1 of 1 | ✅ |
-| tahrirchi/tahrirchi-bert-base | 6 of 7 | ❌ |
+| tahrirchi/tahrirchi-bert-base | 7 of 7 | ✅ |
 | tiiuae/Falcon3-7B-Instruct | 1 of 1 | ✅ |
 | tiiuae/falcon-7b | 2 of 2 | ✅ |
 | THUDM/glm-4-9b-chat-hf | 1 of 1 | ✅ |
@@ -136,23 +136,18 @@ Models with all their regexes supported: **48 of 55**.
 | maxwell-model/Maxwell-V1-Flash | 4 of 4 | ✅ |
 | Horizon-Labs/prompt-injection-guard-small | 5 of 5 | ✅ |
 | PartAI/TookaBERT-Base | 21 of 21 | ✅ |
-| llm-jp/llm-jp-modernbert-base | 1 of 2 | ❌ |
-| Xenova/mms-tts-eng | 2 of 3 | ❌ |
-| neuropark/sahajBERT | 1 of 2 | ❌ |
-| knowledgator/gliformer-0.4b-v1.5 | 1 of 2 | ❌ |
+| llm-jp/llm-jp-modernbert-base | 2 of 2 | ✅ |
+| Xenova/mms-tts-eng | 3 of 3 | ✅ |
+| neuropark/sahajBERT | 2 of 2 | ✅ |
+| knowledgator/gliformer-0.4b-v1.5 | 2 of 2 | ✅ |
 | mistralai/Mistral-Large-4-1T-A52B | 1 of 1 | ✅ |
 | KRAFTON/Raon-1-mini | 1 of 1 | ✅ |
 | openarcane/Volt-TTS | 1 of 1 | ✅ |
 
-### Not supported (8)
+### Not supported (3)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
 | 118 | `error: bad escape \1` | nvidia/NVIDIA-Nemotron-Parse-v1.1 | ``[\(\)\[\]\{\}]\|([!"\#\$%\&'\*\+,\-\./:;<=>\?\\\^_`\\|\~])\1*`` |
 | 117 | `error: bad escape \G` | baidu/ERNIE-5.5-Flash-Base | `\A\p{Nd}{3}\|\G\p{Nd}{3}` |
-| 98 | `error: look-behind is not supported` | llm-jp/llm-jp-modernbert-base | `(?<!\n)^` |
-| 101 | `error: look-behind is not supported` | Xenova/mms-tts-eng | `(?=.)\|(?<!^)$` |
-| 104 | `error: look-behind is not supported` | neuropark/sahajBERT | `(?<=[\u0980-\u09ff]):` |
-| 109 | `error: look-behind is not supported` | tahrirchi/tahrirchi-bert-base | ``(?<=\w)[ʼ'`´](?=\w)`` |
-| 111 | `error: look-behind is not supported` | knowledgator/gliformer-0.4b-v1.5 | `▁?(?<![\d.,])(?:\d{4}-\d{1,2}-\d{1,2}(?:T\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?\|\d{1,2}[/.\-…` |
 | 115 | `error: unknown extension ?>` | baidu/ERNIE-5.5-Flash-Base | `\p{Nd}{1,510}(?=(?>\p{Nd}{510})*(?:\P{Nd}\|$))\|\G\p{Nd}{510}` |

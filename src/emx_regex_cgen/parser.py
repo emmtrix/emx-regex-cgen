@@ -129,6 +129,9 @@ RANGE = _Const("RANGE")
 CATEGORY = _Const("CATEGORY")
 UNICODE_PROPERTY = _Const("UNICODE_PROPERTY")
 LOOKAHEAD = _Const("LOOKAHEAD")  # (negate, items): (?=items) / (?!items)
+# (negate, [item]): Oniguruma's (?<=X) / (?<!X) of one character X (a
+# LITERAL, IN or ANY, maybe inside FLAGS), or (?<!A) of an anchor A.
+LOOKBEHIND = _Const("LOOKBEHIND")
 # A possessive quantifier, only between _quantifier() and _piece().
 _POSSESSIVE = _Const("POSSESSIVE")
 # (FOLD_SEQUENCES, None) in an ``IN`` list: under (?i) the class also
@@ -201,6 +204,10 @@ class _FlagDirective:
 # builds one DFA per kind of that character (word or not).
 _END_ANCHORS = frozenset({AT_END, AT_END_STRING, AT_END_LINE})
 _LOOKAHEAD_ANCHORS = _END_ANCHORS | {AT_UNI_BOUNDARY, AT_UNI_NON_BOUNDARY}
+_NEGATED_BOUNDARY = {
+    AT_UNI_BOUNDARY: AT_UNI_NON_BOUNDARY,
+    AT_UNI_NON_BOUNDARY: AT_UNI_BOUNDARY,
+}
 
 
 def _has_start_anchor(items: list) -> bool:
@@ -210,6 +217,8 @@ def _has_start_anchor(items: list) -> bool:
     """
     for op, val in items:
         if op == AT and val not in _LOOKAHEAD_ANCHORS:
+            return True
+        if op == LOOKBEHIND and val[1][0][0] == AT:
             return True
         if op == BRANCH and any(_has_start_anchor(b) for b in val[1]):
             return True
@@ -370,7 +379,7 @@ class _Parser:
             # Oniguruma repeats a repeat: "a**" is "(?:a*)*", "a{2}?" is
             # "(?:a{2})?" (not lazy), "a{2,3}+" is "(?:a{2,3})+".
             items = atom_result if isinstance(atom_result, list) else [atom_result]
-            if len(items) == 1 and items[0][0] in (AT, LOOKAHEAD):
+            if len(items) == 1 and items[0][0] in (AT, LOOKAHEAD, LOOKBEHIND):
                 raise self._error("target of repeat operator is invalid", self.pos - 1)
             node = self._onig_repeat(quant, items)
             while (quant := self._quantifier()) is not None:
@@ -482,7 +491,11 @@ class _Parser:
             if ch == "<":
                 self._advance()
                 if self._peek() in ("=", "!"):
-                    raise self._error("look-behind is not supported", start_pos)
+                    if not self._onig:
+                        raise self._error("look-behind is not supported", start_pos)
+                    negate = self._peek() == "!"
+                    self._advance()
+                    return self._lookbehind(negate, start_pos)
                 return self._named_group_angle(start_pos)
 
             if ch is not None and ch in self._flag_chars + "-":
@@ -525,6 +538,32 @@ class _Parser:
                 "start anchor or word boundary inside look-ahead is not supported", start_pos
             )
         return (LOOKAHEAD, (negate, items))
+
+    def _lookbehind(self, negate: bool, start_pos: int):
+        """Parse the body of Oniguruma's ``(?<=...)`` / ``(?<!...)``.
+
+        Only one character or one anchor is supported.  A look-behind of an
+        anchor is the anchor itself, and ``(?<!\\b)`` is ``\\B``.
+        """
+        items = self._regex()
+        if self._peek() != ")":
+            raise self._error("missing ), unterminated subpattern", start_pos)
+        self._advance()
+        one = items
+        while len(one) == 1 and one[0][0] is FLAGS:  # "\p{L}", a capture
+            one = one[0][1][2]
+        if len(one) == 1 and one[0][0] is AT:
+            anchor = one[0][1]
+            if not negate:
+                return one[0]
+            if anchor in _NEGATED_BOUNDARY:
+                return (AT, _NEGATED_BOUNDARY[anchor])
+            return (LOOKBEHIND, (True, one))
+        if not (len(one) == 1 and one[0][0] in (LITERAL, IN, ANY)):
+            raise self._error(
+                "look-behind of more than one character is not supported", start_pos
+            )
+        return (LOOKBEHIND, (negate, items))
 
     def _named_group_P(self, start_pos: int):
         """Parse ``(?P<name>...)``."""
@@ -1191,7 +1230,9 @@ def parse(pattern: str, flags: int = 0) -> list:
 
     Nodes are ``(opcode, value)`` pairs; ``(?=R)`` / ``(?!R)`` become
     ``(LOOKAHEAD, (negate, items))``, where *items* contain no anchors but
-    end anchors (and further look-aheads).
+    end anchors (and further look-aheads).  Oniguruma's ``(?<=X)`` /
+    ``(?<!X)`` become ``(LOOKBEHIND, (negate, [X]))`` (see
+    :data:`LOOKBEHIND`).
     """
     if not isinstance(pattern, str):
         raise TypeError(f"pattern must be a str, not {type(pattern).__name__}")

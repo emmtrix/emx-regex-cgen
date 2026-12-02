@@ -70,7 +70,7 @@ static const uint8_t regex_initial[257] = {
     1
 };
 
-/* Look-ahead (?=\w): a word character of \b follows. */
+/* Look-ahead (?=C) of class 0 of the character before the start. */
 /* byte classes:
  *   0: 0-'/', ':'-'@', '['-'^', '`', ...
  *   1: '0'-'9', 'A'-'Z', '_', 'a'-'z'
@@ -169,7 +169,7 @@ static const uint8_t regex_initial[257] = {
  *  94: 240
  *  95: 243
  */
-static const uint8_t regex_word_alphabet[256] = {
+static const uint8_t regex_pc0_alphabet[256] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -191,7 +191,7 @@ static const uint8_t regex_word_alphabet[256] = {
 /* Comb compression: the successor of state s on column c is
  * comb_next[comb_base[s] + c] if comb_check[comb_base[s] + c] == s,
  * else the default of s. */
-static const uint16_t regex_word_comb_base[318] = {
+static const uint16_t regex_pc0_comb_base[318] = {
     12412, 0, 4836, 10372, 12189, 12691, 9005, 4162, 11535, 11588, 11634, 6086, 5004, 9098, 3317, 9108,
     7741, 262, 10468, 1123, 6126, 2066, 0, 4866, 625, 11685, 12285, 121, 12285, 5064, 1511, 36,
     1217, 5100, 5134, 11745, 9911, 2519, 11242, 721, 12412, 5230, 4674, 3383, 11108, 6853, 7039, 8284,
@@ -214,7 +214,7 @@ static const uint16_t regex_word_comb_base[318] = {
     12474, 4400, 5458, 2423, 8219, 3143, 3239, 1614, 12379, 1821, 1073, 6580, 8946, 0
 };
 
-static const uint16_t regex_word_comb_default[318] = {
+static const uint16_t regex_pc0_comb_default[318] = {
     317, 1, 317, 1, 1, 317, 1, 1, 1, 1, 1, 1, 1, 317, 317, 1,
     1, 317, 1, 1, 1, 317, 317, 317, 4, 4, 4, 4, 317, 317, 317, 317,
     317, 1, 1, 1, 1, 1, 317, 1, 317, 1, 317, 1, 317, 317, 317, 1,
@@ -237,7 +237,7 @@ static const uint16_t regex_word_comb_default[318] = {
     317, 317, 317, 1, 317, 1, 1, 317, 317, 1, 1, 317, 1, 317
 };
 
-static const uint16_t regex_word_comb_next[12869] = {
+static const uint16_t regex_pc0_comb_next[12869] = {
     0, 0, 4, 63, 64, 65, 4, 4, 4, 4, 4, 66, 67, 68, 69, 70,
     71, 72, 73, 4, 4, 4, 4, 4, 4, 4, 4, 74, 75, 76, 77, 78,
     4, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 4, 92,
@@ -1045,7 +1045,7 @@ static const uint16_t regex_word_comb_next[12869] = {
     0, 0, 0, 0, 0
 };
 
-static const uint16_t regex_word_comb_check[12869] = {
+static const uint16_t regex_pc0_comb_check[12869] = {
     318, 318, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22,
     22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22,
     22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22,
@@ -1854,7 +1854,7 @@ static const uint16_t regex_word_comb_check[12869] = {
 };
 /* 0: undecided, fails at the end of the input; 1: undecided, holds there;
  * 2: holds; 3: fails. */
-static const uint8_t regex_word_verdict[318] = {
+static const uint8_t regex_pc0_verdict[318] = {
     0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -1877,23 +1877,29 @@ static const uint8_t regex_word_verdict[318] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3
 };
 
-static bool regex_word(const unsigned char *s, size_t len, size_t pos) {
+static bool regex_pc0(const unsigned char *s, size_t len, size_t pos) {
     uint16_t state = 0;
     for (;;) {
-        unsigned v = regex_word_verdict[state];
+        unsigned v = regex_pc0_verdict[state];
         if (v >= 2) return v == 2;
         if (pos == len) return v == 1;
-        state = regex_word_comb_check[regex_word_comb_base[state] + regex_word_alphabet[s[pos]]] == state ? regex_word_comb_next[regex_word_comb_base[state] + regex_word_alphabet[s[pos]]] : regex_word_comb_default[state];
+        state = regex_pc0_comb_check[regex_pc0_comb_base[state] + regex_pc0_alphabet[s[pos]]] == state ? regex_pc0_comb_next[regex_pc0_comb_base[state] + regex_pc0_alphabet[s[pos]]] : regex_pc0_comb_default[state];
         pos++;
     }
 }
 
-/* Whether the character that ends at pos (> 0) is a word character. */
-static bool regex_prev_word(const unsigned char *s, size_t pos) {
+/* The class mask of the character that ends at pos (> 0): bit i when
+ * look-ahead pc<i> holds at its first byte. */
+static unsigned regex_prev_mask(const unsigned char *s, size_t pos) {
     size_t i = pos - 1;
     while (i > 0 && pos - i < 4 && (s[i] & 0xC0) == 0x80) i--;
-    return regex_word(s, pos, i);
+    return (unsigned)regex_pc0(s, pos, i);
 }
+
+/* Start state by the class mask of a non-ASCII character before it. */
+static const uint8_t regex_by_mask[2] = {
+    1, 0
+};
 
 /* regex:                "\bl'"
  * syntax:               oniguruma
@@ -1906,7 +1912,7 @@ static bool regex_prev_word(const unsigned char *s, size_t pos) {
  */
 static bool regex_match_at(const unsigned char *s, size_t len, size_t pos,
                            size_t *end) {
-    uint8_t state = pos > 0 && s[pos - 1] >= 0x80 ? (regex_prev_word(s, pos) ? 0 : 1) : regex_initial[pos == 0 ? 256 : s[pos - 1]];
+    uint8_t state = pos > 0 && s[pos - 1] >= 0x80 ? regex_by_mask[regex_prev_mask(s, pos)] : regex_initial[pos == 0 ? 256 : s[pos - 1]];
     bool found = false;
     size_t i = pos;
     while (i < len) {

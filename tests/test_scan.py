@@ -59,6 +59,18 @@ HF_CASES = [
     ("(?i:\\bl|qu)'", "l'a \u00e9l'b Qu'x", [(0, 2), (2, 9), (9, 12), (12, 13)]),
     ("\\B.", "ab \u00e9\u00e9 \u2014\u2014",
      [(0, 1), (1, 2), (2, 4), (4, 5), (5, 6), (6, 7), (7, 8)]),
+    # Look-behinds of one character or anchor, also at the start of the
+    # search after a multi-byte character and under (?i).
+    ("(?<=\\w)'(?=\\w)", "l'a \u00b2'b \u00e9'x 'y z'",
+     [(0, 1), (1, 2), (2, 5), (5, 6), (6, 9), (9, 10), (10, 17)]),
+    (r"(?<![\d.,])\d+", "a12 3.45 ,6 \u00e97",
+     [(0, 1), (1, 3), (3, 4), (4, 5), (5, 13), (13, 14)]),
+    ("(?=.)|(?<!^)$", "ab\n\ncd\n", [(0, 1), (1, 2), (2, 4), (4, 5), (5, 6), (6, 7)]),
+    (r"(?<!\n)^.", "ab\ncd", [(0, 1), (1, 5)]),
+    ("(?<=\u00e9)x+|y", "\u00e9xx axx \u00e9x y",
+     [(0, 1), (1, 3), (3, 9), (9, 10), (10, 11), (11, 12)]),
+    ("(?i)(?<=k)a", "Ka ka \u212aa ba",
+     [(0, 1), (1, 2), (2, 4), (4, 5), (5, 7), (7, 8), (8, 11)]),
     # An iteration that matched the empty string leaves the loop.
     ("(?:b?|a)+", "ba", [(0, 1), (1, 2)]),
     ("(?:b*|a)+", "bba", [(0, 2), (2, 3)]),
@@ -182,7 +194,7 @@ int main(void) {
 def test_dfa_labels() -> None:
     dfa = compile_scan("a|ab")
     assert dfa["match_back"][0] == dfa["eoi_back"][0] == 0
-    assert len(dfa["initial"]) == 4 and len(set(dfa["initial"])) == 1
+    assert len(dfa["initial"]) == 257 and len(set(dfa["initial"])) == 1
     # After "a" and one more byte the match is final: a terminal state.
     assert dfa["first_terminal"] == dfa["num_states"] - 1
     assert not any(s == dfa["first_terminal"] for s, _ in dfa["transitions"])

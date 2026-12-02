@@ -38,10 +38,9 @@ from __future__ import annotations
 from collections import deque
 
 from .compiler import (
-    _ALL_CTXS,
     _BYTE_CTXS,
     _CTX_EDGE,
-    _CTX_WORD,
+    _CTX_OTHER,
     MAX_DFA_STATES,
     DFAStateLimitExceeded,
     _advance_pending,
@@ -88,8 +87,11 @@ def compile_scan(
     ``num_states``
         State 0 is the dead state: no match can be found any more.
     ``initial``
-        The start state per context of the byte before *p*: a list indexed
-        by ``_CTX_EDGE`` (*p* = 0), ``_CTX_NL``, ``_CTX_WORD``, ``_CTX_OTHER``.
+        The start state by the byte before *p*: a list indexed by that
+        byte, or 256 for *p* = 0.  With ``prev_classes``, the start after
+        a non-ASCII character depends on its classes: entry 257 + *m* for
+        the class mask *m* (bit *i*: look-ahead ``prev_classes[i]`` holds
+        at the character's first byte).
     ``transitions``
         ``{(state, byte): state}``, missing pairs go to the dead state.
     ``match_back``
@@ -110,6 +112,9 @@ def compile_scan(
         unless a look-ahead cannot be decided within ``MAX_SCAN_DELAY``.
     ``lookaheads``
         The look-aheads (:class:`~.compiler._Lookahead`) the checks name.
+    ``prev_classes``
+        Only with Oniguruma's look-behinds or ``\\b``: the look-aheads
+        ``(?=C)`` of the classes *C* they test.
 
     Anchors are evaluated against the whole input (``^`` holds at *p*
     only when *p* = 0).  Options are those of
@@ -134,8 +139,8 @@ def compile_scan(
         dfa = _ScanBuilder(builder, start, accept, max_dfa_states, checked=True).build()
         las = builder.lookaheads
     out = {**_minimize(dfa), "lookaheads": las}
-    if builder.word_starts:
-        out["prev_word"] = builder.lookaheads[builder.word_lookahead]
+    if builder.tag_starts:
+        out["prev_classes"] = [builder.lookaheads[i] for i in builder.class_lookaheads]
     return out
 
 
@@ -359,18 +364,24 @@ class _ScanBuilder:
             return sid
 
         has_assertions = self.nfa.has_assertions
-        # With Oniguruma's \b the start depends on whether the character
-        # before it is a word character (only ASCII ones have _CTX_WORD:
-        # the generated code decodes the others).
-        starts = self.nfa.word_starts or {True: self.start, False: self.start}
+        # With Oniguruma's look-behinds and \b the start also depends on
+        # the class mask of the character before it: known for an ASCII
+        # byte, entries 257 + mask for a longer character, which the
+        # generated code decodes.
+        starts = self.nfa.tag_starts or {0: self.start}
+        nfa = self.nfa
+        befores = [(_byte_ctx(b), nfa.mask_of(b) if b < 0x80 else 0) for b in range(256)]
+        befores.append((_CTX_EDGE, 0))
+        if len(starts) > 1:
+            befores += [(_CTX_OTHER, m) for m in range(len(starts))]
         initial = [
             state((
-                ((_THREAD, starts[ctx == _CTX_WORD], frozenset()),),
+                ((_THREAD, starts[mask], frozenset()),),
                 self.prev_class[ctx] if has_assertions else 0,
                 0,
                 None,
             ))
-            for ctx in _ALL_CTXS
+            for ctx, mask in befores
         ]
         trans: dict[tuple[int, int], int] = {}
         checks: dict[int, tuple[tuple[int, ...], list[int]]] = {}

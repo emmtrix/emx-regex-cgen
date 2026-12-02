@@ -53,6 +53,8 @@ CASES: list[tuple[str, str, dict]] = [
      {"scan": True, "unit": "codepoint", "emit_main": True}),
     ("scan_word_boundary.c",   r"\bl'",
      {"scan": True, "syntax": "oniguruma", "emit_main": True}),
+    ("scan_lookbehind.c",      r"(?<=[\x{980}-\x{9ff}]):",
+     {"scan": True, "syntax": "oniguruma", "emit_main": True}),
     ("scan_lookahead_checked.c", r"\d{1,3}(?=(?:\d{3})*(?!\d))",
      {"scan": True, "emit_main": True}),
     ("syntax_oniguruma.c",     r"0x\h{2}?",              {"syntax": "oniguruma"}),

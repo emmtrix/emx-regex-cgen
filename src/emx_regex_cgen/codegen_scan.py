@@ -11,7 +11,6 @@ from .c_util import (
 )
 from .codegen import _Tables, _transition_tables
 from .codepoint import ClassMap, CodepointScanDFA
-from .compiler import _CTX_EDGE, _CTX_OTHER, _CTX_WORD, _byte_ctx
 from .result import GeneratedCode
 
 
@@ -70,21 +69,43 @@ def _lookahead_lines(
     return lines, nbytes
 
 
-def _prev_word_lines(prev_word, prefix: str, sizes: dict) -> tuple[list[str], int]:
-    """``<prefix>_prev_word(s, pos)``: whether the character that ends at
-    *pos* (> 0) is a word character of Oniguruma's ``\\b``, and the bytes
-    of the tables."""
-    lines, nbytes = _lookahead_function(
-        f"{prefix}_word", "Look-ahead (?=\\w): a word character of \\b follows.", prev_word,
-        sizes,
-    )
+def _start_tables(initial: list[int]) -> tuple[list[int], list[int], list[int]]:
+    """The start states by the byte before the start (256: none), by the
+    class mask of a non-ASCII character before it, and the bits of that
+    mask that change the start state (see ``initial`` of
+    :func:`~.scan.compile_scan`)."""
+    by_prev, by_mask = initial[:257], initial[257:]
+    bits = [
+        i for i in range(len(by_mask).bit_length() - 1)
+        if any(by_mask[m] != by_mask[m ^ 1 << i] for m in range(len(by_mask)))
+    ]
+    return by_prev, by_mask, bits
+
+
+def _prev_mask_lines(
+    prev_classes: list, bits: list[int], prefix: str, sizes: dict
+) -> tuple[list[str], int]:
+    """``<prefix>_prev_mask(s, pos)``: the class mask of the character that
+    ends at *pos* (> 0), as far as *bits* go, and the bytes of the tables."""
+    lines: list[str] = []
+    nbytes = 0
+    for i in bits:
+        more, size = _lookahead_function(
+            f"{prefix}_pc{i}", f"Look-ahead (?=C) of class {i} of the character before the start.",
+            prev_classes[i], sizes,
+        )
+        lines += more
+        nbytes += size
+    mask = " | ".join(f"(unsigned){prefix}_pc{i}(s, pos, i) << {i}" if i
+                      else f"(unsigned){prefix}_pc{i}(s, pos, i)" for i in bits)
     lines += [
         "",
-        "/* Whether the character that ends at pos (> 0) is a word character. */",
-        f"static bool {prefix}_prev_word(const unsigned char *s, size_t pos) {{",
+        "/* The class mask of the character that ends at pos (> 0): bit i when",
+        " * look-ahead pc<i> holds at its first byte. */",
+        f"static unsigned {prefix}_prev_mask(const unsigned char *s, size_t pos) {{",
         "    size_t i = pos - 1;",
         "    while (i > 0 && pos - i < 4 && (s[i] & 0xC0) == 0x80) i--;",
-        f"    return {prefix}_word(s, pos, i);",
+        f"    return {mask};",
         "}",
     ]
     return lines, nbytes
@@ -166,13 +187,16 @@ def scan_tables(
         # The next[] arrays of <prefix>_resolve (one look-ahead: a ternary).
         state_bits = uint_type(len(match_back) - 1)[1]
         nbytes += sum(len(t) for las, t in checks.values() if len(las) > 1) * state_bits // 8
-    prev_word = dfa.prev_word if cmap is not None else dfa.get("prev_word")
-    if prev_word is not None and initial[_CTX_WORD] != initial[_CTX_OTHER]:
+    by_prev, by_mask, bits = _start_tables(initial)
+    state_bits = uint_type(len(match_back) - 1)[1]
+    if bits:
+        prev_classes = dfa.prev_classes if cmap is not None else dfa["prev_classes"]
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        nbytes += _prev_word_lines(prev_word, prefix, sizes)[1]
-    if len(set(initial)) > 1:
-        nbytes += 257 * uint_type(len(match_back) - 1)[1] // 8
+        nbytes += _prev_mask_lines(prev_classes, bits, prefix, sizes)[1]
+        nbytes += len(by_mask) * state_bits // 8
+    if len(set(by_prev)) > 1:
+        nbytes += 257 * state_bits // 8
     return tables, nbytes
 
 
@@ -251,9 +275,8 @@ def generate_scan_c_code(
         lines.append(" * bytes before its start (0: none). */")
         _array(lines, f"static const {back_t} {prefix}_fail_back[{n}]", fail_back)
 
-    initial = dfa["initial"]
     # Start state by the byte before the start position (256: none).
-    by_prev = [initial[_byte_ctx(b)] for b in range(256)] + [initial[_CTX_EDGE]]
+    by_prev, by_mask, bits = _start_tables(dfa["initial"])
     if len(set(by_prev)) > 1:
         lines.append("")
         lines.append("/* Start state by the byte before the start (256: start of input). */")
@@ -261,17 +284,18 @@ def generate_scan_c_code(
         init_expr = f"{prefix}_initial[pos == 0 ? 256 : s[pos - 1]]"
     else:
         init_expr = str(by_prev[0])
-    # Oniguruma's \b: after a non-ASCII byte the start state depends on
-    # whether the character it ends is a word character.
-    prev_word = dfa.get("prev_word")
-    word_start, other_start = initial[_CTX_WORD], initial[_CTX_OTHER]
-    if prev_word is not None and word_start != other_start:
+    # Oniguruma's look-behinds and \b: after a non-ASCII byte the start
+    # state depends on the classes of the character it ends.
+    if bits:
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        lines += _prev_word_lines(prev_word, prefix, sizes)[0]
+        lines += _prev_mask_lines(dfa["prev_classes"], bits, prefix, sizes)[0]
+        lines.append("")
+        lines.append("/* Start state by the class mask of a non-ASCII character before it. */")
+        _array(lines, f"static const {state_t} {prefix}_by_mask[{len(by_mask)}]", by_mask)
         init_expr = (
-            f"pos > 0 && s[pos - 1] >= 0x80 ? ({prefix}_prev_word(s, pos) ? {word_start} "
-            f": {other_start}) : {init_expr}"
+            f"pos > 0 && s[pos - 1] >= 0x80 ? {prefix}_by_mask[{prefix}_prev_mask(s, pos)] "
+            f": {init_expr}"
         )
 
     checks = dfa.get("checks") or {}
