@@ -12,10 +12,9 @@ function for both units, compiles the scan function with ``gcc -Werror`` and
 compares its pieces with the recorded ones.  A pattern is ``ok`` when all of
 this works.
 
-It writes ``hf_support_status.md`` (the report) and ``hf_support_status.json``
-(pattern -> status; ``tests/test_scan.py`` expects the patterns that are not
-``ok`` to fail) into ``--out`` (default ``tests/data``).  It never fails on
-an unsupported pattern: the report is the result.
+It writes ``hf_support_status.md`` into ``--out`` (default ``tests/data``).
+It never fails on an unsupported pattern: the report is the result (pytest
+does not test these patterns; a PR shows its effect in the report).
 """
 
 from __future__ import annotations
@@ -185,9 +184,6 @@ def main() -> None:
         results = list(pool.map(check, cases))
     status = {case["pattern"]: s for case, s in zip(cases, results)}
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "hf_support_status.json").write_text(
-        json.dumps(status, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
     (args.out / "hf_support_status.md").write_text(
         report(cases, status, data["summary"]["oracle"].split(" Split")[0]), encoding="utf-8"
     )

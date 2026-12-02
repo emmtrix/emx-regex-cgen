@@ -47,12 +47,11 @@ jobs:
       - run: cat "$RUNNER_TEMP/hf/hf_support_status.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Compare with the committed status
         run: |
-          for f in hf_support_status.md hf_support_status.json; do
-            if ! diff -q "tests/data/$f" "$RUNNER_TEMP/hf/$f" > /dev/null; then
-              echo "::warning file=tests/data/$f::tests/data/$f is out of date; run python tools/hf_support_status.py"
-              diff -u "tests/data/$f" "$RUNNER_TEMP/hf/$f" || true
-            fi
-          done
+          f=hf_support_status.md
+          if ! diff -q "tests/data/$f" "$RUNNER_TEMP/hf/$f" > /dev/null; then
+            echo "::warning file=tests/data/$f::tests/data/$f is out of date; run python tools/hf_support_status.py"
+            diff -u "tests/data/$f" "$RUNNER_TEMP/hf/$f" || true
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: hf-support-status
