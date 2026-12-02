@@ -9,7 +9,8 @@ oracle's.  *Scan*: the scan function (unit byte and codepoint) must split
 every subject into the oracle's pieces; one unit may exceed a size limit
 where the other does not (`unit="auto"` takes that one).  Generated code
 is compiled with `gcc -Werror`.  A pattern is supported when every check
-passes.
+passes.  The tables group the unsupported patterns by reason;
+[`support_status.json`](support_status.json) lists each one.
 
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|

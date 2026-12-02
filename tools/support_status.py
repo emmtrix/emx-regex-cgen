@@ -21,10 +21,11 @@ oracle recorded:
   other does not (``unit="auto"`` takes that one).
 
 Generated code is compiled with ``gcc -Werror``.  A pattern is supported
-when every check passes.  The tool writes ``support_status.md`` into
-``--out`` (default ``tests/data``).  It never fails on an unsupported
-pattern: the report is the result (pytest does not test these corpora; a
-PR shows its effect in the report).
+when every check passes.  The tool writes ``support_status.md`` (the
+unsupported patterns grouped by reason) and ``support_status.json`` (each
+unsupported pattern on a line) into ``--out`` (default ``tests/data``).
+It never fails on an unsupported pattern: the report is the result (pytest
+does not test these corpora; a PR shows its effect in the report).
 """
 
 from __future__ import annotations
@@ -424,7 +425,8 @@ def report(providers: list[Provider]) -> str:
         "every subject into the oracle's pieces; one unit may exceed a size limit",
         "where the other does not (`unit=\"auto\"` takes that one).  Generated code",
         "is compiled with `gcc -Werror`.  A pattern is supported when every check",
-        "passes.",
+        "passes.  The tables group the unsupported patterns by reason;",
+        "[`support_status.json`](support_status.json) lists each one.",
         "",
         "| Provider | Patterns | Oracle | Check | Supported | Total | % |",
         "|---|---|---|---|---:|---:|---:|",
@@ -463,6 +465,20 @@ def report(providers: list[Provider]) -> str:
     return "\n".join(lines)
 
 
+def status_json(providers: list[Provider]) -> str:
+    """Every unsupported pattern, one line each (``[index, pattern,
+    reason]``), per provider: the report groups them, the diff of this
+    file names each one that changes."""
+    lines = ["{"]
+    for n, p in enumerate(providers):
+        rows = [json.dumps([i, c["pattern"], s], ensure_ascii=False) for i, c, s in p.failures()]
+        lines.append(f"  {json.dumps(p.name)}: [")
+        lines += [f"    {r}," for r in rows[:-1]] + [f"    {r}" for r in rows[-1:]]
+        lines.append("  ]" + ("," if n < len(providers) - 1 else ""))
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, default=DATA)
@@ -485,6 +501,7 @@ def main() -> None:
             p.status = list(futures[p.name])
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "support_status.md").write_text(report(providers), encoding="utf-8")
+    (args.out / "support_status.json").write_text(status_json(providers), encoding="utf-8")
     for p in providers:
         print(f"{p.name}: {p.n_ok} of {len(p.status)} patterns supported")
 
