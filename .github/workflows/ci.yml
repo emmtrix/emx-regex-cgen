@@ -21,64 +21,25 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # the support status step commits to the PR branch
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: false
+          ref: ${{ github.event.pull_request.head.sha }}  # not the merge commit
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
       - run: pytest -n auto -q --tb=short --maxfail=1
-
-  # Which patterns of the test corpora are supported
-  # (tests/data/support_status.md, tools/support_status.py).  In a pull
-  # request the job commits the regenerated files to the PR branch, so the
-  # PR diff shows the effect; on main it fails when regenerating changes
-  # any file (the committed report is stale).
-  support-status:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # The PR branch itself (not the merge commit), so it can be pushed.
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: pip install -e .
+      # tests/data/support_status.md: committed to the PR branch, a failure
+      # on main when stale.
       - run: python tools/support_status.py
-      - run: cat tests/data/support_status.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: support-status
-          path: tests/data/support_status.md
-      - name: Commit the regenerated files to the PR
-        if: github.event_name == 'pull_request'
+      - run: |
+          git diff --exit-code && exit 0
+          [ "$SAME_REPO_PR" = true ] || exit 1  # main or a fork PR: stale
+          git -c user.name=github-actions -c user.email=github-actions@github.com \
+            commit -am "Regenerate support status"
+          git push origin "HEAD:$GITHUB_HEAD_REF"
         env:
-          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-        run: |
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Generated files are up to date."
-          elif [ "$SAME_REPO" != true ]; then
-            echo "::warning::Generated files are out of date; run python tools/support_status.py (fork PRs are not committed to)."
-            git diff --cached --stat
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Regenerate support status"
-            git push
-          fi
-      - name: Fail on main when generated files changed
-        if: github.event_name != 'pull_request'
-        run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::Regenerating changed files; commit them with the change (python tools/support_status.py)."
-            git status --short
-            git diff
-            exit 1
-          fi
+          SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}

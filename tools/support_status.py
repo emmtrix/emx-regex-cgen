@@ -27,6 +27,7 @@ PR shows its effect in the report).
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import os
 import re
@@ -104,7 +105,12 @@ def _gcc(srcs: list[Path], exe: Path) -> str | None:
         return "gcc: timeout"
     if comp.returncode:
         errors = re.findall(r"error: (.*)", comp.stderr.decode(errors="replace"))
-        return "gcc: " + re.sub(r" \[-W.*\]$", "", errors[0] if errors else "failed")
+        if not errors:
+            return "gcc: failed"
+        # The warning name, not its text: the text differs between gcc
+        # versions (local vs. CI).
+        option = re.search(r" \[-Werror=([^\]=]*)=?\]$", errors[0])
+        return f"gcc: -W{option.group(1)}" if option else f"gcc: {errors[0]}"
     return None
 
 
@@ -137,19 +143,131 @@ def _check_engine(case: dict, options: dict, engine: str, unit: str, tmp: Path) 
     return f"mismatch: {bad} of {len(data)} subjects differ" if bad else None
 
 
-def check_fullmatch(job: tuple[dict, dict]) -> str:
-    """``ok`` or the problems of a full-match case, per engine."""
-    case, options = job
-    problems: dict[str, str] = {}
-    with tempfile.TemporaryDirectory() as tmp:
-        for label, unit, engine in ENGINES:
-            if problem := _check_engine(case, options, engine, unit, Path(tmp)):
-                problems[label] = problem
+# One executable for a batch of matchers (``m<k>_match``): reads records of
+# a little-endian uint32 matcher index, a uint32 length and that many bytes.
+BATCH_MAIN = r"""
+#include <stdio.h>
+#include <stdlib.h>
+
+static bool (*const matchers[])(const char *, size_t) = {%s};
+
+static size_t u32(const unsigned char *p) {
+    return p[0] | (size_t)p[1] << 8 | (size_t)p[2] << 16 | (size_t)p[3] << 24;
+}
+
+int main(void) {
+    unsigned char hdr[8];
+    while (fread(hdr, 1, 8, stdin) == 8) {
+        size_t len = u32(hdr + 4);
+        char *buf = malloc(len ? len : 1);
+        if (buf == NULL || fread(buf, 1, len, stdin) != len)
+            return 2;
+        putchar(matchers[u32(hdr)](buf, len) ? '1' : '0');
+        free(buf);
+    }
+    return 0;
+}
+"""
+
+
+def _summary(problems: dict[str, str]) -> str:
     if not problems:
         return "ok"
     if len(problems) == len(ENGINES) and len(set(problems.values())) == 1:
         return next(iter(problems.values()))
-    return "; ".join(f"{label}: {p}" for label, p in problems.items())
+    return "; ".join(f"{label}: {problems[label]}" for label, _, _ in ENGINES if label in problems)
+
+
+def check_fullmatch(job: tuple[list[dict], dict]) -> list[str]:
+    """``ok`` or the problems (per engine) of each full-match case of a batch.
+
+    All matchers of the batch go into one C file and one gcc run (gcc
+    start-up dominates otherwise).  A matcher that the batch cannot judge
+    alone (its gcc error, a crash or a timeout of the batch) is checked on
+    its own with :func:`_check_engine`, so every status equals that of a
+    check per matcher: the batch run gets the time limit of one matcher.
+    The matchers share one translation unit, which needs every file-scope
+    name of the generated code to carry the prefix."""
+    cases, options = job
+    problems: list[dict[str, str]] = [{} for _ in cases]
+    entries: list[tuple[int, str, str, str, str]] = []  # case, label, unit, engine, C
+    for i, case in enumerate(cases):
+        flags = "".join(c for c in case.get("flags", "") if c in "imsx")
+        for label, unit, engine in ENGINES:
+            try:
+                code = generate(
+                    case["pattern"], flags=flags, engine=engine, unit=unit,
+                    prefix=f"m{len(entries)}", **options,
+                )
+            except Exception as exc:  # noqa: BLE001 - every failure is a status
+                if not (unit == "codepoint" and "well-formed UTF-8" in str(exc)):
+                    problems[i][label] = _reason(exc)
+                continue
+            entries.append((i, label, unit, engine, code.render()))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+
+        def alone(k: int) -> None:
+            i, label, unit, engine, _ = entries[k]
+            if problem := _check_engine(cases[i], options, engine, unit, tmp):
+                problems[i][label] = problem
+
+        batch = list(range(len(entries)))
+        src, exe = tmp / "batch.c", tmp / "batch"
+        while batch:
+            parts, first_line, line = [], [], 1
+            for k in batch:
+                first_line.append(line)
+                parts.append(entries[k][4])
+                line += entries[k][4].count("\n") + 1
+            names = ", ".join(f"m{k}_match" for k in batch)
+            src.write_text("\n".join(parts) + BATCH_MAIN % names, encoding="utf-8")
+            try:
+                comp = subprocess.run(
+                    [*GCC, "-o", str(exe), str(src)],
+                    capture_output=True,
+                    timeout=300,
+                    env={**os.environ, "LC_ALL": "C"},
+                )
+            except subprocess.TimeoutExpired:
+                for k in batch:
+                    alone(k)
+                batch = []
+                break
+            if comp.returncode == 0:
+                break
+            lines = {int(n) for n in re.findall(
+                r"batch\.c:(\d+):\d+: error:", comp.stderr.decode(errors="replace"))}
+            bad = {batch[bisect.bisect_right(first_line, n) - 1] for n in lines}
+            for k in bad or batch:
+                alone(k)
+            batch = [k for k in batch if k not in bad] if bad else []
+        if batch:
+            stdin = b"".join(
+                struct.pack("<II", j, len(d)) + d
+                for j, k in enumerate(batch)
+                for d in (s["input"].encode() for s in cases[entries[k][0]]["subjects"])
+            )
+            try:
+                out = subprocess.run(
+                    [str(exe)], input=stdin, capture_output=True, check=True, timeout=60
+                ).stdout.decode()
+            except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+                out = None
+                for k in batch:
+                    alone(k)
+            pos = 0
+            for k in batch if out is not None else ():
+                i, label = entries[k][0], entries[k][1]
+                subjects = cases[i]["subjects"]
+                got = out[pos:pos + len(subjects)]
+                pos += len(subjects)
+                bad_n = sum(g != ("1" if s["match"] else "0") for g, s in zip(got, subjects))
+                bad_n += len(subjects) - len(got)
+                if bad_n:
+                    problems[i][label] = f"mismatch: {bad_n} of {len(subjects)} subjects differ"
+    return [_summary(p) for p in problems]
 
 
 def _pieces(matches: list[tuple[int, int]], length: int) -> list[tuple[int, int]]:
@@ -320,14 +438,19 @@ def main() -> None:
     args = parser.parse_args()
     providers = _providers()
     with ProcessPoolExecutor(args.jobs) as pool:
-        futures = []
-        for p in providers:
+        futures = {}
+        # The slow (Unicode-heavy) providers first, so that no long job
+        # starts last.
+        for p in sorted(providers, key=lambda p: len(p.cases)):
             if p.kind == SCAN:
-                futures.append(pool.map(check_scan, p.cases))
+                futures[p.name] = pool.map(check_scan, p.cases)
             else:
-                futures.append(pool.map(check_fullmatch, [(c, p.options) for c in p.cases]))
-        for p, results in zip(providers, futures):
-            p.status = list(results)
+                # Batches small enough to keep every worker busy.
+                n = max(1, min(32, len(p.cases) // (4 * args.jobs)))
+                batches = [(p.cases[i:i + n], p.options) for i in range(0, len(p.cases), n)]
+                futures[p.name] = (s for b in pool.map(check_fullmatch, batches) for s in b)
+        for p in providers:
+            p.status = list(futures[p.name])
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "support_status.md").write_text(report(providers), encoding="utf-8")
     for p in providers:

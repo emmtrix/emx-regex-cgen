@@ -1353,10 +1353,25 @@ def _refine_partition(
     the block of every successor.  Returns the block of each state, blocks
     numbered by their smallest state, and the number of blocks.
     """
-    # Reverse transitions: target -> [(byte, source), ...]
-    reverse: list[list[tuple[int, int]]] = [[] for _ in range(n)]
+    # Symbols with the same column (the same successor in every state)
+    # split alike: refine on one representative each.  The coarsest
+    # partition is unique, so this changes nothing but the run time.
+    columns: dict[int, list[int | None]] = {}
     for (s, b), t in trans.items():
-        reverse[t].append((b, s))
+        col = columns.get(b)
+        if col is None:
+            col = columns[b] = [None] * n
+        col[s] = t
+    reps: dict[tuple, int] = {}
+    for b, col in columns.items():
+        reps.setdefault(tuple(col), b)
+
+    # Reverse transitions: target -> [(symbol, source), ...]
+    reverse: list[list[tuple[int, int]]] = [[] for _ in range(n)]
+    for b in reps.values():
+        for s, t in enumerate(columns[b]):
+            if t is not None:
+                reverse[t].append((b, s))
 
     # Blocks are addressed by id; a split keeps the id for one half and
     # appends the other, so the worklist can hold ids (O(1) membership).
