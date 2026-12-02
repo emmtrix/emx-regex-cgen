@@ -87,8 +87,9 @@ def main(argv: list[str] | None = None) -> None:
         "--max-dfa-states",
         type=_positive_int,
         default=_DEFAULTS["max_dfa_states"],
-        help="DFA state limit; beyond it engine auto falls back to bitnfa "
-        "and engine dfa fails (default: %(default)s)",
+        help="DFA state limit; beyond it unit auto and codepoint (utf8) build the "
+        "DFA over code-point classes, then engine auto falls back to bitnfa and "
+        "engine dfa fails (default: %(default)s)",
     )
     parser.add_argument(
         "--unit",

@@ -1,8 +1,9 @@
 """``unit="codepoint"``: a DFA over code-point classes (``codepoint.py``).
 
 ``tools/support_status.py`` runs the full-match corpora with it; here: ill-formed
-UTF-8, a differential fuzz against the byte unit, the class map, the
-options.
+UTF-8, a differential fuzz against the byte unit (and the construction over
+code-point classes, which the unit takes past a size limit), the class map,
+the options.
 """
 
 from __future__ import annotations
@@ -15,7 +16,16 @@ from pathlib import Path
 import pytest
 
 from emx_regex_cgen import DFAStateLimitExceeded, generate
-from emx_regex_cgen.codepoint import MAX_CP, class_map, codepoint_dfa, codepoint_scan_dfa
+from emx_regex_cgen.codegen_codepoint import generate_codepoint_c_code
+from emx_regex_cgen.codegen_scan import generate_scan_c_code
+from emx_regex_cgen.codepoint import (
+    MAX_CP,
+    atoms_codepoint_dfa,
+    atoms_codepoint_scan_dfa,
+    class_map,
+    codepoint_dfa,
+    codepoint_scan_dfa,
+)
 from emx_regex_cgen.compiler import compile_regex
 from emx_regex_cgen.scan import compile_scan
 from tests._support import build_matcher, run_matcher
@@ -68,6 +78,7 @@ FUZZ_HARNESS = r"""
 #include <stdlib.h>
 bool byte_match(const char *input, size_t len);
 bool cp_match(const char *input, size_t len);
+bool cls_match(const char *input, size_t len);
 int main(int argc, char *argv[]) {
     FILE *fp = fopen(argv[1], "rb");
     uint32_t len;
@@ -76,6 +87,7 @@ int main(int argc, char *argv[]) {
         if (fread(buf, 1, len, fp) != len) return 2;
         putchar('0' + byte_match(buf, len));
         putchar('0' + cp_match(buf, len));
+        putchar('0' + cls_match(buf, len));
     }
     return 0;
 }
@@ -115,11 +127,17 @@ def test_fuzz_byte_vs_codepoint(pattern, options, early_exit, row_dedup, tmp_pat
             **options,
         )
         (tmp_path / f"{prefix}.c").write_text(code.render(), encoding="utf-8")
+    # The construction over code-point classes (past a size limit).
+    cdfa = atoms_codepoint_dfa(compile_regex(pattern, codepoint=True, **options))
+    code = generate_codepoint_c_code(
+        cdfa, class_map(cdfa), prefix="cls", early_exit=early_exit, row_dedup=row_dedup
+    )
+    (tmp_path / "cls.c").write_text(code.render(), encoding="utf-8")
     (tmp_path / "main.c").write_text(FUZZ_HARNESS, encoding="utf-8")
     exe = tmp_path / "fuzz"
     subprocess.run(
         ["gcc", "-O1", "-Wall", "-Werror", "-o", str(exe),
-         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "main.c"))],
+         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "cls.c", "main.c"))],
         check=True,
     )
     rng = random.Random(pattern)
@@ -127,11 +145,11 @@ def test_fuzz_byte_vs_codepoint(pattern, options, early_exit, row_dedup, tmp_pat
     data = tmp_path / "inputs.bin"
     data.write_bytes(b"".join(struct.pack("<I", len(i)) + i for i in inputs))
     out = subprocess.run([str(exe), str(data)], capture_output=True, check=True).stdout
-    results = [out[i:i + 2] for i in range(0, len(out), 2)]
+    results = [out[i:i + 3] for i in range(0, len(out), 3)]
     assert len(results) == len(inputs)
-    diffs = [(i, r) for i, r in zip(inputs, results) if r[0] != r[1]]
+    diffs = [(i, r) for i, r in zip(inputs, results) if len(set(r)) > 1]
     assert not diffs, diffs[:5]
-    assert any(r == b"11" for r in results)  # the fuzz reaches matches
+    assert any(r == b"111" for r in results)  # the fuzz reaches matches
 
 
 # ---------------------------------------------------------------------------
@@ -147,6 +165,7 @@ SCAN_HARNESS = r"""
 #include <stdlib.h>
 bool byte_find(const char *input, size_t len, size_t from, size_t *start, size_t *end);
 bool cp_find(const char *input, size_t len, size_t from, size_t *start, size_t *end);
+bool cls_find(const char *input, size_t len, size_t from, size_t *start, size_t *end);
 int main(int argc, char *argv[]) {
     FILE *fp = fopen(argv[1], "rb");
     uint32_t len;
@@ -154,10 +173,11 @@ int main(int argc, char *argv[]) {
     while (fread(&len, 4, 1, fp) == 1) {
         if (fread(buf, 1, len, fp) != len) return 2;
         for (size_t from = 0; from <= len; from++) {
-            size_t s1 = 0, e1 = 0, s2 = 0, e2 = 0;
+            size_t s1 = 0, e1 = 0, s2 = 0, e2 = 0, s3 = 0, e3 = 0;
             bool f1 = byte_find(buf, len, from, &s1, &e1);
             bool f2 = cp_find(buf, len, from, &s2, &e2);
-            printf("%d %zu %zu %d %zu %zu\n", f1, s1, e1, f2, s2, e2);
+            bool f3 = cls_find(buf, len, from, &s3, &e3);
+            printf("%d %zu %zu %d %zu %zu %d %zu %zu\n", f1, s1, e1, f2, s2, e2, f3, s3, e3);
         }
     }
     return 0;
@@ -172,6 +192,8 @@ SCAN_PATTERNS = [
     (r" ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+", {"syntax": "oniguruma"}),
     (r"[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)",
      {"syntax": "oniguruma"}),
+    # Checked look-aheads (over classes they read classes).
+    (r"\p{N}{1,3}(?=(?>\p{N}{3})*(?:\P{N}|$))|\G\p{N}{3}|é(?!\w*\z)", {"syntax": "oniguruma"}),
 ]
 
 
@@ -184,11 +206,15 @@ def test_scan_byte_vs_codepoint(pattern: str, options: dict, row_dedup: str,
             pattern, scan=True, prefix=prefix, unit=unit, row_dedup=row_dedup, **options
         )
         (tmp_path / f"{prefix}.c").write_text(code.render(), encoding="utf-8")
+    # The construction over code-point classes (past a size limit).
+    cdfa = atoms_codepoint_scan_dfa(compile_scan(pattern, codepoint=True, **options))
+    code = generate_scan_c_code(cdfa, class_map(cdfa), prefix="cls", row_dedup=row_dedup)
+    (tmp_path / "cls.c").write_text(code.render(), encoding="utf-8")
     (tmp_path / "main.c").write_text(SCAN_HARNESS, encoding="utf-8")
     exe = tmp_path / "fuzz"
     subprocess.run(
         ["gcc", "-O1", "-Wall", "-Werror", "-o", str(exe),
-         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "main.c"))],
+         *(str(tmp_path / f) for f in ("byte.c", "cp.c", "cls.c", "main.c"))],
         check=True,
     )
     rng = random.Random(pattern)
@@ -198,7 +224,8 @@ def test_scan_byte_vs_codepoint(pattern: str, options: dict, row_dedup: str,
     out = subprocess.run([str(exe), str(data)], capture_output=True, check=True).stdout
     lines = out.decode().splitlines()
     assert len(lines) == sum(len(i) + 1 for i in inputs)
-    diffs = [line for line in lines if line.split()[:3] != line.split()[3:]]
+    diffs = [line for line in lines
+             if not line.split()[:3] == line.split()[3:6] == line.split()[6:]]
     assert not diffs, diffs[:5]
     assert sum(line.startswith("1") for line in lines) > len(lines) // 20
 
@@ -344,3 +371,17 @@ def test_no_bitnfa_fallback() -> None:
     with pytest.raises(DFAStateLimitExceeded):
         generate(r"(a|b)*a(a|b)(a|b)(a|b)", unit="codepoint", max_dfa_states=8)
     assert "engine:   bitnfa" in generate(r"(a|b)*a(a|b)(a|b)(a|b)", max_dfa_states=8).render()
+
+
+def test_classes_fail_too() -> None:
+    """Where the construction over code-point classes fails as well (\\C
+    reads bytes), the byte construction's limit stands, with the reason
+    as its cause: engine auto falls back to bitnfa, dfa raises."""
+    pattern = r"(a|b)*a(a|b){3}\C"
+    assert "engine:   bitnfa" in generate(pattern, max_dfa_states=8).render()
+    with pytest.raises(DFAStateLimitExceeded) as info:
+        generate(pattern, engine="dfa", max_dfa_states=8)
+    assert "\\C needs the byte construction" in str(info.value.__cause__)
+    with pytest.raises(DFAStateLimitExceeded) as info:
+        generate(pattern, scan=True, max_dfa_states=8)
+    assert "\\C needs the byte construction" in str(info.value.__cause__)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from emx_regex_cgen import PatternError, generate
+from emx_regex_cgen import DFAStateLimitExceeded, PatternError, SizeLimitExceeded, generate
 from emx_regex_cgen.compiler import compile_nfa, compile_regex
 from tests._support import build_matcher, run_matcher
 
@@ -112,6 +112,8 @@ _BIG = r"(?=(a|b)*a(a|b){10})\w+"  # look-ahead body needs > 2000 DFA states
 def test_lookahead_dfa_limit(engine: str) -> None:
     with pytest.raises(ValueError, match="look-ahead needs more than 1000 DFA states") as info:
         generate(_BIG, engine=engine, max_dfa_states=1000)
-    assert type(info.value) is ValueError  # no bitnfa fallback attempt
+    # A size limit, but no bitnfa fallback attempt: bitnfa needs this DFA too.
+    assert isinstance(info.value, SizeLimitExceeded)
+    assert not isinstance(info.value, DFAStateLimitExceeded)
     if engine != "bitnfa":  # the product exceeds 256 bitnfa positions
         generate(_BIG, engine=engine, max_dfa_states=5000)

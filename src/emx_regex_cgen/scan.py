@@ -78,6 +78,7 @@ def compile_scan(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     syntax: str = "re2",
+    codepoint: bool = False,
 ) -> dict:
     """Compile *pattern* to a minimised leftmost-first scan DFA.
 
@@ -120,6 +121,13 @@ def compile_scan(
         Only with Oniguruma's look-behinds or ``\\b``: the look-aheads
         ``(?=C)`` of the classes *C* they test.
 
+    ``atoms``
+        Only with *codepoint*: the code-point classes
+        (:class:`~.compiler._Atoms`) the DFA reads instead of bytes, symbol
+        0xFF an ill-formed character.  A delay then counts characters,
+        which ``match_back`` cannot express: a look-ahead is checked
+        unless every match is decided by the character after it.
+
     Anchors are evaluated against the whole input (``^`` holds at *p*
     only when *p* = 0).  Options are those of
     :func:`~.compiler.compile_regex`.
@@ -133,9 +141,12 @@ def compile_scan(
         max_dfa_states,
         full_match=False,
         syntax=syntax,
+        codepoint=codepoint,
     )
     try:
         dfa = _ScanBuilder(builder, start, accept, max_dfa_states).build()
+        if codepoint and max(dfa["match_back"] + dfa["eoi_back"]) > 1:
+            raise ValueError("scan: a match decided characters after its end")
         las = []
     except ValueError:  # a look-ahead undecided too long, or too many states
         if not builder.lookaheads:
@@ -147,6 +158,8 @@ def compile_scan(
         out["search_start"] = True
     if builder.tag_starts:
         out["prev_classes"] = [builder.lookaheads[i] for i in builder.class_lookaheads]
+    if codepoint:
+        out["atoms"] = builder.atoms
     return out
 
 

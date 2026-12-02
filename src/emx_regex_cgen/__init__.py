@@ -9,8 +9,14 @@ backtracking engine reports (as Hugging Face tokenizers split text).
 """
 
 from .codegen import generate
-from .compiler import DFAStateLimitExceeded
+from .compiler import DFAStateLimitExceeded, SizeLimitExceeded
 from .parser import PatternError
 from .result import GeneratedCode
 
-__all__ = ["generate", "DFAStateLimitExceeded", "GeneratedCode", "PatternError"]
+__all__ = [
+    "generate",
+    "DFAStateLimitExceeded",
+    "GeneratedCode",
+    "PatternError",
+    "SizeLimitExceeded",
+]

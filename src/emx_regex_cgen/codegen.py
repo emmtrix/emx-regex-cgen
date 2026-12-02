@@ -20,6 +20,7 @@ from .compiler import (
     MAX_DFA_STATES,
     SYNTAXES,
     DFAStateLimitExceeded,
+    SizeLimitExceeded,
     check_choice,
     check_max_dfa_states,
     compile_nfa,
@@ -485,6 +486,11 @@ def generate(
     a character at every start), unless *alphabet_compression* is
     ``"yes"`` (a byte-unit option); ``"byte"`` never does.  So with *scan*,
     *size_threshold* steers both ``row_dedup="auto"`` and ``unit="auto"``.
+    Where the byte construction exceeds a size limit
+    (:class:`~emx_regex_cgen.SizeLimitExceeded`: the NFA's, *max_dfa_states*
+    or a look-ahead's), ``"auto"`` and ``"codepoint"`` build the automaton
+    over code-point classes instead (README: *Code-point classes*); only
+    if that fails too does ``engine="auto"`` fall back to bitnfa.
 
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
     a *max_dfa_states* that is not an int) and
@@ -512,6 +518,11 @@ def generate(
         if encoding == "bytes":
             raise ValueError("syntax 'oniguruma' requires encoding='utf8'")
         unicode_classes = True
+    # Where the byte construction exceeds a size limit, build the automaton
+    # over code-point classes instead.
+    by_classes = encoding == "utf8" and (
+        unit == "codepoint" or (unit == "auto" and alphabet_compression != "yes")
+    )
     if scan:
         if engine == "bitnfa":
             raise ValueError("scan requires engine 'dfa' or 'auto'")
@@ -519,31 +530,37 @@ def generate(
             raise ValueError("early_exit does not apply to scan (it always stops early)")
         from .scan import compile_scan
 
-        sdfa = compile_scan(
-            pattern,
-            flags,
-            encoding,
+        scan_options = dict(
+            prefix=prefix,
+            emit_main=emit_main,
+            row_dedup=row_dedup,
+            comb_compression=comb_compression,
+            alphabet_compression=alphabet_compression,
+            size_threshold=size_threshold,
+            pattern=pattern,
+            flags=flags,
+            encoding=encoding,
             unicode_classes=unicode_classes,
-            max_dfa_states=max_dfa_states,
             syntax=syntax,
         )
-        return _scan_code(
-            sdfa,
-            unit,
-            dict(
-                prefix=prefix,
-                emit_main=emit_main,
-                row_dedup=row_dedup,
-                comb_compression=comb_compression,
-                alphabet_compression=alphabet_compression,
-                size_threshold=size_threshold,
-                pattern=pattern,
-                flags=flags,
-                encoding=encoding,
-                unicode_classes=unicode_classes,
-                syntax=syntax,
-            ),
+        scan_args = dict(
+            unicode_classes=unicode_classes, max_dfa_states=max_dfa_states, syntax=syntax
         )
+        try:
+            sdfa = compile_scan(pattern, flags, encoding, **scan_args)
+        except SizeLimitExceeded as exc:
+            if not by_classes:
+                raise
+            from .codegen_scan import generate_scan_c_code
+            from .codepoint import atoms_codepoint_scan_dfa, class_map
+
+            try:
+                sdfa = compile_scan(pattern, flags, encoding, codepoint=True, **scan_args)
+            except ValueError as err:
+                raise exc from err  # the byte construction's limit
+            cdfa = atoms_codepoint_scan_dfa(sdfa)
+            return generate_scan_c_code(cdfa, class_map(cdfa), **scan_options)
+        return _scan_code(sdfa, unit, scan_options)
 
     def bitnfa() -> GeneratedCode:
         from .codegen_bitnfa import generate_bitnfa_c_code
@@ -569,19 +586,6 @@ def generate(
 
     if engine == "bitnfa":
         return bitnfa()
-    try:
-        dfa = compile_regex(
-            pattern,
-            flags,
-            encoding=encoding,
-            unicode_classes=unicode_classes,
-            max_dfa_states=max_dfa_states,
-            syntax=syntax,
-        )
-    except DFAStateLimitExceeded:
-        if engine != "auto" or unit == "codepoint":
-            raise
-        return bitnfa()
     options = dict(
         prefix=prefix,
         emit_main=emit_main,
@@ -595,6 +599,31 @@ def generate(
         unicode_classes=unicode_classes,
         syntax=syntax,
     )
+    regex_args = dict(
+        encoding=encoding,
+        unicode_classes=unicode_classes,
+        max_dfa_states=max_dfa_states,
+        syntax=syntax,
+    )
+    try:
+        dfa = compile_regex(pattern, flags, **regex_args)
+    except SizeLimitExceeded as exc:
+        class_err = None
+        if by_classes:
+            from .codegen_codepoint import generate_codepoint_c_code
+            from .codepoint import atoms_codepoint_dfa, class_map
+
+            try:
+                cdfa = atoms_codepoint_dfa(
+                    compile_regex(pattern, flags, codepoint=True, **regex_args)
+                )
+            except ValueError as err:
+                cdfa, class_err = None, err  # report the byte construction's limit
+            if cdfa is not None:
+                return generate_codepoint_c_code(cdfa, class_map(cdfa), **options)
+        if not isinstance(exc, DFAStateLimitExceeded) or engine != "auto" or unit == "codepoint":
+            raise exc from class_err
+        return bitnfa()
     # An explicit alphabet_compression="yes" asks for the byte unit.
     if unit == "codepoint" or (
         unit == "auto" and encoding == "utf8" and alphabet_compression != "yes"

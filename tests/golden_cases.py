@@ -45,6 +45,9 @@ CASES: list[tuple[str, str, dict]] = [
     ("emit_main.c",            r"\d+",                    {"emit_main": True}),
     ("alphabet_compression.c", r"hello",          {"alphabet_compression": "yes", "unit": "byte"}),
     ("unit_byte.c",            r"\x{00e9}+",              {"unit": "byte"}),
+    # 68 states over UTF-8 bytes: built over code-point classes (5 states).
+    ("unit_codepoint_classes.c", r"\p{Nd}{3}",
+     {"unicode_classes": True, "max_dfa_states": 6}),
     ("row_dedup.c",            r"hello",                  {"row_dedup": "yes"}),
     ("comb_compression.c",     r"hello",                  {"comb_compression": "yes"}),
     ("early_exit.c",           r"hello",                  {"early_exit": True}),
@@ -59,6 +62,10 @@ CASES: list[tuple[str, str, dict]] = [
      {"scan": True, "syntax": "oniguruma", "emit_main": True}),
     ("scan_lookahead_checked.c", r"\d{1,3}(?=(?:\d{3})*(?!\d))",
      {"scan": True, "emit_main": True}),
+    # Its look-ahead exceeds 30 states over UTF-8 bytes: built over
+    # code-point classes, the look-ahead reads classes too.
+    ("scan_codepoint_classes.c", r"\p{Nd}{1,3}(?=(?>\p{Nd}{3})*(?:\P{Nd}|$))|\G\p{Nd}{3}",
+     {"scan": True, "syntax": "oniguruma", "max_dfa_states": 30, "emit_main": True}),
     ("syntax_oniguruma.c",     r"0x\h{2}?",              {"syntax": "oniguruma"}),
     ("syntax_atomic.c",        r"(?>[0-9]*)x|(?>ab|cd)", {"syntax": "oniguruma"}),
     ("syntax_backref.c",       r"([.!?])\1*",            {"syntax": "oniguruma"}),

@@ -15,7 +15,8 @@ oracle recorded:
 * scan (``tokenizer_scan_results.json``): the ``tokenizer.json`` regexes of
   the models in ``tests/data/parse_hf_tokenizers.py`` with the pieces
   ``tokenizers`` splits the subjects into.  The scan function (both units)
-  must produce the same pieces.
+  must produce the same pieces; one unit may exceed a size limit where the
+  other does not (``unit="auto"`` takes that one).
 
 Generated code is compiled with ``gcc -Werror``.  A pattern is supported
 when every check passes.  The tool writes ``support_status.md`` into
@@ -44,7 +45,7 @@ DATA = ROOT / "tests" / "data"
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
-from emx_regex_cgen import generate  # noqa: E402
+from emx_regex_cgen import SizeLimitExceeded, generate  # noqa: E402
 from tests.suites import CODEGEN_SUITES, format_exception  # noqa: E402
 
 GCC = ["gcc", "-O1", "-std=c99", "-Wall", "-Wextra", "-Werror"]
@@ -286,12 +287,17 @@ def check_scan(case: dict) -> str:
         generate(pattern, syntax=case["syntax"])
     except Exception as exc:  # noqa: BLE001 - every failure is a status
         return _reason(exc)
+    limits: list[Exception] = []
     with tempfile.TemporaryDirectory() as tmp:
         for unit in UNITS:
             try:
                 code = generate(
                     pattern, scan=True, emit_main=True, syntax=case["syntax"], unit=unit
                 )
+            except SizeLimitExceeded as exc:
+                # The other unit may fit (unit="auto" then takes it).
+                limits.append(exc)
+                continue
             except Exception as exc:  # noqa: BLE001
                 return _reason(exc)
             src, exe = Path(tmp) / f"{unit}.c", Path(tmp) / unit
@@ -315,6 +321,8 @@ def check_scan(case: dict) -> str:
                     bad += 1
             if bad:
                 return f"mismatch: {bad} of {len(subjects)} subjects differ (unit {unit})"
+    if len(limits) == len(UNITS):
+        return _reason(limits[0])
     return "ok"
 
 
@@ -398,8 +406,10 @@ def report(providers: list[Provider]) -> str:
         "recorded.  *Full match*: the pattern is generated for the engines `dfa`",
         "(unit byte and codepoint) and `bitnfa`; every match result must equal the",
         "oracle's.  *Scan*: the scan function (unit byte and codepoint) must split",
-        "every subject into the oracle's pieces.  Generated code is compiled with",
-        "`gcc -Werror`.  A pattern is supported when every check passes.",
+        "every subject into the oracle's pieces; one unit may exceed a size limit",
+        "where the other does not (`unit=\"auto\"` takes that one).  Generated code",
+        "is compiled with `gcc -Werror`.  A pattern is supported when every check",
+        "passes.",
         "",
         "| Provider | Patterns | Oracle | Check | Supported | Total |",
         "|---|---|---|---|---:|---:|",

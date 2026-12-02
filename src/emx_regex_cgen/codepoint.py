@@ -227,6 +227,9 @@ class CodepointScanDFA(NamedTuple):
     prev_classes: list[_Lookahead] | None = None
     # Oniguruma's \G: initial holds a second block for the search's start.
     search_start: bool = False
+    # The look-aheads read classes (num_classes + 1 columns, the last one
+    # for an ill-formed character) instead of bytes: atoms_codepoint_scan_dfa.
+    class_lookaheads: bool = False
 
     def class_of(self) -> list[int]:
         """The class of every code point 0 .. MAX_CP."""
@@ -449,6 +452,99 @@ def codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA | None:
         lookaheads=sdfa.get("lookaheads", []),
         prev_classes=sdfa.get("prev_classes"),
         search_start=sdfa.get("search_start", False),
+    )
+
+
+def _merge_columns(
+    n: int, trans: dict, symbols: list[int], more: tuple[dict, ...] = ()
+) -> tuple[dict[int, int], list[tuple[int, ...]]]:
+    """The class of each of *symbols*: those with equal columns of *trans*
+    (and of the transitions *more*) share one.  Also the column of every
+    class in *trans*."""
+    states = [sorted({s for s, _ in t}) for t in more]
+    index: dict[tuple, int] = {}
+    columns: list[tuple[int, ...]] = []
+    class_of: dict[int, int] = {}
+    for sym in symbols:
+        col = tuple(trans.get((s, sym), 0) for s in range(n))
+        key = (col, *(tuple(t.get((s, sym), 0) for s in st) for t, st in zip(more, states)))
+        if key not in index:
+            index[key] = len(columns)
+            columns.append(col)
+        class_of[sym] = index[key]
+    return class_of, columns
+
+
+def _relabel(runs: list[tuple[int, int]], class_of: dict[int, int]) -> list[tuple[int, int]]:
+    out: list[tuple[int, int]] = []
+    for start, sym in runs:
+        _append(out, start, class_of[sym])
+    return out
+
+
+def atoms_codepoint_dfa(dfa: dict) -> CodepointDFA:
+    """The code-point DFA of a DFA over code-point classes
+    (``compile_regex(..., codepoint=True)``): the same states, a class per
+    column of the atoms' transitions."""
+    n, trans = dfa["num_states"], dfa["transitions"]
+    runs = dfa["atoms"].runs()
+    class_of, columns = _merge_columns(n, trans, sorted({sym for _, sym in runs}))
+    return CodepointDFA(
+        num_states=n,
+        initial=dfa["initial"],
+        first_accept=dfa["first_accept"],
+        num_classes=len(columns),
+        transitions=[[col[s] for col in columns] for s in range(n)],
+        runs=_relabel(runs, class_of),
+    )
+
+
+def atoms_codepoint_scan_dfa(sdfa: dict) -> CodepointScanDFA:
+    """The code-point scan DFA of a scan DFA over code-point classes
+    (``compile_scan(..., codepoint=True)``): the same states.
+
+    Its symbol 0xFF is an ill-formed character (*fail_back*).  Checked
+    look-aheads read the same classes, and class ``num_classes`` for an
+    ill-formed character.  Atoms whose columns are equal (in the DFA and
+    in the look-aheads) share a class.
+    """
+    from .compiler import _ILL_FORMED
+
+    n, trans = sdfa["num_states"], sdfa["transitions"]
+    runs = sdfa["atoms"].runs()
+    symbols = sorted({sym for _, sym in runs})
+    checks = sdfa.get("checks") or {}
+    lookaheads = sdfa.get("lookaheads") or []
+    if not checks:
+        lookaheads = []
+    class_of, columns = _merge_columns(
+        n, trans, symbols, tuple(la.transitions for la in lookaheads)
+    )
+    if lookaheads:
+        class_of_la = {**class_of, _ILL_FORMED: len(columns)}
+        lookaheads = [
+            la._replace(transitions={
+                (st, class_of_la[sym]): t
+                for (st, sym), t in la.transitions.items()
+                if sym in class_of_la
+            })
+            for la in lookaheads
+        ]
+    match_back = sdfa["match_back"]
+    return CodepointScanDFA(
+        num_states=n,
+        initial=sdfa["initial"],
+        first_terminal=sdfa["first_terminal"],
+        num_classes=len(columns),
+        transitions=[[col[s] for col in columns] for s in range(n)],
+        runs=_relabel(runs, class_of),
+        match_back=match_back,
+        eoi_back=sdfa["eoi_back"],
+        fail_back=[match_back[trans.get((s, _ILL_FORMED), 0)] for s in range(n)],
+        checks=checks,
+        lookaheads=lookaheads,
+        search_start=sdfa.get("search_start", False),
+        class_lookaheads=bool(checks),
     )
 
 

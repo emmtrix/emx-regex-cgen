@@ -23,12 +23,27 @@ def _array(lines: list[str], decl: str, values: list[int]) -> None:
     lines.append("};")
 
 
-def _lookahead_function(name: str, title: str, la, sizes: dict) -> tuple[list[str], int]:
+def _lookahead_function(
+    name: str, title: str, la, sizes: dict, classes: tuple[str, int] | None = None
+) -> tuple[list[str], int]:
     """``<name>(s, len, pos)``: whether look-ahead *la* holds at *pos*, and
     the bytes of its tables.  It runs the DFA of R·Σ* from *pos* until the
-    check is decided, or to the end of the input."""
+    check is decided, or to the end of the input.  With *classes*
+    ``(prefix, num_classes)`` the DFA reads the classes that
+    ``<prefix>_next_class`` returns instead of bytes."""
     n = 1 + max(max(s, t) for (s, _), t in la.transitions.items())
-    tables = _transition_tables(n, la.transitions, prefix=name, **sizes)
+    if classes is None:
+        tables = _transition_tables(n, la.transitions, prefix=name, **sizes)
+        step = [f"        state = {tables.next_state(name, 's[pos]')};", "        pos++;"]
+    else:
+        tables = _transition_tables(
+            n, la.transitions, prefix=name, **{**sizes, "alphabet_compression": "no"},
+            num_symbols=classes[1] + 1,
+        )
+        step = [
+            f"        unsigned cls = {classes[0]}_next_class(s, len, &pos);",
+            f"        state = {tables.next_state(name, 'cls')};",
+        ]
     verdict = []
     for st in range(n):
         res = la.decided(st)
@@ -45,8 +60,7 @@ def _lookahead_function(name: str, title: str, la, sizes: dict) -> tuple[list[st
         f"        unsigned v = {name}_verdict[state];",
         "        if (v >= 2) return v == 2;",
         "        if (pos == len) return v == 1;",
-        f"        state = {tables.next_state(name, 's[pos]')};",
-        "        pos++;",
+        *step,
         "    }",
         "}",
     ]
@@ -54,19 +68,52 @@ def _lookahead_function(name: str, title: str, la, sizes: dict) -> tuple[list[st
 
 
 def _lookahead_lines(
-    checks: dict, lookaheads: list, prefix: str, sizes: dict
+    checks: dict, lookaheads: list, prefix: str, sizes: dict,
+    cmap: ClassMap | None = None, num_classes: int | None = None,
 ) -> tuple[list[str], int]:
     """The C functions ``<prefix>_la<k>`` that evaluate the look-aheads the
-    check states name, and the bytes of their tables."""
+    check states name, and the bytes of their tables.  With *cmap* they
+    read the classes of *cmap* (``num_classes``: an ill-formed character),
+    which ``<prefix>_next_class`` looks up."""
     lines: list[str] = []
     nbytes = 0
+    classes = None
+    if cmap is not None:
+        lines += _next_class_lines(cmap, num_classes, prefix)
+        classes = (prefix, num_classes)
     for k in sorted({idx for las, _ in checks.values() for idx in las}):
         la = lookaheads[k]
         title = f"Look-ahead {k}: {'(?!' if la.negate else '(?='}...)"
-        more, size = _lookahead_function(f"{prefix}_la{k}", title, la, sizes)
+        more, size = _lookahead_function(f"{prefix}_la{k}", title, la, sizes, classes)
         lines += more
         nbytes += size
     return lines, nbytes
+
+
+def _next_class_lines(cmap: ClassMap, num_classes: int, prefix: str) -> list[str]:
+    """``<prefix>_next_class(s, len, &pos)``: the class of the character
+    at *pos* (*num_classes* if it is ill-formed), *pos* moved past it."""
+    from .codegen_codepoint import ascii_class_expr, class_expr, decode_lines
+
+    fail = f"{{ *pos += 1; return {num_classes}; }}"
+    return [
+        "",
+        f"/* The class of the character at *pos ({num_classes}: ill-formed); *pos moves",
+        " * past it. */",
+        f"static unsigned {prefix}_next_class(const unsigned char *s, size_t len, size_t *pos) {{",
+        "    const unsigned char *p = s + *pos, *e = s + len;",
+        "    uint32_t cp = *p++;",
+        "    unsigned cls;",
+        "    if (cp < 0x80) {",
+        f"        cls = {ascii_class_expr(cmap, prefix, 'cp')};",
+        "    } else {",
+        *decode_lines("        ", "p", "e", fail),
+        f"        cls = {class_expr(cmap, prefix, 'cp')};",
+        "    }",
+        "    *pos = (size_t)(p - s);",
+        "    return cls;",
+        "}",
+    ]
 
 
 def _start_tables(
@@ -191,7 +238,11 @@ def scan_tables(
         lookaheads = dfa.lookaheads if cmap is not None else dfa["lookaheads"]
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        nbytes += _lookahead_lines(checks, lookaheads, prefix, sizes)[1]
+        class_la = cmap is not None and dfa.class_lookaheads
+        nbytes += _lookahead_lines(
+            checks, lookaheads, prefix, sizes,
+            *((cmap, dfa.num_classes) if class_la else ()),
+        )[1]
         # The next[] arrays of <prefix>_resolve (one look-ahead: a ternary).
         state_bits = uint_type(len(match_back) - 1)[1]
         nbytes += sum(len(t) for las, t in checks.values() if len(las) > 1) * state_bits // 8
@@ -248,10 +299,13 @@ def generate_scan_c_code(
         alphabet_compression=alphabet_compression,
         size_threshold=size_threshold,
     )
+    class_la = None
     if cmap is not None:
         from .codegen_codepoint import _class_legend, class_map_lines
 
         lines = _class_legend(dfa) + class_map_lines(cmap, dfa.num_classes, prefix)
+        if dfa.class_lookaheads:
+            class_la = (cmap, dfa.num_classes)
         dfa = dfa._asdict()
     else:
         lines = []
@@ -327,7 +381,7 @@ def generate_scan_c_code(
     if checks:
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        lines += _lookahead_lines(checks, dfa["lookaheads"], prefix, sizes)[0]
+        lines += _lookahead_lines(checks, dfa["lookaheads"], prefix, sizes, *(class_la or ()))[0]
         lines += _resolve_lines(checks, state_t, prefix)
 
     fields: list[tuple[str, str]] = []
