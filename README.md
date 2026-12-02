@@ -801,8 +801,8 @@ and fails on `main` when it is stale):
 
 | Provider | Patterns | Oracle |
 |---|---|---|
-| re2/PCRE2 | `re2_compat_results.json`: 2 500+ patterns of the PCRE2 test suite | Google re2 |
-| PCRE2 (non-re2) | `pcre2_nonre2_results.json`: the 1 600+ patterns of the PCRE2 test suite that re2 rejects (back-references, recursion, look-behind, verbs, PCRE escapes and properties, ...), as a full match in UTF mode | PCRE2 |
+| re2/PCRE2 | `re2_compat_results.json`: 3 200+ patterns of the PCRE2 test suite | Google re2 |
+| PCRE2 (non-re2) | `pcre2_nonre2_results.json`: the 3 400+ patterns of the PCRE2 test suite that re2 cannot run (back-references, recursion, look-behind, verbs, PCRE escapes and properties, modifiers like `x` and `ucp`, ...), as a full match in UTF mode | PCRE2 |
 | HF full match | `tokenizer_compat_results.json`: pre-tokenizer regexes of popular Hugging Face `tokenizer.json` files (`unicode_classes=True`) | `regex` module |
 | HF scan | `tokenizer_scan_results.json`: every `tokenizer.json` regex of the models in `tests/data/parse_hf_tokenizers.py` (`syntax="oniguruma"`) | `tokenizers` |
 
