@@ -211,11 +211,21 @@ def test_hf_split(pattern: str, subject: str, expected, tmp_path: Path) -> None:
         ("a(?!b\\Z)b\\n", "ab\n", False),
         ("a(?!b\\Z)b\\n\\n", "ab\n\n", True),
         ("a(?=(?!b)|b$)b?", "ab", True),
+        # Word boundaries: Unicode word characters (\w, with "²").
+        ("a\\b", "a", True),
+        ("a\\b.", "a\u2014", True),
+        ("a\\b.", "a\u00e9", False),
+        ("a\\B.", "a\u00e9", True),
+        (".\\b", "\u00b2", True),
+        ("\\b.", "\u2014", False),
+        ("x(?=\\b)\u00e9", "x\u00e9", False),
     ],
 )
 def test_full_match(pattern: str, subject: str, expected: bool, engine: str, tmp_path) -> None:
-    if engine == "bitnfa" and pattern in ("\\w", "\\W", "[\\w]", "[\\W]"):
-        pytest.skip("Unicode \\w exceeds the bitnfa position limit, as \\p{L} does")
+    if engine == "bitnfa" and (
+        pattern in ("\\w", "\\W", "[\\w]", "[\\W]") or "\\b" in pattern or "\\B" in pattern
+    ):
+        pytest.skip("Unicode \\w (also of \\b) exceeds the bitnfa position limit, as \\p{L} does")
     exe = build_matcher(pattern, tmp_path, engine=engine, syntax="oniguruma")
     assert run_matcher(exe, subject, tmp_path) is expected
 
@@ -232,7 +242,6 @@ def test_case_folding(pattern: str, subjects: dict, engine: str, tmp_path) -> No
 @pytest.mark.parametrize(
     ("pattern", "message"),
     [
-        (r"\b", r"\\b is not supported with syntax 'oniguruma'"),
         ("[[:alpha:]]", "not supported with syntax 'oniguruma'"),
         (r"\pL", r"bad escape \\p \(use \\p\{...\}\)"),
         (r"\Q", r"bad escape \\Q"),

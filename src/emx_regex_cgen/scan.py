@@ -41,6 +41,7 @@ from .compiler import (
     _ALL_CTXS,
     _BYTE_CTXS,
     _CTX_EDGE,
+    _CTX_WORD,
     MAX_DFA_STATES,
     DFAStateLimitExceeded,
     _advance_pending,
@@ -132,7 +133,10 @@ def compile_scan(
             raise
         dfa = _ScanBuilder(builder, start, accept, max_dfa_states, checked=True).build()
         las = builder.lookaheads
-    return {**_minimize(dfa), "lookaheads": las}
+    out = {**_minimize(dfa), "lookaheads": las}
+    if builder.word_starts:
+        out["prev_word"] = builder.lookaheads[builder.word_lookahead]
+    return out
 
 
 class _ScanBuilder:
@@ -355,9 +359,17 @@ class _ScanBuilder:
             return sid
 
         has_assertions = self.nfa.has_assertions
-        start = ((_THREAD, self.start, frozenset()),)
+        # With Oniguruma's \b the start depends on whether the character
+        # before it is a word character (only ASCII ones have _CTX_WORD:
+        # the generated code decodes the others).
+        starts = self.nfa.word_starts or {True: self.start, False: self.start}
         initial = [
-            state((start, self.prev_class[ctx] if has_assertions else 0, 0, None))
+            state((
+                ((_THREAD, starts[ctx == _CTX_WORD], frozenset()),),
+                self.prev_class[ctx] if has_assertions else 0,
+                0,
+                None,
+            ))
             for ctx in _ALL_CTXS
         ]
         trans: dict[tuple[int, int], int] = {}

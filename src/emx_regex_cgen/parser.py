@@ -35,7 +35,7 @@ DOTALL = 4
 VERBOSE = 8
 # Unicode \d / \s (HF tokenizers, Oniguruma); \w, \b and POSIX classes
 # are rejected under it because their Unicode meaning differs between engines
-# (Oniguruma syntax knows its \w).
+# (Oniguruma syntax knows its \w and \b).
 UNICODE_CLASSES = 16
 # (?U): quantifiers are lazy unless followed by "?" (parser only).
 UNGREEDY = 32
@@ -151,6 +151,10 @@ AT_BEGINNING_LINE_ONIG = _Const("AT_BEGINNING_LINE_ONIG")
 AT_END_LINE = _Const("AT_END_LINE")
 AT_BOUNDARY = _Const("AT_BOUNDARY")
 AT_NON_BOUNDARY = _Const("AT_NON_BOUNDARY")
+# Oniguruma's ``\b`` / ``\B``: between a Unicode word character (its ``\w``)
+# and a character that is not one, or the edge of the input.
+AT_UNI_BOUNDARY = _Const("AT_UNI_BOUNDARY")
+AT_UNI_NON_BOUNDARY = _Const("AT_UNI_NON_BOUNDARY")
 
 # -- CATEGORY sub-types -----------------------------------------------------
 
@@ -190,19 +194,22 @@ class _FlagDirective:
 # Recursive-descent parser
 # ---------------------------------------------------------------------------
 
-# Anchors that only look at what follows them: a look-ahead's DFA can
-# check them.  The others (``^``, ``\A``, ``\b``, ``\B``) depend on the
-# character before the look-ahead, which its DFA does not see.
+# Anchors a look-ahead may contain.  The end anchors only look at what
+# follows them: a look-ahead's DFA can check them.  ``^``, ``\A`` and the
+# ASCII ``\b`` / ``\B`` depend on the character before the look-ahead,
+# which its DFA does not see; for Oniguruma's ``\b`` / ``\B`` the compiler
+# builds one DFA per kind of that character (word or not).
 _END_ANCHORS = frozenset({AT_END, AT_END_STRING, AT_END_LINE})
+_LOOKAHEAD_ANCHORS = _END_ANCHORS | {AT_UNI_BOUNDARY, AT_UNI_NON_BOUNDARY}
 
 
 def _has_start_anchor(items: list) -> bool:
-    """True when *items* contain an anchor other than an end anchor.
+    """True when *items* contain an anchor a look-ahead may not contain.
 
     The bodies of nested look-aheads were checked when they were parsed.
     """
     for op, val in items:
-        if op == AT and val not in _END_ANCHORS:
+        if op == AT and val not in _LOOKAHEAD_ANCHORS:
             return True
         if op == BRANCH and any(_has_start_anchor(b) for b in val[1]):
             return True
@@ -979,6 +986,8 @@ class _Parser:
 
         # Anchors / boundaries.
         if ch in "bB":
+            if self._onig:
+                return (AT, AT_UNI_BOUNDARY if ch == "b" else AT_UNI_NON_BOUNDARY)
             self._check_ascii_only(f"\\{ch}", esc_pos)
             return (AT, AT_BOUNDARY if ch == "b" else AT_NON_BOUNDARY)
         if ch == "A":

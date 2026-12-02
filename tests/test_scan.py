@@ -50,6 +50,15 @@ HF_CASES = [
     (r"\A\d{1,2}(?=(?:\d{3})+\z)|\d+", "12345", [(0, 2), (2, 5)]),
     (r"\A\d{1,2}(?=(?:\d{3})+\z)|\d+", "123456", [(0, 6)]),
     ("x(?!y*z)", "xyyz xyy x", [(0, 5), (5, 6), (6, 9), (9, 10)]),
+    # Word boundaries between Unicode word characters (\w, with "²") and
+    # others, also in a look-ahead and at the start of the search.
+    ("\\b\\w+\\b", "x \u00e9t\u2014a\u00b2 _",
+     [(0, 1), (1, 2), (2, 4), (4, 5), (5, 7), (7, 8), (8, 9)]),
+    (r"\d{1,3}(?=(?:\d{3})*\b)", "1234567 12a 12345",
+     [(0, 1), (1, 4), (4, 7), (7, 12), (12, 14), (14, 17)]),
+    ("(?i:\\bl|qu)'", "l'a \u00e9l'b Qu'x", [(0, 2), (2, 9), (9, 12), (12, 13)]),
+    ("\\B.", "ab \u00e9\u00e9 \u2014\u2014",
+     [(0, 1), (1, 2), (2, 4), (4, 5), (5, 6), (6, 7), (7, 8)]),
     # An iteration that matched the empty string leaves the loop.
     ("(?:b?|a)+", "ba", [(0, 1), (1, 2)]),
     ("(?:b*|a)+", "bba", [(0, 2), (2, 3)]),
