@@ -20,6 +20,17 @@ Look-aheads make a thread that reached the end of the pattern only a
 *tentative* match: it keeps the pending checks and is confirmed (or
 dropped) when they are decided, some bytes after the match ended.  The
 state records how many bytes back the confirmed match ended.
+
+A look-ahead that may stay undecided for longer than ``MAX_SCAN_DELAY``
+bytes (``\\d{1,3}(?=(?:\\d{3})*(?!\\d))``: up to the end of a run of
+digits) cannot be tracked that way, nor one whose tracking exceeds the
+state limit.  Then the DFA is built again with
+*checked* look-aheads: a state whose closure enters look-aheads is a
+*check state*, which reads no byte.  The search evaluates the look-aheads
+at the current position (running each one's DFA over the input that
+follows, as a backtracking engine does) and goes on in the successor for
+the results.  A match is then never tentative, but a check can read up
+to the end of the input: a search costs O(n**3) in the worst case.
 """
 
 from __future__ import annotations
@@ -45,6 +56,9 @@ from .compiler import (
 # How far behind the input a tentative match may end before its
 # look-aheads are decided (keeps the labels in uint8_t).
 MAX_SCAN_DELAY = 254
+
+# Look-aheads one check state may evaluate (it has 2**n successors).
+MAX_CHECKS = 6
 
 # Items of a DFA state.  The kernel (the part that identifies a state)
 # holds ``(_THREAD, q, pending)`` for NFA state *q* entered on the last
@@ -87,6 +101,14 @@ def compile_scan(
         States from here on (up to ``num_states``) are *terminal*: only
         the dead state follows and ``eoi_back`` is 0, so the search can
         stop as soon as one is entered.
+    ``checks``
+        ``{state: (look-aheads, successors)}`` of the check states, which
+        are states 1 .. ``len(checks)``: the look-ahead indices to evaluate
+        at the current position and the successor for every combination
+        of results (bit *j* of its index: look-ahead *j* holds).  Empty
+        unless a look-ahead cannot be decided within ``MAX_SCAN_DELAY``.
+    ``lookaheads``
+        The look-aheads (:class:`~.compiler._Lookahead`) the checks name.
 
     Anchors are evaluated against the whole input (``^`` holds at *p*
     only when *p* = 0).  Options are those of
@@ -102,12 +124,24 @@ def compile_scan(
         full_match=False,
         syntax=syntax,
     )
-    return _minimize(_ScanBuilder(builder, start, accept, max_dfa_states).build())
+    try:
+        dfa = _ScanBuilder(builder, start, accept, max_dfa_states).build()
+        las = []
+    except ValueError:  # a look-ahead undecided too long, or too many states
+        if not builder.lookaheads:
+            raise
+        dfa = _ScanBuilder(builder, start, accept, max_dfa_states, checked=True).build()
+        las = builder.lookaheads
+    return {**_minimize(dfa), "lookaheads": las}
 
 
 class _ScanBuilder:
-    def __init__(self, builder, start: int, accept: int, max_states: int) -> None:
+    def __init__(
+        self, builder, start: int, accept: int, max_states: int, checked: bool = False
+    ) -> None:
         self.nfa = builder
+        self.checked = checked
+        self._reach: dict[int, frozenset[int]] = {}
         self.start = start
         self.accept = accept
         self.max_states = max_states
@@ -126,14 +160,16 @@ class _ScanBuilder:
 
     # -- closure ---------------------------------------------------------
 
-    def closure(self, kernel: tuple, prev: int, nxt: int) -> list:
+    def closure(self, kernel: tuple, prev: int, nxt: int, results: tuple = ()) -> list:
         """Follow the epsilons of *kernel* in priority order.
 
         Returns the threads that wait for a byte (``_THREAD``), tentative
         matches, and ``_MATCH`` for a confirmed match; nothing after
         ``_MATCH`` can matter, so the list ends there.  Assertions are
-        evaluated between contexts *prev* and *nxt*.
+        evaluated between contexts *prev* and *nxt*; with checked
+        look-aheads, *results* holds ``(index, holds)`` of each.
         """
+        holds = dict(results)
         nfa = self.nfa
         out: list = []
         seen: set = set()
@@ -184,6 +220,10 @@ class _ScanBuilder:
                     if _assertion_holds(kind, prev, nxt):
                         succ.append((t, pending, empty))
                 for t, idx in nfa.lookahead_epsilon.get(q, ()):
+                    if self.checked:
+                        if holds[idx]:
+                            succ.append((t, pending, empty))
+                        continue
                     entry = self.la_entry[idx]
                     if entry is None:
                         succ.append((t, pending | {(idx, self.las[idx].initial)}, empty))
@@ -192,10 +232,45 @@ class _ScanBuilder:
                 stack.extend(reversed(succ))
         return out
 
-    def eoi_back(self, kernel: tuple, prev: int) -> int:
+    def checks(self, kernel: tuple) -> tuple[int, ...]:
+        """The checked look-aheads the closure of *kernel* may enter."""
+        if not self.checked:
+            return ()
+        out: set[int] = set()
+        for item in kernel:
+            out |= self.reach(item[1])
+        return tuple(sorted(out))
+
+    def reach(self, q: int) -> frozenset[int]:
+        """The look-aheads on the epsilon paths from NFA state *q* up to
+        the states that wait for a byte (assertions taken as holding)."""
+        if q not in self._reach:
+            nfa = self.nfa
+            out: set[int] = set()
+            seen = {q}
+            stack = [q]
+            while stack:
+                r = stack.pop()
+                if r in self.state_bytes:
+                    continue
+                nxt = list(nfa.epsilon.get(r, ()))
+                nxt += [t for t, _ in nfa.assertion_epsilon.get(r, ())]
+                for t, idx in nfa.lookahead_epsilon.get(r, ()):
+                    out.add(idx)
+                    nxt.append(t)
+                if r in nfa.loop_ends:
+                    nxt.append(nfa.loop_ends[r][1])
+                for t in nxt:
+                    if t not in seen:
+                        seen.add(t)
+                        stack.append(t)
+            self._reach[q] = frozenset(out)
+        return self._reach[q]
+
+    def eoi_back(self, kernel: tuple, prev: int, results: tuple = ()) -> int:
         """The ``eoi_back`` label: the best match at the end of the input,
         where a pending check holds when R matches there."""
-        for item in self.closure(kernel, prev, _CTX_EDGE):
+        for item in self.closure(kernel, prev, _CTX_EDGE, results):
             if item is _MATCH:
                 return 1
             if item[0] == _TENTATIVE and all(self.las[i].at_end(st) for i, st in item[2]):
@@ -204,12 +279,12 @@ class _ScanBuilder:
 
     # -- one step --------------------------------------------------------
 
-    def successors(self, kernel: tuple, prev: int):
+    def successors(self, kernel: tuple, prev: int, results: tuple = ()):
         """Yield ``(byte, key)`` for every byte that leads to a live state."""
         las = self.las
         nfa_trans = self.nfa.transitions
         for ctx, group in self.groups:
-            items = self.closure(kernel, prev, ctx)
+            items = self.closure(kernel, prev, ctx, results)
             outs: dict[int, dict] = {b: {} for b in group}
             done: dict[int, int] = {}  # byte -> match_back of the target
             for item in items:
@@ -249,7 +324,7 @@ class _ScanBuilder:
             for b in group:
                 back = done.get(b, 0)
                 if outs[b] or back:
-                    yield b, (tuple(outs[b]), nxt_prev, back)
+                    yield b, (tuple(outs[b]), nxt_prev, back, None)
 
     # -- subset construction ---------------------------------------------
 
@@ -259,7 +334,13 @@ class _ScanBuilder:
         match_back = [0]  # state 0: dead
         eoi_back = [0]
 
+        # A key is (kernel, prev, back, results): *results* is None for a
+        # check state (its closure enters look-aheads not evaluated yet),
+        # else the (index, holds) of each look-ahead its closure enters.
         def state(key: tuple) -> int:
+            kernel, prev, back, results = key
+            if results is None and not self.checks(kernel):
+                key = (kernel, prev, back, ())
             sid = ids.get(key)
             if sid is None:
                 if len(ids) + 1 >= self.max_states:
@@ -268,22 +349,36 @@ class _ScanBuilder:
                     )
                 sid = ids[key] = len(ids) + 1
                 queue.append(key)
-                kernel, prev, back = key
                 match_back.append(back)
-                eoi_back.append(self.eoi_back(kernel, prev))
+                # A check state is left before the end of the input is seen.
+                eoi_back.append(0 if key[3] is None else self.eoi_back(kernel, prev, key[3]))
             return sid
 
         has_assertions = self.nfa.has_assertions
         start = ((_THREAD, self.start, frozenset()),)
         initial = [
-            state((start, self.prev_class[ctx] if has_assertions else 0, 0))
+            state((start, self.prev_class[ctx] if has_assertions else 0, 0, None))
             for ctx in _ALL_CTXS
         ]
         trans: dict[tuple[int, int], int] = {}
+        checks: dict[int, tuple[tuple[int, ...], list[int]]] = {}
         while queue:
             key = queue.popleft()
             src = ids[key]
-            for b, nxt in self.successors(key[0], key[1]):
+            kernel, prev, _, results = key
+            if results is None:
+                las = self.checks(kernel)
+                if len(las) > MAX_CHECKS:
+                    raise ValueError(
+                        f"scan: more than {MAX_CHECKS} look-aheads to check at one position"
+                    )
+                checks[src] = (las, [
+                    state((kernel, prev, 0, tuple((idx, bool(m >> j & 1))
+                                                  for j, idx in enumerate(las))))
+                    for m in range(1 << len(las))
+                ])
+                continue
+            for b, nxt in self.successors(kernel, prev, results):
                 trans[(src, b)] = state(nxt)
         n = len(ids) + 1
         for s in range(n):
@@ -295,19 +390,29 @@ class _ScanBuilder:
             "transitions": trans,
             "match_back": match_back,
             "eoi_back": eoi_back,
+            "checks": checks,
         }
 
 
 def _minimize(dfa: dict) -> dict:
-    """Merge equivalent states; the dead state stays state 0."""
+    """Merge equivalent states; the dead state stays state 0, the check
+    states follow it."""
     n = dfa["num_states"]
+    checks = dfa.get("checks", {})
     # The per-state labels: those of compile_scan(), and "fail_back" of a
     # code-point scan DFA (codepoint.codepoint_scan_dfa()).
     keys = [k for k in ("match_back", "eoi_back", "fail_back") if k in dfa]
-    labels: dict[tuple[int, ...], set[int]] = {}
+    labels: dict[tuple, set[int]] = {}
     for s in range(n):
-        labels.setdefault(tuple(dfa[k][s] for k in keys), set()).add(s)
-    state_map, num = _refine_partition(n, dfa["transitions"], list(labels.values()))
+        las = checks[s][0] if s in checks else None
+        labels.setdefault((tuple(dfa[k][s] for k in keys), las), set()).add(s)
+    # The successors of a check state are its transitions on the symbols
+    # -1, -2, ... (no byte or class).
+    full = dict(dfa["transitions"])
+    for s, (_, targets) in checks.items():
+        for m, t in enumerate(targets):
+            full[(s, -1 - m)] = t
+    state_map, num = _refine_partition(n, full, list(labels.values()))
     # Blocks are numbered by their smallest state, so the dead state's
     # block is block 0.
     label = {k: [0] * num for k in keys}
@@ -320,11 +425,16 @@ def _minimize(dfa: dict) -> dict:
         for (s, b), t in dfa["transitions"].items()
         if state_map[t] != 0
     }
-    # Number the terminal states last (after the dead state 0 and the
-    # others, keeping their order).
-    live = {s for s, _ in trans}
+    new_checks = {state_map[s]: (las, [state_map[t] for t in targets])
+                  for s, (las, targets) in checks.items()}
+    # Number the check states first and the terminal states last (after
+    # the others, keeping their order).
+    live = {s for s, _ in trans} | set(new_checks)
     terminal = [s for s in range(1, num) if s not in live and not eoi_back[s]]
-    order = [s for s in range(num) if s == 0 or s in live or eoi_back[s]] + terminal
+    first = [s for s in range(1, num) if s in new_checks]
+    order = [0, *first]
+    order += [s for s in range(1, num) if s not in new_checks and (s in live or eoi_back[s])]
+    order += terminal
     new = [0] * num
     for i, s in enumerate(order):
         new[s] = i
@@ -334,4 +444,6 @@ def _minimize(dfa: dict) -> dict:
         "transitions": {(new[s], b): new[t] for (s, b), t in trans.items()},
         **{k: [label[k][s] for s in order] for k in keys},
         "first_terminal": num - len(terminal),
+        "checks": {new[s]: (las, [new[t] for t in targets])
+                   for s, (las, targets) in sorted(new_checks.items(), key=lambda x: new[x[0]])},
     }

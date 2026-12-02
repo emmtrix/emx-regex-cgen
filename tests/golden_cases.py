@@ -51,6 +51,8 @@ CASES: list[tuple[str, str, dict]] = [
     ("scan.c",                 r"a|ab",                   {"scan": True, "emit_main": True}),
     ("scan_unit_codepoint.c",  r"a+(?!é)|é",
      {"scan": True, "unit": "codepoint", "emit_main": True}),
+    ("scan_lookahead_checked.c", r"\d{1,3}(?=(?:\d{3})*(?!\d))",
+     {"scan": True, "emit_main": True}),
     ("syntax_oniguruma.c",     r"0x\h{2}?",              {"syntax": "oniguruma"}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),

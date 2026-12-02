@@ -24,6 +24,79 @@ def _array(lines: list[str], decl: str, values: list[int]) -> None:
     lines.append("};")
 
 
+def _lookahead_lines(
+    checks: dict, lookaheads: list, prefix: str, sizes: dict
+) -> tuple[list[str], int]:
+    """The C functions that evaluate the look-aheads the check states name,
+    and the bytes of their tables.
+
+    ``<prefix>_la<k>(s, len, pos)`` runs the DFA of look-ahead *k* (of
+    R·Σ*) from *pos* until it is decided, or to the end of the input.
+    """
+    lines: list[str] = []
+    nbytes = 0
+    for k in sorted({idx for las, _ in checks.values() for idx in las}):
+        la = lookaheads[k]
+        n = 1 + max(max(s, t) for (s, _), t in la.transitions.items())
+        tables = _transition_tables(n, la.transitions, prefix=f"{prefix}_la{k}", **sizes)
+        # 0: pending, fails at the end of the input; 1: pending, holds there;
+        # 2: holds; 3: fails.
+        verdict = []
+        for st in range(n):
+            res = la.decided(st)
+            verdict.append(int(la.at_end(st)) if not isinstance(res, bool) else 3 - res)
+        nbytes += tables.nbytes + n
+        lines += ["", f"/* Look-ahead {k}: {'(?!' if la.negate else '(?='}...) */"]
+        lines += tables.lines
+        lines.append(
+            "/* 0: undecided, fails at the end of the input; 1: undecided, holds there;"
+        )
+        lines.append(" * 2: holds; 3: fails. */")
+        _array(lines, f"static const uint8_t {prefix}_la{k}_verdict[{n}]", verdict)
+        lines += [
+            "",
+            f"static bool {prefix}_la{k}(const unsigned char *s, size_t len, size_t pos) {{",
+            f"    {tables.state_t} state = {la.initial};",
+            "    for (;;) {",
+            f"        unsigned v = {prefix}_la{k}_verdict[state];",
+            "        if (v >= 2) return v == 2;",
+            "        if (pos == len) return v == 1;",
+            f"        state = {tables.next_state(f'{prefix}_la{k}', 's[pos]')};",
+            "        pos++;",
+            "    }",
+            "}",
+        ]
+    return lines, nbytes
+
+
+def _resolve_lines(checks: dict, state_t: str, prefix: str) -> list[str]:
+    """``<prefix>_resolve``: the successor of a check state for the results
+    of its look-aheads at *pos*."""
+    lines = [
+        "",
+        "/* The successor of check state `state` for the look-aheads at pos. */",
+        f"static {state_t} {prefix}_resolve(const unsigned char *s, size_t len, size_t pos,",
+        f"{' ' * len(f'static {state_t} {prefix}_resolve(')}{state_t} state) {{",
+        "    switch (state) {",
+    ]
+    for st, (las, targets) in checks.items():
+        calls = [f"{prefix}_la{k}(s, len, pos)" for k in las]
+        if len(las) == 1:
+            lines.append(f"    case {st}: return {calls[0]} ? {targets[1]} : {targets[0]};")
+            continue
+        mask = " | ".join(f"(unsigned){c} << {j}" if j else f"(unsigned){c}"
+                          for j, c in enumerate(calls))
+        lines += [
+            f"    case {st}: {{",
+            f"        static const {state_t} next[{len(targets)}] = {{"
+            f"{', '.join(map(str, targets))}}};",
+            f"        return next[{mask}];",
+            "    }",
+        ]
+    lines += ["    default: return state;", "    }", "}"]
+    return lines
+
+
 def scan_tables(
     dfa: dict | CodepointScanDFA,
     cmap: ClassMap | None,
@@ -63,6 +136,15 @@ def scan_tables(
             eoi_back = eoi_back + dfa.fail_back
     back_bits = uint_type(max(match_back + eoi_back))[1]
     nbytes = tables.nbytes + (len(match_back) + len(eoi_back)) * back_bits // 8
+    checks = (dfa.checks if cmap is not None else dfa.get("checks")) or {}
+    if checks:
+        lookaheads = dfa.lookaheads if cmap is not None else dfa["lookaheads"]
+        sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
+                     alphabet_compression=alphabet_compression, size_threshold=size_threshold)
+        nbytes += _lookahead_lines(checks, lookaheads, prefix, sizes)[1]
+        # The next[] arrays of <prefix>_resolve (one look-ahead: a ternary).
+        state_bits = uint_type(len(match_back) - 1)[1]
+        nbytes += sum(len(t) for las, t in checks.values() if len(las) > 1) * state_bits // 8
     if len(set(initial)) > 1:
         nbytes += 257 * uint_type(len(match_back) - 1)[1] // 8
     return tables, nbytes
@@ -154,6 +236,13 @@ def generate_scan_c_code(
     else:
         init_expr = str(by_prev[0])
 
+    checks = dfa.get("checks") or {}
+    if checks:
+        sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
+                     alphabet_compression=alphabet_compression, size_threshold=size_threshold)
+        lines += _lookahead_lines(checks, dfa["lookaheads"], prefix, sizes)[0]
+        lines += _resolve_lines(checks, state_t, prefix)
+
     fields: list[tuple[str, str]] = []
     if pattern is not None:
         fields += pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
@@ -168,6 +257,14 @@ def generate_scan_c_code(
     first_terminal = dfa["first_terminal"]
     # From a terminal state only the dead state follows: the match is final.
     stop = [f"        if (state >= {first_terminal}) return found;"] if first_terminal < n else []
+    # Check states (1 .. len(checks)) read no byte: the look-aheads at the
+    # current position decide where the search goes on.
+    def resolve(indent: str, at: str) -> list[str]:
+        if not checks:
+            return []
+        cond = "state == 1" if len(checks) == 1 else f"state - 1u < {len(checks)}u"
+        return [f"{indent}if ({cond}) state = {prefix}_resolve(s, len, {at}, state);"]
+
     func += [
         f"static bool {prefix}_match_at(const unsigned char *s, size_t len, size_t pos,",
         f"{' ' * len(f'static bool {prefix}_match_at(')}size_t *end) {{",
@@ -178,6 +275,7 @@ def generate_scan_c_code(
         func += [
             "    size_t i = pos;",
             "    while (i < len) {",
+            *resolve("        ", "i"),
             f"        state = {tables.next_state(prefix, 's[i]')};",
             "        i++;",
         ]
@@ -191,6 +289,7 @@ def generate_scan_c_code(
             "    size_t q;  /* the start of the character */",
             "    while (p < e) {",
             "        q = (size_t)(p - s);",
+            *resolve("        ", "q"),
             "        uint32_t cp = *p++;",
             "        unsigned cls;",
             "        if (cp < 0x80) {",
@@ -210,6 +309,7 @@ def generate_scan_c_code(
         "        }",
         *stop,
         "    }",
+        *resolve("    ", "len"),
         f"    if ({prefix}_eoi_back[state]) {{",
         f"        *end = len + 1 - {prefix}_eoi_back[state];",
         "        found = true;",

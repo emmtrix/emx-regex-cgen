@@ -13,7 +13,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 |---|---|---|---|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 2562 | 2594 |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 24 | 45 |
-| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 106 | 119 |
+| HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 109 | 119 |
 
 ## re2/PCRE2
 
@@ -84,7 +84,7 @@ every subject into the oracle's pieces.  Generated code is compiled with
 
 ## HF scan
 
-Models with all their regexes supported: **44 of 55**.
+Models with all their regexes supported: **46 of 55**.
 
 | Model | Supported regexes | |
 |---|---:|---|
@@ -112,7 +112,7 @@ Models with all their regexes supported: **44 of 55**.
 | Qwen/Qwen3-8B | 1 of 1 | ✅ |
 | unsloth/Mistral-Nemo-Instruct-2407 | 1 of 1 | ✅ |
 | deepseek-ai/DeepSeek-V3 | 3 of 3 | ✅ |
-| baidu/ERNIE-5.5-Flash-Base | 2 of 5 | ❌ |
+| baidu/ERNIE-5.5-Flash-Base | 3 of 5 | ❌ |
 | deepseek-ai/deepseek-coder-6.7b-base | 4 of 4 | ✅ |
 | deepseek-ai/deepseek-llm-7b-base | 5 of 5 | ✅ |
 | bigscience/bloom | 1 of 1 | ✅ |
@@ -140,17 +140,14 @@ Models with all their regexes supported: **44 of 55**.
 | Xenova/mms-tts-eng | 2 of 3 | ❌ |
 | neuropark/sahajBERT | 1 of 2 | ❌ |
 | knowledgator/gliformer-0.4b-v1.5 | 1 of 2 | ❌ |
-| mistralai/Mistral-Large-4-1T-A52B | 0 of 1 | ❌ |
-| KRAFTON/Raon-1-mini | 0 of 1 | ❌ |
+| mistralai/Mistral-Large-4-1T-A52B | 1 of 1 | ✅ |
+| KRAFTON/Raon-1-mini | 1 of 1 | ✅ |
 | openarcane/Volt-TTS | 1 of 1 | ✅ |
 
-### Not supported (13)
+### Not supported (10)
 
 | # | Reason | Models | Pattern |
 |---:|---|---|---|
-| 112 | `DFAStateLimitExceeded: DFA state limit exceeded (10000)` | mistralai/Mistral-Large-4-1T-A52B | `[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+\|[^\r\n\p{L}\p…` |
-| 113 | `DFAStateLimitExceeded: DFA state limit exceeded (10000)` | KRAFTON/Raon-1-mini | ` ?[一-龥<U+3040>-ゟ゠-ヿ]+\| ?(?:(?:(?![一-龥<U+3040>-ゟ゠-ヿ])\p{L})\p{M}*)+(?: (?:(?:(?![一-龥<U+3040>-ゟ゠-ヿ])\p{L})\p{M}*)…` |
-| 116 | `DFAStateLimitExceeded: DFA state limit exceeded (10000)` | baidu/ERNIE-5.5-Flash-Base | `\A\p{Nd}{1,2}(?=\p{Nd}{3}+\z)` |
 | 31 | `error: \b is not supported with syntax 'oniguruma' (Unicode meaning)` | CohereLabs/North-Mini-Code-1.0 | `\d{1,3}(?=(?:\d{3})*\b)` |
 | 36 | `error: \b is not supported with syntax 'oniguruma' (Unicode meaning)` | almanach/camembertv2-base | `(?i:\b[cmnjstdl]\|qu\|puisqu\|lorsqu\|quelqu\|presqu\|quoiqu\|jusqu)['´’]\|['´’](?i:[sdmt]\|ll\|ve\|r…` |
 | 118 | `error: bad escape \1` | nvidia/NVIDIA-Nemotron-Parse-v1.1 | ``[\(\)\[\]\{\}]\|([!"\#\$%\&'\*\+,\-\./:;<=>\?\\\^_`\\|\~])\1*`` |
