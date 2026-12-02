@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* code point classes:
- *   0: 0-'`', 'b'-U+10FFFF
+ *   0: 0-'`', 'b'-U+D7FF, U+E000-U+10FFFF
  *   1: 'a'
  */
 static const uint8_t regex_cp_class[128] = {

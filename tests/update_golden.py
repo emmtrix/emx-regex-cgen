@@ -17,7 +17,7 @@ for path in (SRC, ROOT):
         sys.path.insert(0, str(path))
 
 from emx_regex_cgen import generate  # noqa: E402
-from tests.test_golden import CASES  # noqa: E402  (one list for the test and this script)
+from tests.golden_cases import CASES  # noqa: E402
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
 GOLDEN_DIR.mkdir(exist_ok=True)

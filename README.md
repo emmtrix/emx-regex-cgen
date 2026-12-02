@@ -136,9 +136,9 @@ Library arguments map directly to the generator settings:
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
 | `encoding` | `str` | `"utf8"` | `"utf8"` for Unicode-aware UTF-8 input, or `"bytes"` for raw byte semantics (as re2's Latin-1 mode: the `i` flag folds ASCII letters only). |
 | `engine` | `str` | `"auto"` | Backend engine: `"auto"` (DFA first, bitnfa fallback), `"dfa"`, or `"bitnfa"`. |
-| `unit` | `str` | `"auto"` | DFA fullmatch only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `scan=True`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
+| `unit` | `str` | `"auto"` | DFA fullmatch only: what a transition reads, `"byte"` or `"codepoint"` (see [Code-point unit](#code-point-unit)); `"auto"` takes `"codepoint"` when its tables are smaller and the pattern allows it, unless `alphabet_compression="yes"` asks for the byte unit.  `"codepoint"` raises `ValueError` with `encoding="bytes"`, `scan=True`, `engine="bitnfa"` or a pattern that matches ill-formed UTF-8 (`\C`); with it `"auto"` does not fall back to bitnfa. |
 | `row_dedup` | `str` | `"auto"` | DFA only: `"yes"`, `"no"`, or `"auto"` for transition-row deduplication. |
-| `alphabet_compression` | `str` | `"auto"` | DFA, byte unit only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression. |
+| `alphabet_compression` | `str` | `"auto"` | DFA, byte unit only: `"yes"`, `"no"`, or `"auto"` (when it makes the tables smaller) for byte equivalence-class compression; `"yes"` also makes `unit="auto"` take the byte unit. |
 | `size_threshold` | `int` | `8192` | DFA only: threshold (cells = states × columns) used by `"auto"` for `row_dedup`. |
 | `early_exit` | `bool` | `False` | DFA only: break out of the loop once the dead state is reached. |
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
@@ -250,7 +250,8 @@ options:
                         What a DFA transition reads: byte, codepoint (decodes
                         UTF-8 and looks up the code point's class; rejects
                         ill-formed UTF-8), or auto (codepoint when its tables
-                        are smaller; default)
+                        are smaller and --alphabet-compression is not yes;
+                        default)
   --row-dedup {auto,yes,no}
                         Transition-row deduplication: yes (always), no
                         (never), auto (when table exceeds --size-threshold;

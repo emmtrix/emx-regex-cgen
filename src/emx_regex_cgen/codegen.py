@@ -335,7 +335,8 @@ def generate(
     instead of one row per UTF-8 byte position.  It needs a DFA (``"auto"``
     does not fall back to bitnfa), ``encoding="utf8"``, no *scan*, and a
     pattern that matches only well-formed UTF-8 (not ``\\C``).  ``"auto"``
-    (default) takes it when its tables are smaller than the byte DFA's;
+    (default) takes it when its tables are smaller than the byte DFA's,
+    unless *alphabet_compression* is ``"yes"`` (a byte-unit option);
     ``"byte"`` never does.
 
     Raises :class:`ValueError` for an invalid option (:class:`TypeError` for
@@ -439,7 +440,10 @@ def generate(
         unicode_classes=unicode_classes,
         syntax=syntax,
     )
-    if unit != "byte" and encoding == "utf8":
+    # An explicit alphabet_compression="yes" asks for the byte unit.
+    if unit == "codepoint" or (
+        unit == "auto" and encoding == "utf8" and alphabet_compression != "yes"
+    ):
         code = _codepoint_code(dfa, unit, alphabet_compression, options)
         if code is not None:
             return code

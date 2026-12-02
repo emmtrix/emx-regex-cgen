@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* code point classes:
- *   0: 0-U+10FFFF
+ *   0: 0-U+D7FF, U+E000-U+10FFFF
  */
 static const uint8_t regex_transitions[3][1] = {
     /* state 0 */ { 0 },

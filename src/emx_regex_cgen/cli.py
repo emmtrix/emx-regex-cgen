@@ -97,7 +97,8 @@ def main(argv: list[str] | None = None) -> None:
         help=(
             "What a DFA transition reads: byte, codepoint (decodes UTF-8 and "
             "looks up the code point's class; rejects ill-formed UTF-8), or "
-            "auto (codepoint when its tables are smaller; default)"
+            "auto (codepoint when its tables are smaller and "
+            "--alphabet-compression is not yes; default)"
         ),
     )
     parser.add_argument(

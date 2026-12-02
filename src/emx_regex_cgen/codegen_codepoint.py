@@ -12,7 +12,7 @@ from .c_util import (
     uint_type,
 )
 from .codegen import _Tables, _transition_tables
-from .codepoint import MAX_CP, ClassMap, CodepointDFA
+from .codepoint import MAX_CP, SURROGATES, ClassMap, CodepointDFA
 from .result import GeneratedCode
 
 
@@ -21,11 +21,16 @@ def _cp_text(cp: int) -> str:
 
 
 def _class_legend(cdfa: CodepointDFA) -> list[str]:
-    """A comment naming the code points of each class (at most four ranges)."""
+    """A comment naming the code points of each class (at most four ranges;
+    surrogates are left out, they never match)."""
     ranges: list[list[tuple[int, int]]] = [[] for _ in range(cdfa.num_classes)]
     ends = [start - 1 for start, _ in cdfa.runs[1:]] + [MAX_CP]
+    lo_s, hi_s = SURROGATES
     for (start, cls), end in zip(cdfa.runs, ends):
-        ranges[cls].append((start, end))
+        for lo, hi in ((start, min(end, lo_s - 1)), (max(start, hi_s + 1), end)):
+            if lo > hi:
+                continue
+            ranges[cls].append((lo, hi))
     lines = ["/* code point classes:"]
     for c, rs in enumerate(ranges):
         text = ", ".join(

@@ -290,7 +290,7 @@ def class_map(cdfa: CodepointDFA) -> ClassMap:
         leaf_refs, leaf = _blocks(classes, 1 << leaf_bits)
         ascii_ = classes[:128] if leaf_bits < 7 and ascii_class is None else None
         leaf_cost = (len(leaf) + (128 if ascii_ else 0)) * class_w
-        ref_w = _width(len(leaf) >> leaf_bits)
+        ref_w = _width((len(leaf) >> leaf_bits) - 1)
         nbytes = len(leaf_refs) * ref_w + leaf_cost
         if nbytes < best.nbytes:
             best = ClassMap(
@@ -300,7 +300,7 @@ def class_map(cdfa: CodepointDFA) -> ClassMap:
             if 1 << mid_bits >= len(leaf_refs):
                 break
             top, mid = _blocks(leaf_refs, 1 << mid_bits)
-            nbytes = len(top) * _width(len(mid) >> mid_bits) + len(mid) * ref_w + leaf_cost
+            nbytes = len(top) * _width((len(mid) >> mid_bits) - 1) + len(mid) * ref_w + leaf_cost
             if nbytes < best.nbytes:
                 best = ClassMap(
                     limit, default, (mid_bits, leaf_bits), [top, mid, leaf], ascii_,

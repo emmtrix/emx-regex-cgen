@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* code point classes:
- *   0: 0-',', '.'-'/', ':'-U+10FFFF
+ *   0: 0-',', '.'-'/', ':'-U+D7FF, U+E000-U+10FFFF
  *   1: '-'
  *   2: '0'-'9'
  */

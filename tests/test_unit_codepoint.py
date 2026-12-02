@@ -103,11 +103,16 @@ def _random_input(rng: random.Random) -> bytes:
     return out
 
 
-@pytest.mark.parametrize("early_exit", [False, True])
+@pytest.mark.parametrize(
+    ("early_exit", "row_dedup"), [(False, "auto"), (True, "auto"), (False, "yes")]
+)
 @pytest.mark.parametrize(("pattern", "options"), FUZZ_PATTERNS)
-def test_fuzz_byte_vs_codepoint(pattern, options, early_exit, tmp_path: Path) -> None:
+def test_fuzz_byte_vs_codepoint(pattern, options, early_exit, row_dedup, tmp_path: Path) -> None:
     for prefix, unit in (("byte", "byte"), ("cp", "codepoint")):
-        code = generate(pattern, prefix=prefix, unit=unit, early_exit=early_exit, **options)
+        code = generate(
+            pattern, prefix=prefix, unit=unit, early_exit=early_exit, row_dedup=row_dedup,
+            **options,
+        )
         (tmp_path / f"{prefix}.c").write_text(code.render(), encoding="utf-8")
     (tmp_path / "main.c").write_text(FUZZ_HARNESS, encoding="utf-8")
     exe = tmp_path / "fuzz"
@@ -202,6 +207,8 @@ def test_auto_takes_the_smaller_tables() -> None:
     # (?i)[a-z]: K and s also match U+212A and U+017F; the three-stage class
     # map costs more than the few byte states of the two characters.
     assert "unit:" not in generate(r"[a-z]+", "i").match_function
+    # alphabet_compression="yes" is a byte-unit option.
+    assert "unit:" not in generate(r"\p{L}+", alphabet_compression="yes").match_function
 
 
 @pytest.mark.parametrize(

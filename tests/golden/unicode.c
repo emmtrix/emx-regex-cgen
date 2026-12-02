@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 /* code point classes:
- *   0: 0-U+00E8, U+00EA-U+10FFFF
+ *   0: 0-U+00E8, U+00EA-U+D7FF, U+E000-U+10FFFF
  *   1: U+00E9
  */
 static const uint8_t regex_cp_stage1[15] = {
