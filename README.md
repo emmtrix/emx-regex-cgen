@@ -366,8 +366,12 @@ It differs from re2 in:
   (dot-all) and `x` keep their meaning and `m` raises `ValueError`.
 - **Quantifiers** — `x{n}?` is an optional `x{n}` (not a lazy `{n}`),
   `x{n}+` repeats `x{n}`, `{,n}` is `{0,n}` and a quantifier may follow
-  another (`a**`, `a{2}{3}`).  Possessive `*+`, `++` and `?+` are
-  rejected.
+  another (`a**`, `a{2}{3}`).  Possessive `*+`, `++` and `?+` never
+  give back what they matched (`a*+a` matches nothing); they are
+  supported on one character or class (`[^\s\p{L}]++`, also in a
+  group: `(\s)++`), as a greedy repeat followed by a negative look-ahead
+  (`x*+` is `x*(?!x)`, `x?+` is `(?:x|(?!x))`), so not inside a
+  look-ahead; on a longer group (`(?:ab)*+`) they raise `PatternError`.
 - **Escapes** — `\h` / `\H` are (non-)hex digits, `\N` is any character
   but `\n` and `\O` any character.  Further character escapes are `\e`,
   `\cX`, `\C-X`, `\o{…}`, `\xN` with one digit and `\uHHHH` (exactly
