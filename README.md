@@ -640,9 +640,12 @@ starts from the re2 syntax and differs in:
   inside, or `{text}`) matches the empty string; it cannot be repeated
   ([syntax\_pcre\_comment.c](tests/golden/syntax_pcre_comment.c)).
 - **Inline flags** — besides `i`, `m`, `s`, `x` and `U`: `(?^)` first
-  unsets `i`, `m`, `n`, `s` and `x` (`(?^i)`, `(?^:…)`; `(?i^)` and
+  unsets `i`, `m`, `n`, `r`, `s` and `x` (`(?^i)`, `(?^:…)`; `(?i^)` and
   `(?^-i)` raise `PatternError`).  `J` and `n` do not change what
-  matches.  `(?xx)` and `(?r)` raise `PatternError`
+  matches.  `(?r)` (caseless restrict) keeps `(?i)` from matching an
+  ASCII character with a non-ASCII one: `(?ir)k` does not match U+212A
+  (Kelvin sign), `(?ir)[a-z]` not U+017F (long s); `(?xx)` raises
+  `PatternError`
   ([syntax\_pcre\_flags.c](tests/golden/syntax_pcre_flags.c)).
 - **`(*UCP)`** — at the start (PCRE2_UCP): `\d` is `\p{Nd}`, `\s`
   `\p{Xsp}`, `\w` `\p{Xwd}` and `\b` / `\B` test `\p{Xwd}` on either
