@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2663 | 3457 | 77.0 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2667 | 3457 | 77.1 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (794)
+### Not supported (790)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -67,8 +67,6 @@ lists each one.
 | `error: bad repetition operator` | 2 | `x(?U)a++b`, `(?U)xa++b` |
 | `error: group (*naplb:...) is not supported` | 2 | `(*naplb:(.)..\|(.)...)(\1\|\2)`, `(*naplb:ab?c\|PQ)...` |
 | `error: group (*script_run:...) is not supported` | 2 | `^(*script_run:.{4})` |
-| `error: verb (*NOTEMPTY) is not supported` | 2 | `(*NOTEMPTY)a*?b*?` |
-| `error: verb (*NOTEMPTY_ATSTART) is not supported` | 2 | `(*NOTEMPTY_ATSTART)a*?b*?` |
 | `mismatch: 1 of 1 subjects differ` | 2 | `<(?:[a b])>`, `^a\x1z` |
 | `ValueError: look-behind or word boundary after an unknown character` | 1 | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
 | `error: bad character class range` | 1 | `[\d-   ]` |

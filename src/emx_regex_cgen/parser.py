@@ -797,7 +797,8 @@ _PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\
 # what \R matches (BSR_...), optimizations and limits.
 _PCRE_START_OPTION = _re.compile(
     r"\(\*(?:UTF8?|UCP|CR|LF|CRLF|ANYCRLF|ANY|NUL|BSR_UNICODE|BSR_ANYCRLF|NO_AUTO_POSSESS"
-    r"|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=([0-9]+))\)"
+    r"|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT|NOTEMPTY|NOTEMPTY_ATSTART"
+    r"|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=([0-9]+))\)"
 )
 # PCRE's backtracking verbs "(*NAME)" / "(*NAME:arg)" ("(*:arg)" is a mark).
 _PCRE_VERB = _re.compile(r"\(\*([A-Za-z0-9_=]*)(?::([^)]*))?\)")
@@ -848,6 +849,8 @@ class _Parser:
         self._lookaround = 0  # PCRE: depth of look-around bodies (for \K)
         self._newline = "LF"  # PCRE's newline convention ("(*CRLF)", ...)
         self._bsr_anycrlf = False  # PCRE's "(*BSR_ANYCRLF)": \R is \r, \n or \r\n
+        # PCRE's "(*NOTEMPTY)" / "(*NOTEMPTY_ATSTART)": its name, or None.
+        self._not_empty: str | None = None
         # PCRE subroutine calls: the first group of each number (where its
         # content starts and the flags there), the groups being parsed, the
         # calls (number or name, position) and the groups of the first pass
@@ -908,6 +911,10 @@ class _Parser:
                     self._newline, newline_pos = name, self.pos
                 elif name.startswith("BSR_"):
                     self._bsr_anycrlf = name == "BSR_ANYCRLF"
+                elif name.startswith("NOTEMPTY"):
+                    if self.flags & SEARCH:
+                        raise self._error(f"(*{name}) is not supported in a search")
+                    self._not_empty = name
                 self.pos = match.end()
             if self.flags & SEARCH and self._newline in ("CRLF", "ANYCRLF", "ANY"):
                 # A search does not start a match between "\r" and "\n"
@@ -929,6 +936,12 @@ class _Parser:
             result = self._resolve_backrefs(result)
         if self._marks:
             result = self._resolve_conditions(result)
+        if self._not_empty:
+            # A full match is empty only for the empty input ("\K" is
+            # refused with (*NOTEMPTY); (*NOTEMPTY_ATSTART) allows an empty
+            # match after the start).
+            anything = (FLAGS, (DOTALL, 0, [(ANY, None)]))
+            result = [(LOOKAHEAD, (False, [anything])), *result]
         return result
 
     def _resolve_conditions(self, items: list) -> list:
@@ -2713,6 +2726,9 @@ class _Parser:
                         "\\K is not supported in a search (it moves the start of the match)",
                         esc_pos,
                     )
+                if self._not_empty == "NOTEMPTY":
+                    # The reported match (after the last "\K") must not be empty.
+                    raise self._error("\\K is not supported with (*NOTEMPTY)", esc_pos)
                 return _Keep()
             if ch == "Z":
                 return self._pcre_end()
