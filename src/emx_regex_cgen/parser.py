@@ -1252,20 +1252,22 @@ class _Parser:
                 start_pos,
             )
         kind, negate, body_pos = opener
-        # Parse the assertion twice, as is and negated; the second parse
-        # starts from the same state (group numbers and names).
-        ncaptures, named = self._ncaptures, self._named
-        group_numbers = dict(self._group_numbers)
-        conditions = []
-        for flip in (False, True):
-            self._ncaptures, self._named = ncaptures, named
-            self._group_numbers = dict(group_numbers)
-            self.pos = body_pos
-            if kind == "ahead":
-                node = self._lookahead(negate ^ flip, cond_pos)
-            else:
+        self.pos = body_pos
+        if kind == "ahead":
+            op, (neg, items) = self._lookahead(negate, cond_pos)
+            conditions = [[(op, (neg, items))], [(op, (not neg, items))]]
+        else:
+            # A look-behind lowers to several forms: parse it again negated,
+            # from the same state (group numbers and names).
+            ncaptures, named = self._ncaptures, self._named
+            group_numbers = dict(self._group_numbers)
+            conditions = []
+            for flip in (False, True):
+                self._ncaptures, self._named = ncaptures, named
+                self._group_numbers = dict(group_numbers)
+                self.pos = body_pos
                 node = self._lookbehind(negate ^ flip, cond_pos)
-            conditions.append(node if isinstance(node, list) else [node])
+                conditions.append(node if isinstance(node, list) else [node])
         yes, no = self._conditional_branches(start_pos)
         return [(BRANCH, (None, [conditions[0] + yes, conditions[1] + no]))]
 
