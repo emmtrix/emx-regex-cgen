@@ -240,6 +240,20 @@ CASES = [
     ("a(?<!\\Z)b", "", "ab", True),
     ("(?m)b\n(?<=^)a", "", "b\na", True),
     ("(?m)b(?<=^)a", "", "ba", False),
+    # (*FAIL) / (*F) never match; (*MARK:n) / (*:n) match the empty string;
+    # start options that do not change what matches are skipped.
+    ("a(*FAIL)|b", "", "b", True),
+    ("a(*F:X)|a", "", "a", True),
+    ("a(*MARK:A)b(*:B)", "", "ab", True),
+    ("(*UTF)(*NO_JIT)(*LIMIT_MATCH=6)a+", "", "aa", True),
+    # Alpha assertions: (*pla:X) is (?=X), (*nlb:X) is (?<!X), ...
+    ("(*pla:foo).{6}", "", "foobar", True),
+    ("(*negative_lookahead:foo)...", "", "foo", False),
+    ("a(*plb:a)b", "", "ab", True),
+    ("a(*nlb:a)b", "", "ab", False),
+    ("(*atomic:a+)\\w", "", "aaa", False),
+    ("(*atomic:a+)\\w", "", "aab", True),
+    ("(*pla:a)+a", "", "a", True),
     # Binary properties (long or short name) and Bidi_Class (short value).
     ("\\p{bidicontrol}", "", "\u200e", True),
     ("\\P{Bidi_C}", "", "\u200e", False),
@@ -348,6 +362,17 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?<=ab)c", "look-behind is only supported of one character or anchor"),
         ("(?<=a|bc)d", "look-behind is only supported of one character or anchor"),
         ("(?m)a(?<!^)", "start anchor or word boundary inside look-ahead"),
+        ("(*F)+", "quantifier does not follow a repeatable item"),
+        ("a(*:A)?", "quantifier does not follow a repeatable item"),
+        ("a(*:)b", "verb \\(\\*:\\) is not supported"),
+        ("a(*THEN)b", "verb \\(\\*THEN\\) is not supported"),
+        ("a(*UTF)", "verb \\(\\*UTF\\) is not supported"),
+        ("(*CRLF)a", "verb \\(\\*CRLF\\) is not supported"),
+        ("(*:a", "\\(\\*VERB\\) not terminated"),
+        ("a(*LIMIT_MATCH=1)", "verb \\(\\*LIMIT_MATCH=1\\) is not supported"),
+        ("(*LIMIT_MATCH=4294967290)a", "number in \\(\\*LIMIT_...\\) is too big"),
+        ("(*napla:a)a", "group \\(\\*napla:...\\) is not supported"),
+        ("(*sr:a)", "group \\(\\*sr:...\\) is not supported"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:
