@@ -218,6 +218,23 @@ CASES = [
     ("(?'abc'\\w+):x", "", "ab:x", True),
     ("(?|(a)|(b)(c))d", "", "bcd", True),
     ("(?|(?'a'x)|(?'a'y))+", "", "xy", True),
+    # Binary properties (long or short name) and Bidi_Class (short value).
+    ("\\p{bidicontrol}", "", "\u200e", True),
+    ("\\P{Bidi_C}", "", "\u200e", False),
+    ("\\p{Alpha}", "", "\u0301", False),
+    ("\\p{alphabetic}", "", "\u0345", True),
+    ("\\p{White Space}", "", "\x85", True),
+    ("[^\\p{space}\\d]", "", "\t", False),
+    ("\\p{Join_Control}", "", "\u200d", True),
+    ("\\p{NChar}", "", "\ufdd0", True),
+    ("\\p{ExtPict}", "", "\U0001f600", True),
+    ("\\p{Bidi_M}", "", "(", True),
+    ("\\p{Bidi_M}", "", "\u2140", False),  # PCRE2: BidiMirroring.txt
+    ("\\p{bidi class:L}", "", "a", True),
+    ("\\p{bc = al}", "", "\u0627", True),
+    ("\\p{bidiclass:AN}", "", "\u0660", True),
+    ("\\p{bc=R}", "", "\u05ff", True),  # unassigned: R by default
+    ("(?i)\\p{Upper}", "", "a", False),
 ]
 
 
@@ -275,6 +292,10 @@ def test_unicode_classes(tmp_path) -> None:
         ("\\p{gc=Lu}", "unknown Unicode property name: 'gc=Lu'"),
         ("\\p{sc=Lu}", "unknown Unicode property name: 'sc=Lu'"),
         ("\\p{sc=}", "unknown Unicode property name: 'sc='"),
+        ("\\p{Hyphen}", "unknown Unicode property name: 'Hyphen'"),
+        ("\\p{Other_Alphabetic}", "unknown Unicode property name"),
+        ("\\p{bc=Arabic_Letter}", "unknown Unicode property name"),
+        ("\\p{bidiclass}", "unknown Unicode property name"),
         ("\\N{name}", "only \\\\N\\{U\\+hh\\}"),
         ("[\\N]", "bad escape"),
         ("[\\R]", "bad escape"),
@@ -319,11 +340,24 @@ def test_unknown_pcre_special() -> None:
         resolve_property("pcre=Foo", "16.0.0")
 
 
+def test_binary_properties_pcre_version_only() -> None:
+    """Binary properties and Bidi_Class have tables in PCRE2's version only."""
+    assert resolve_property("bin=Bidi_Control", "16.0.0")[0] == (0x61C, 0x61C)
+    with pytest.raises(ValueError, match="unknown Unicode property name: bin="):
+        resolve_property("bin=Bidi_Control", "15.1.0")
+    with pytest.raises(ValueError, match="unknown Unicode property name: bc="):
+        resolve_property("bc=AL", "15.1.0")
+
+
 @pytest.mark.parametrize(
-    "pattern", ["\\p{sc=Greek}", "\\p{scx=Han}", "\\p{sc=Unknown}", "\\p{Xan}", "\\p{pcre=Xan}"]
+    "pattern",
+    [
+        "\\p{sc=Greek}", "\\p{scx=Han}", "\\p{sc=Unknown}", "\\p{Xan}", "\\p{pcre=Xan}",
+        "\\p{Alpha}", "\\p{bin=Alphabetic}", "\\p{bc=AL}",
+    ],
 )
 def test_re2_script_keys(pattern: str) -> None:
-    """re2 has no "sc=" / "scx=" names and no Xan."""
+    """re2 has no "sc=" / "scx=" names, no Xan and no binary properties."""
     with pytest.raises(PatternError, match="unknown Unicode property name"):
         generate(pattern)
 
