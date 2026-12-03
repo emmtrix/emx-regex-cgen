@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from emx_regex_cgen import PatternError, generate
-from emx_regex_cgen.unicode_data import resolve_property
+from emx_regex_cgen.unicode_data import _pcre_binary_names, _pcre_names, resolve_property
 from tests._support import build_matcher, run_matcher
 from tests.test_scan import _build, _matches
 
@@ -347,6 +347,14 @@ def test_binary_properties_pcre_version_only() -> None:
         resolve_property("bin=Bidi_Control", "15.1.0")
     with pytest.raises(ValueError, match="unknown Unicode property name: bc="):
         resolve_property("bc=AL", "15.1.0")
+
+
+def test_binary_property_names_are_unique() -> None:
+    """A bare binary property name is not also a category or a script name
+    (pcre_property_name tries those first)."""
+    general, scripts = _pcre_names()
+    binary, _ = _pcre_binary_names()
+    assert not set(binary) & (set(general) | set(scripts))
 
 
 @pytest.mark.parametrize(

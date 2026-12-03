@@ -178,6 +178,7 @@ def bidi_classes(text: str, aliases: dict[str, str]) -> dict[str, list[tuple[int
         value = aliases.get(value, value)
         for cp in range(int(lo, 16), int(hi or lo, 16) + 1):
             bc[cp] = value
+    assert "" not in bc, f"no Bidi_Class for U+{bc.index(''):04X}"
     out: dict[str, list[tuple[int, int]]] = {}
     for cp, value in enumerate(bc):
         out.setdefault(value, []).append((cp, cp))
