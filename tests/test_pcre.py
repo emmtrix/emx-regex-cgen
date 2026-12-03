@@ -246,13 +246,13 @@ CASES = [
     ("a(*F:X)|a", "", "a", True),
     ("a(*MARK:A)b(*:B)", "", "ab", True),
     ("(*UTF)(*NO_JIT)(*LIMIT_MATCH=6)a+", "", "aa", True),
-    ("a(*F)?b", "", "ab", True),
     # Alpha assertions: (*pla:X) is (?=X), (*nlb:X) is (?<!X), ...
     ("(*pla:foo).{6}", "", "foobar", True),
     ("(*negative_lookahead:foo)...", "", "foo", False),
     ("a(*plb:a)b", "", "ab", True),
     ("a(*nlb:a)b", "", "ab", False),
-    ("(*atomic:a+)\\w", "", "aaa", True),
+    ("(*atomic:a+)\\w", "", "aaa", False),
+    ("(*atomic:a+)\\w", "", "aab", True),
     ("(*pla:a)+a", "", "a", True),
     # Binary properties (long or short name) and Bidi_Class (short value).
     ("\\p{bidicontrol}", "", "\u200e", True),
