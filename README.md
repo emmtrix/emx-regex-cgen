@@ -514,7 +514,10 @@ starts from the re2 syntax and differs in:
   match its Script only.  `Common` and `Inherited` keep the code points
   of that Script.  Under `i`, `Lu`, `Ll` and `Lt` are `L&` and no other
   property is case-folded (`(?i)\p{Greek}` does not match U+00B5).
-  Other properties (binary, `Bidi_Class`, `Xan`, …) raise `PatternError`.
+  PCRE2's own `Xan` (letter or number), `Xsp` / `Xps` (`Z`, `\t`–`\r`,
+  U+0085, U+180E), `Xwd` (`Xan`, `Mn`, `Pc`) and `Xuc` (`$`, `@`, `` ` ``,
+  U+00A0 on) are supported.  Other properties (binary, `Bidi_Class`, …)
+  raise `PatternError`.
 
 ### Scan mode
 

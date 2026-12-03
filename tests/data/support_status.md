@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1477 | 3457 | 42.7 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1570 | 3457 | 45.4 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1980)
+### Not supported (1887)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -47,17 +47,12 @@ lists each one.
 | `error: unknown extension ?C` | 60 | `(?C1)b`, `\w+(?C1)`, `abc(?C)def`, `abc(?C)de(?C1)f`, `(?C1)\dabc(?C2)def`, `(abc)(?C)de(?C1)f`, `(?C0)(abc(?C1))*`, `(\d{3}(?C))*`, `((xyz)(?C)p\|(?C1)xyzabc)`, `(X)((xyz)(?C)p\|(?C1)xyzabc)`, … |
 | `error: bad escape \K` | 27 | `(foo)\Kbar`, `(foo)(\Kbar\|baz)`, `(foo\Kbar)baz`, `abc\K\|def\K`, `ab\Kc\|de\Kf`, `^abc\K`, `(a\Kb)`, `^a\Kcz\|ac`, `(?:a\Kb)*+`, `(?:a\Kb)*`, … |
 | `error: bad escape \R` | 27 | `\s*\R`, `\S*\R`, `X\h*\R`, `X\H*\R`, `X\H+\R`, `X\H++\R`, `(\R*)(.)`, `(\R)*(.)`, `^\R`, `^\R{2,3}x`, … |
-| `error: unknown Unicode property name: 'Xuc'` | 25 | `^\p{Xuc}`, `^\p{Xuc}+`, `^\p{Xuc}+?`, `^\p{Xuc}+?\*`, `^\p{Xuc}++`, `^\p{Xuc}{3,5}`, `^\p{Xuc}{3,5}?`, `^[\p{Xuc}]`, `^[\p{Xuc}]+`, `^\P{Xuc}`, … |
 | `error: unknown extension ?\|` | 23 | `(?\|(abc)\|(xyz))\1`, `(?\|(abc)\|(xyz))(?1)`, `^(?\|(abc)\|(def))\1`, `^(?\|(abc)\|(def))(?1)`, `(?\|(\k'Pm')\|(?'Pm'))`, `(?\|(aaa)\|(b))\g{1}`, `(?\|(aaa)\|(b))(?1)`, `(?\|(aaa)\|(b))`, `(?\|(?'a'aaa)\|(?'a'b))\k'a'`, `(?\|(?'a'aaa)\|(?'a'b))(?'a'cccc)\k'a'`, … |
 | `error: bad escape \g` | 21 | `^[\g<a>]+`, `^[\ga]+`, `(?<A>tom\|bon)-\g{A}`, `(^(a\|b\g{-1}))`, `^(a.)\g-1Z`, `^(a.)\g{-1}Z`, `(A)(\g{ -2 }B)`, `(a)\g{ 1 }`, `^(?<name>a\|b\g<name>c)`, `^(?<name>a\|b\g'name'c)`, … |
 | `mismatch: 1 of 1 subjects differ` | 21 | `<(?:[a b])>`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, `^[[:print:]]+$`, … |
 | `error: bad escape \Z` | 20 | `\Aabc\Z`, `\A(.)*\Z`, `a\Z`, `b\Z`, `\Z`, `ab\Z`, `abc\Z`, `a\d\Z` |
-| `error: unknown Unicode property name: 'Xwd'` | 18 | `^\p{Xwd}`, `^\p{Xwd}+`, `^\p{Xwd}+?`, `^\p{Xwd}*`, `^\p{Xwd}{2,9}`, `^\p{Xwd}{2,9}?`, `^[\p{Xwd}]`, `^[\p{Xwd}]+`, `^[\P{Xwd}]+`, `^[\p{^Xwd}]+`, … |
 | `error: possessive quantifier is only supported of a group whose matches have one length` | 17 | `^(?:a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")++\")++`, … |
-| `error: unknown Unicode property name: 'Xan'` | 17 | `^\p{Xan}`, `^\p{Xan}+`, `^\p{Xan}+?`, `^\p{Xan}*`, `^\p{Xan}{2,9}`, `^\p{Xan}{2,9}?`, `^[\p{Xan}]`, `^[\p{Xan}]+`, `^X\p{Xan}+?`, `^X\p{Xan}{1,3}?Z`, … |
-| `error: unknown Unicode property name: 'Xsp'` | 17 | `^>\p{Xsp}`, `^>\p{Xsp}+`, `^>\p{Xsp}+?`, `^>\p{Xsp}*`, `^>\p{Xsp}{2,9}`, `^>\p{Xsp}{2,9}?`, `^>[\p{Xsp}]`, `^>[\p{Xsp}]+`, `^X\p{Xsp}{1,3}?Z`, `^X\P{Xsp}{1,3}?Z`, … |
 | `error: unknown extension ?&` | 17 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<byte>2[0-4]\d\|25[0-5]\|…`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `^(?&t)(?(DEFINE)(?<t>a\Kb))$`, `(?&t)(?#()(?(DEFINE)(?<t>a))`, `^(?&t)*+(?(DEFINE)(?<t>a))\w$`, `^(?&t)*(?(DEFINE)(?<t>a))\w$`, `(?&word)*  (?(DEFINE) (?<word> \w+ ) )  \.`, `(?&word)*  \. (?<word> \w+ )`, `^\W*(?:(?<one>(?<two>.)\W*(?&one)\W*\k<two>\|)\|(?<three>(?<fo…`, … |
-| `error: unknown Unicode property name: 'Xps'` | 16 | `^>\p{Xps}`, `^>\p{Xps}+`, `^>\p{Xps}+?`, `^>\p{Xps}*`, `^>\p{Xps}{2,9}`, `^>\p{Xps}{2,9}?`, `^>[\p{Xps}]`, `^>[\p{Xps}]+` |
 | `error: unknown Unicode property name: 'bidicontrol'` | 16 | `\p{bidicontrol}+`, `[\p{bidicontrol}]+`, `[\p{bidicontrol}]+?`, `[\p{bidicontrol}]++`, `[\p{bidicontrol}<>]+`, `\P{bidicontrol}+`, `\p{^bidicontrol}+`, `\p{bidicontrol}+?`, `\p{bidicontrol}++` |
 | `error: unknown extension ?R` | 16 | `\w(?R)*\w`, `(?!\w)(?R)`, `(?=\w)(?R)`, `(a+\|(?R)b)`, `x(ab\|(bc\|(de\|(?R))))`, `[^()]*(?:\((?R)\)[^()]*)*`, `[^()]*(?:\((?R)\))*[^()]*`, `(?:\((?R)\))*[^()]*`, `(?:\((?R)\))\|[^()]*`, `\( (?: [^()]* \| (?R) )* \)`, … |
 | `error: unknown extension ?a` | 16 | `\d(?aD)\d(?-aD)\d`, `\d(?a)\d(?-a)\d`, `>\s(?aS)\s(?-aS)\s<`, `>\s(?a)\s(?-a)\s<`, `\w(?aW)\w(?-aW)\w`, `\w(?a)\w(?-a)\w`, `(?aP)[[:alnum:]]+`, `(?aP)[[:alnum:]\d]+` |
