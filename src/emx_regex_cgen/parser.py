@@ -2131,8 +2131,9 @@ class _Parser:
     # -- quantifiers ---------------------------------------------------------
 
     def _quantifier(self):
-        """Parse a quantifier: ``(REPEAT, min, max, lazy)``, Oniguruma's
-        ``(_POSSESSIVE, min, max, position)`` or ``None``."""
+        """Parse a quantifier: ``(REPEAT, min, max, lazy)``, a possessive
+        ``(_POSSESSIVE, min, max, position)`` (Oniguruma and PCRE) or
+        ``None``."""
         ch = self._peek()
         if ch is not None and ch in "*+?":
             pos = self.pos
