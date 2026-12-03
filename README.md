@@ -594,7 +594,10 @@ starts from the re2 syntax and differs in:
   `(*NO_AUTO_POSSESS)`, `(*NO_DOTSTAR_ANCHOR)` and the limits
   `(*LIMIT_…=n)` of PCRE2's backtracking matcher: the generated matcher
   needs none and answers where PCRE2 would stop with a limit error (as
-  with PCRE2's default limits).  Other verbs (`(*THEN)`, `(*SKIP)`,
+  with PCRE2's default limits).  `(*NOTEMPTY)` and
+  `(*NOTEMPTY_ATSTART)` reject the empty match, which in a full match
+  is the empty input; they are errors in `scan` mode, and `(*NOTEMPTY)`
+  with `\K`.  Other verbs (`(*THEN)`, `(*SKIP)`,
   `(*ACCEPT)`, …) raise `PatternError`
   ([syntax\_pcre\_verbs.c](tests/golden/syntax_pcre_verbs.c)).
 - **Newline conventions** — at the start, `(*LF)` (the default), `(*CR)`,

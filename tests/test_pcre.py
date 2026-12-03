@@ -410,6 +410,15 @@ CASES = [
     # (*UCP): \d, \s, \w, \b and the POSIX classes are Unicode; (?a..)
     # keeps some ASCII: aD \d, aS \s, aW \w and \b, aP POSIX, aT [:digit:].
     ("(*UCP)\\d", "", "\u0663", True),
+    # (*NOTEMPTY) and (*NOTEMPTY_ATSTART): a full match of the empty input
+    # is the only empty one.
+    ("(*NOTEMPTY)a*?b*?", "", "", False),
+    ("(*NOTEMPTY)a*?b*?", "", "ab", True),
+    ("(*NOTEMPTY_ATSTART)a*", "", "", False),
+    ("(*NOTEMPTY_ATSTART)a*", "", "aa", True),
+    ("(*NOTEMPTY_ATSTART)a\\K", "", "a", True),
+    ("(*UTF)(*NOTEMPTY)", "", "", False),
+    ("(*NOTEMPTY)(?=a)a*", "", "a", True),
     # Newline conventions: what ".", "\N", "^", "$" and "\Z" see as a newline.
     ("(*CR)a.b", "", "a\rb", False),
     ("(*CR)a.b", "", "a\nb", True),
@@ -813,6 +822,22 @@ def test_crlf_newline_in_search(newline: str) -> None:
     with pytest.raises(PatternError, match=f"newline \\(\\*{newline}\\) is not supported"):
         generate(f"(*{newline})a", syntax="pcre", scan=True)
     generate(f"(*{newline})(*LF)a", syntax="pcre", scan=True)  # the last one wins
+
+
+@pytest.mark.parametrize("option", ["NOTEMPTY", "NOTEMPTY_ATSTART"])
+def test_not_empty_in_search(option: str) -> None:
+    """A search with (*NOTEMPTY) skips empty matches (not modelled)."""
+    with pytest.raises(PatternError, match=f"\\(\\*{option}\\) is not supported in a search"):
+        generate(f"(*{option})a*", syntax="pcre", scan=True)
+
+
+def test_keep_with_not_empty() -> None:
+    """With (*NOTEMPTY) the part after the last ``\\K`` must not be empty."""
+    with pytest.raises(PatternError, match="\\\\K is not supported with \\(\\*NOTEMPTY\\)"):
+        generate("(*NOTEMPTY)a\\K", syntax="pcre")
+    for pattern in ("(*NOTEMPTY)(*NOTEMPTY_ATSTART)a\\K", "(*NOTEMPTY_ATSTART)(*NOTEMPTY)a\\K"):
+        with pytest.raises(PatternError, match="is not supported with"):
+            generate(pattern, syntax="pcre")
 
 
 def test_group_condition_after_reordered_repeat_in_search() -> None:
