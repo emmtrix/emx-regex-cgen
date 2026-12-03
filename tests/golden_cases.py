@@ -76,6 +76,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("syntax_possessive.c",    r"\d++[^x]{1,3}+",        {"syntax": "pcre"}),
     ("syntax_pcre_script.c",   r"\p{Grek}\p{sc=Greek}",  {"syntax": "pcre"}),
     ("syntax_pcre_xwd.c",      r"\p{Xwd}+\p{Xsp}",       {"syntax": "pcre"}),
+    ("syntax_pcre_atomic.c",   r"(?>a+|ab)c",            {"syntax": "pcre"}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),
     ("char_class_bitnfa.c",           r"[a-z0-9_]+",            {"engine": "bitnfa"}),

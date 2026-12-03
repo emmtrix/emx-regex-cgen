@@ -787,7 +787,7 @@ class _Parser:
                 self._advance()
                 return self._lookahead(ch == "!", start_pos)
 
-            if ch == ">" and self._onig:
+            if ch == ">" and (self._onig or self._pcre):
                 self._advance()
                 return self._atomic(start_pos)
 
@@ -863,6 +863,8 @@ class _Parser:
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
+        if self._pcre:
+            return self._pcre_atomic(items, start_pos)
         if _char_width(items, ignorecase) is not None:
             return self._capture(items)
         one = items
@@ -889,6 +891,64 @@ class _Parser:
             "or of one repeated character",
             start_pos,
         )
+
+    def _pcre_atomic(self, items: list, start_pos: int) -> list:
+        """PCRE's atomic group ``(?>X)``: the first match of X, where that
+        needs no backtracking control (PCRE2 has no folds to several
+        characters):
+
+        * all matches of X have one length: ``(?:X)``;
+        * a greedy repeat of a group of one length: the possessive repeat
+          (:meth:`_possessive`);
+        * a lazy repeat of a group of one length, or with minimum 0: its
+          first match, ``X{lo}``;
+        * alternatives, each of them one of these: the first that matches,
+          ``(?>A|B)`` is ``(?>A)|(?!A)(?>B)``.
+        """
+        lowered = self._first_match(items, start_pos)
+        if lowered is None:
+            raise self._error(
+                "atomic group is only supported of matches of one length, of a "
+                "repeat of one length or of alternatives of these",
+                start_pos,
+            )
+        return lowered
+
+    def _first_match(self, items: list, pos: int) -> list | None:
+        """The first match of *items* as :meth:`_pcre_atomic` lowers it,
+        or None."""
+        def fixed(sub: list) -> bool:
+            return _char_width(sub, False, multi_folds=False) is not None
+
+        if fixed(items):
+            return items
+        one = items
+        while len(one) == 1 and one[0][0] is FLAGS and one[0][1][:2] == (0, 0):
+            one = one[0][1][2]
+        if len(one) != 1:
+            return None
+        op, val = one[0]
+        if op is REPEAT:
+            lo, hi, body, lazy = val
+            if lazy and (fixed(body) or lo == 0):
+                return [(REPEAT, (lo, lo, body, False))] if lo else []
+            if not lazy and fixed(body):
+                return self._possessive(lo, hi, body, pos)
+        if op is BRANCH:
+            branches = val[1]
+            firsts = [self._first_match(b, pos) for b in branches]
+            if any(f is None for f in firsts):
+                return None
+            if any(_has_start_anchor(b) for b in branches[:-1]):
+                raise self._error(
+                    "start anchor or word boundary inside an atomic group is not supported",
+                    pos,
+                )
+            return [(BRANCH, (None, [
+                [*((LOOKAHEAD, (True, prev)) for prev in branches[:i]), *first]
+                for i, first in enumerate(firsts)
+            ]))]
+        return None
 
     def _lookbehind(self, negate: bool, start_pos: int):
         """Parse the body of Oniguruma's ``(?<=...)`` / ``(?<!...)``.

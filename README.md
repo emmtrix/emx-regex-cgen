@@ -500,6 +500,14 @@ starts from the re2 syntax and differs in:
   look-ahead (`x*+` is `x*(?!x)`, `x{1,3}+` is `(?:x{3}|x{1,2}(?!x))`).
   Others (`(a|bc)++`), and a start anchor or `\b` inside the repeat,
   raise `PatternError`.
+- **Atomic groups** — `(?>X)` keeps the first match of *X*
+  ([syntax\_pcre\_atomic.c](tests/golden/syntax_pcre_atomic.c)).  It is
+  supported when all matches of *X* have one length (`(?:X)`), for a
+  greedy repeat of such a group (the possessive repeat: `(?>x+)` is
+  `x++`), for a lazy one (`(?>x{2,5}?)` is `x{2}`; with minimum 0 any
+  group matches the empty string) and for alternatives of these, the
+  first that matches (`(?>A|B)` is `(?>A)|(?!A)(?>B)`: `(?>a+|b+)`).
+  Others (`(?>.*a)`, `(?>a+b)`) raise `PatternError`.
 - **Flag `x`** — extended mode, as inline `(?x)`: white space
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between
