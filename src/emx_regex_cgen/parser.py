@@ -404,6 +404,32 @@ def _pcre_end() -> tuple:
     return (LOOKAHEAD, (False, [*newline, (AT, AT_END_STRING)]))
 
 
+def _zero_width(node: tuple) -> bool:
+    """Whether *node* is an assertion: an anchor, a look-around, or a
+    group or alternatives of assertions."""
+    op, val = node
+    if op in (AT, LOOKAHEAD, LOOKBEHIND):
+        return True
+    if op is FLAGS:
+        return all(_zero_width(n) for n in val[2])
+    if op is BRANCH:
+        return all(_zero_width(n) for alt in val[1] for n in alt)
+    return False
+
+
+def _one_character(node: tuple) -> bool:
+    """Whether *node* matches exactly one character: a character, a class,
+    ``.``, or a group or alternatives of these (``a|[bc]``)."""
+    op, val = node
+    if op in (LITERAL, IN, ANY):
+        return True
+    if op is FLAGS:
+        return len(val[2]) == 1 and _one_character(val[2][0])
+    if op is BRANCH:
+        return all(len(alt) == 1 and _one_character(alt[0]) for alt in val[1])
+    return False
+
+
 def _pcre_class(ch: str, unicode_classes: bool) -> tuple | None:
     """PCRE's ``\\s``, ``\\h``, ``\\v`` (*ch* lower case) or their
     complements (upper case) as an ``IN`` node, or ``None`` (also for
@@ -1011,9 +1037,12 @@ class _Parser:
     def _lookbehind(self, negate: bool, start_pos: int):
         """Parse the body of ``(?<=...)`` / ``(?<!...)`` (Oniguruma, PCRE).
 
-        Only one character or one anchor is supported.  A look-behind of an
-        anchor is the anchor itself, and ``(?<!\\b)`` is ``\\B``.  In PCRE an
-        empty look-behind always holds, a negative one never.
+        Only one character (also alternatives of one character each) or
+        one anchor is supported.  A look-behind of an anchor is the anchor
+        itself, and ``(?<!\\b)`` is ``\\B``.  In PCRE an empty look-behind
+        always holds, a negative one never; ``(?<=X)`` of another assertion
+        *X* (``$``, ``\\Z``, multi-line ``^``) is *X*, ``(?<!X)`` is
+        ``(?!X)``.
         """
         items = self._regex()
         if self._peek() != ")":
@@ -1023,7 +1052,7 @@ class _Parser:
         while len(one) == 1 and one[0][0] is FLAGS:  # "\p{L}", a capture
             one = one[0][1][2]
         if self._pcre and not one:  # "(?<=)" always holds, "(?<!)" never
-            return (IN, []) if negate else []
+            return (LOOKAHEAD, (True, [])) if negate else []
         if len(one) == 1 and one[0][0] is AT:
             anchor = one[0][1]
             if not negate:
@@ -1031,7 +1060,18 @@ class _Parser:
             if anchor in _NEGATED_BOUNDARY:
                 return (AT, _NEGATED_BOUNDARY[anchor])
             return (LOOKBEHIND, (True, one))
-        if not (len(one) == 1 and one[0][0] in (LITERAL, IN, ANY)):
+        if self._pcre and all(_zero_width(node) for node in one):
+            # An assertion X looks at this position: "(?<=X)" is X, and
+            # "(?<!X)" is "(?!X)" (as a look-ahead, without a start anchor).
+            if not negate:
+                return items
+            if _has_start_anchor(items):
+                raise self._error(
+                    "start anchor or word boundary inside look-ahead is not supported",
+                    start_pos,
+                )
+            return (LOOKAHEAD, (True, items))
+        if not (len(one) == 1 and _one_character(one[0])):
             raise self._error(
                 "look-behind is only supported of one character or anchor", start_pos
             )

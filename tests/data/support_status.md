@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1874 | 3457 | 54.2 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1880 | 3457 | 54.3 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,13 +32,13 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1583)
+### Not supported (1577)
 
 | Reason | Count | Patterns |
 |---|---:|---|
 | `error: nothing to repeat` | 442 | `^a+(*FAIL)`, `a+b?c+(*FAIL)`, `a+b?(*PRUNE)c+(*FAIL)`, `a+b?(*COMMIT)c+(*FAIL)`, `a+b?(*SKIP)c+(*FAIL)`, `^(?:aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `^(aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `a+b?(*THEN)c+(*FAIL)`, `(A (A\|B(*ACCEPT)\|C) D)(E)`, `^(?=a(*SKIP)b\|ac)`, … |
 | `error: unknown extension ?(` | 197 | `(?:(a)\|b)(?(1)A\|B)`, `^(a)?(?(1)a\|b)+$`, `^(?(?=abc)\w{3}:\|\d\d)`, `^(?(?!abc)\d\d\|\w{3}:)$`, `(?(?<=foo)bar\|cat)`, `(?(?<!foo)cat\|bar)`, `( \( )? [^()]+ (?(1) \) \|) `, `( \( )? [^()]+ (?(1) \) ) `, `^(?(2)a\|(1)(2))+$`, `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}  \|  \d{2}-\d{2}-\d{…`, … |
-| `error: look-behind is only supported of one character or anchor` | 137 | `(?<!bar)foo`, `\w{3}(?<!bar)foo`, `(?<=(foo)a)bar`, `(?<=a(?i)b)(\w\w)c`, `(?<=(foo))bar\1`, `(?<=foo\n)^bar`, `(?<=(?<!foo)bar)baz`, `(?<!(c\|d))[ab]`, `(?<!cd)[ab]`, `$(?<=^(a))`, … |
+| `error: look-behind is only supported of one character or anchor` | 131 | `(?<!bar)foo`, `\w{3}(?<!bar)foo`, `(?<=(foo)a)bar`, `(?<=a(?i)b)(\w\w)c`, `(?<=(foo))bar\1`, `(?<=foo\n)^bar`, `(?<=(?<!foo)bar)baz`, `(?<!cd)[ab]`, `$(?<=^(a))`, `(?>.*)(?<=(abcd\|wxyz))`, … |
 | `error: bad escape \1` | 122 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
 | `error: unknown extension ?1` | 89 | `^(?=(?1))?[az]([abc])d`, `(?\|(abc)\|(xyz))(?1)`, `(a(b)\|(c))(?1)`, `(?1)(a(b)\|(c))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(?:((.)(?1)\2\|)\|((.)(?3)\4\|.))$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `^\W*+(?:((.)\W*+(?1)\W*+\2\|)\|((.)\W*+(?3)\W*+\4\|\W*+.\W*+))\…`, … |
 | `error: unknown extension ?[` | 72 | `(?[\n])`, `^(?[\x61])b`, `^(?[\x61])+b`, `(?[ [[:graph:]] ])`, `(?[ [:graph:] ])`, `(?[ [[:graph:]\x02] ])`, `(?[\E\n])`, `(?[\n \Q\E])`, `(?[ ( \x02 + [:graph:] ) \| [ \x02 [:graph:] ] ])`, `(?[ \d ])`, … |
