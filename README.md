@@ -557,6 +557,14 @@ starts from the re2 syntax and differs in:
   and `(*atomic:X)` `(?>X)`, with their limits.  Non-atomic assertions
   (`(*napla:`), script runs (`(*sr:`) and `(*scan_substring:` raise
   `PatternError`.
+- **Conditional groups** — `(?(C)Y|N)` (`N` may be left out) with a
+  look-around condition (`(?=X)`, `(?!X)`, `(?<=X)`, `(?<!X)` or an alpha
+  assertion, maybe after a callout) is `(?=X)Y|(?!X)N`: exactly one of
+  the two holds.  `(?(VERSION>=10.4)Y|N)` and `(?(VERSION=n.m)…)` are
+  decided against PCRE2 10.46 (`10.4` is `10.40`).  A group number or
+  name, `R` or `DEFINE` as condition, and a third branch raise
+  `PatternError`
+  ([syntax\_pcre\_conditional.c](tests/golden/syntax_pcre_conditional.c)).
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
   (a `\` escapes nothing there); a quantifier after it repeats the item
   before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to

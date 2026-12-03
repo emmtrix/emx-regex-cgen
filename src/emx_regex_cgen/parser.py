@@ -474,6 +474,10 @@ _PCRE_ALPHA_GROUPS = {
     "nlb": ("behind", True), "negative_lookbehind": ("behind", True),
     "atomic": ("atomic", False),
 }
+# PCRE2's version, for "(?(VERSION>=10.4)...)": the corpus oracle's.
+_PCRE_VERSION = (10, 46)
+# The condition "VERSION>=n.m)" / "VERSION=n.m)" (at most two decimals).
+_PCRE_VERSION_COND = _re.compile(r"VERSION(>?=)(\d+)(?:\.(\d\d?))?\)")
 # The start of PCRE's "\N{U+hh}" (blanks allowed inside the braces).
 _PCRE_CODE_POINT = _re.compile(r"\{[ \t]*U\+")
 
@@ -622,7 +626,7 @@ class _Parser:
 
     # -- grammar -------------------------------------------------------------
 
-    def _regex(self, branch_reset: bool = False) -> list:
+    def _regex(self, branch_reset: bool = False, split: bool = False) -> list:
         """``regex → branch ('|' branch)*``
 
         An inline ``(?flags)`` directive applies up to the end of the
@@ -649,6 +653,8 @@ class _Parser:
             branches.append(branch)
         self.flags = entry_flags
         self._ncaptures = max(last_capture, self._ncaptures)
+        if split:  # the alternatives themselves
+            return branches
         if len(branches) == 1:
             return branches[0]
         return [(BRANCH, (None, branches))]
@@ -913,6 +919,9 @@ class _Parser:
                 # "(?)" is an empty flag group in re2.
                 self._advance()
                 return _FlagDirective(0, 0)
+
+            if ch == "(" and self._pcre:
+                return self._conditional(start_pos)
 
             # Unknown extension — e.g. ``(?<...)``, ``(?U)``
             raise self._error(
@@ -1206,6 +1215,85 @@ class _Parser:
         (a verb ``(*NAME)`` / ``(*NAME:arg)``)."""
         match = _PCRE_ALPHA.match(self.source, pos)
         return match.group(1) if match else None
+
+    def _conditional(self, start_pos: int) -> list:
+        """PCRE's conditional group ``(?(C)Y|N)`` (``N`` may be left out:
+        empty), the ``(`` of the condition *C* at :attr:`pos`.
+
+        Supported conditions are a look-around assertion (also an alpha
+        assertion ``(*pla:...)``, maybe after a callout): the group is
+        ``C Y | C' N`` with *C'* the negated assertion, of which exactly one
+        holds; and ``VERSION>=n.m`` / ``VERSION=n.m``, decided against
+        :data:`_PCRE_VERSION` (``n.4`` is ``n.40``).  A group number or
+        name, ``R`` or ``DEFINE`` raises :class:`PatternError`.
+        """
+        src = self.source
+        cond_pos = self.pos
+        if src.startswith("(VERSION", cond_pos):
+            match = _PCRE_VERSION_COND.match(src, cond_pos + 1)
+            if match is None:
+                raise self._error("bad (?(VERSION...) condition", cond_pos)
+            op, major, minor = match.groups()
+            minor = minor or "0"
+            version = (int(major), int(minor) * (10 if len(minor) == 1 else 1))
+            holds = _PCRE_VERSION >= version if op == ">=" else _PCRE_VERSION == version
+            self.pos = match.end()
+            yes, no = self._conditional_branches(start_pos)
+            return yes if holds else no
+        if src.startswith("(?C", cond_pos):
+            # A callout before the assertion: it only calls the application.
+            self.pos = cond_pos + 3
+            self._callout(cond_pos)
+            cond_pos = self.pos
+        opener = self._condition_assertion(cond_pos)
+        if opener is None:
+            raise self._error(
+                "conditional group is only supported with a look-around or VERSION condition",
+                start_pos,
+            )
+        kind, negate, body_pos = opener
+        # Parse the assertion twice, as is and negated; the second parse
+        # starts from the same state (group numbers and names).
+        ncaptures, named = self._ncaptures, self._named
+        group_numbers = dict(self._group_numbers)
+        conditions = []
+        for flip in (False, True):
+            self._ncaptures, self._named = ncaptures, named
+            self._group_numbers = dict(group_numbers)
+            self.pos = body_pos
+            if kind == "ahead":
+                node = self._lookahead(negate ^ flip, cond_pos)
+            else:
+                node = self._lookbehind(negate ^ flip, cond_pos)
+            conditions.append(node if isinstance(node, list) else [node])
+        yes, no = self._conditional_branches(start_pos)
+        return [(BRANCH, (None, [conditions[0] + yes, conditions[1] + no]))]
+
+    def _condition_assertion(self, pos: int) -> tuple[str, bool, int] | None:
+        """The look-around that starts at *pos*: ``(kind, negate, start
+        of its body)`` with kind ``"ahead"`` or ``"behind"``, else None."""
+        src = self.source
+        for opener, kind, negate in (
+            ("(?=", "ahead", False), ("(?!", "ahead", True),
+            ("(?<=", "behind", False), ("(?<!", "behind", True),
+        ):
+            if src.startswith(opener, pos):
+                return kind, negate, pos + len(opener)
+        name = self._pcre_alpha_group(pos)
+        if name is not None and _PCRE_ALPHA_GROUPS.get(name, ("atomic",))[0] != "atomic":
+            kind, negate = _PCRE_ALPHA_GROUPS[name]
+            return kind, negate, pos + len(name) + 3
+        return None
+
+    def _conditional_branches(self, start_pos: int) -> tuple[list, list]:
+        """The yes and no branch of a conditional group, up to its ``)``."""
+        branches = self._regex(split=True)
+        if len(branches) > 2:
+            raise self._error("conditional group contains more than two branches", start_pos)
+        if self._peek() != ")":
+            raise self._error("missing ), unterminated subpattern", start_pos)
+        self._advance()
+        return branches[0], branches[1] if len(branches) == 2 else []
 
     def _pcre_alpha(self):
         """PCRE's alpha assertions: ``(*pla:X)`` / ``(*positive_lookahead:X)``
