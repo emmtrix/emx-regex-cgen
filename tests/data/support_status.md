@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2069 | 3457 | 59.8 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2073 | 3457 | 59.9 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1388)
+### Not supported (1384)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -63,10 +63,10 @@ lists each one.
 | `error: bad escape \3` | 8 | `^(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11*(\3\4)\1(?#)2$`, `((\3\|b)\2(a)x)+`, `((\3\|b)\2(a)){2,}`, `(\3)(\1)(a)` |
 | `error: bad escape \2` | 7 | `(([a-c])b*?\2)*`, `(([a-c])b*?\2){3}`, `(\2\|a)(\1)`, `(Z)(a)\2{1,2}?(?-i)\1X`, `(a)(b)(c)\2`, `(a)bc\|(a)(b)\2` |
 | `error: group (*napla:...) is not supported` | 7 | `\A(*napla:.*\b(\w++))(?>.*?\b\1\b){3}`, `(*napla:a\|(.)(*ACCEPT)zz)\1..`, `(*napla:a(*ACCEPT)zz\|(.))\1..`, `(*napla:a\|(*COMMIT)(.))\1\1`, `(*napla:a\|(.))\1\1`, `^(?\|(\*)(*napla:\S*_(\2?+.+))\|(\w)(?=\S*_(\2?+\1)))+_\2$`, `^(?\|(\*)(*napla:\S*_(\3?+.+))\|(\w)(?=\S*_((\2?+\1))))+_\2$` |
-| `mismatch: 1 of 2 subjects differ` | 7 | `<(?xxx:[a b])>`, `>\s+<`, `>[\s]+<`, `^[[:digit:]]+$` |
 | `mismatch: 2 of 2 subjects differ` | 7 | `^A\s+Z`, `^A[\s]+Z`, `>[[:space:]]+<` |
 | `error: unknown extension ?P=` | 6 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<…`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
 | `error: verb (*NUL) is not supported` | 6 | `(*NUL)^.*`, `(*NUL)^X\NY` |
+| `mismatch: 1 of 2 subjects differ` | 6 | `>\s+<`, `>[\s]+<`, `^[[:digit:]]+$` |
 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 5 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x…`, `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(       …`, `(\|]+){2,2452}` |
 | `error: bad escape \u` | 5 | `^a\u0041z`, `^a[m\u0041]z`, `^a\u041z`, `^\u{7a}`, `\u` |
 | `error: unknown extension ?2` | 5 | `(foo ( \( ((?:(?> [^()]+ )\|(?2))*) \) ) )`, `(a)(?2){2}(.)`, `(?2)[]a()b](abc)(xyz)`, `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b))`, `^(a(?2))(b)(?1)` |
@@ -81,7 +81,6 @@ lists each one.
 | `error: unknown extension ?( at position 113 (line 3, column 3)` | 3 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …`, `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
 | `error: unknown extension ?0` | 3 | `(?:b(?0)a\|a+)`, `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)`, `(?:\|(?0).)(?(R)\|\z)` |
 | `error: unknown extension ?7` | 3 | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b)\|(q)(r)(s))(c)(d)(Y)` |
-| `error: unknown extension ?J` | 3 | `(?J)^((?P<A>a1)\|(?P<A>a2)b)`, `^(?P<A>a) (?J:(?P<B>b)(?P<B>c)) (?P<C>d)`, `(?J)(?:(?<A>a)\|(?<A>b))` |
 | `mismatch: 2 of 5 subjects differ` | 3 | `^[[:punct:]]+$`, `^[[:^punct:]]+$`, `^[[:xdigit:]]+$` |
 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | 2 | ``\A\s*(a\|(?:[^`]{28500}){4})``, ``\A\s*((?:[^`]{28500}){4}\|a)`` |
 | `error: bad repetition operator` | 2 | `x(?U)a++b`, `(?U)xa++b` |
@@ -95,6 +94,7 @@ lists each one.
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
 | `error: bad escape \U` | 1 | `^a\U0041z` |
 | `error: bad escape \X at position 2 (line 1, column 3)` | 1 | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
+| `error: flag xx is not supported` | 1 | `<(?xxx:[a b])>` |
 | `error: group (*asr:...) is not supported` | 1 | `^(*asr:.*)` |
 | `error: group (*atomic_script_run:...) is not supported` | 1 | `^(*atomic_script_run:.{4}\|..)` |
 | `error: group (*non_atomic_positive_lookahead:...) is not supported` | 1 | `(*non_atomic_positive_lookahead:ab)` |
@@ -111,7 +111,6 @@ lists each one.
 | `error: unknown extension ?5` | 1 | `^X(?5)(a)(?\|(b)\|(q))(c)(d)(Y)` |
 | `error: unknown extension ?6` | 1 | `^([a-z]++)(?:((?6))\|((?7))\|((?8))\|(#))(?(DEFINE)((*scs:(1)ab…` |
 | `error: unknown extension ?R at position 162 (line 5, column 4)` | 1 | `\(             # ( at start<U+000A>  (?:           # Non-capturing …` |
-| `error: unknown extension ?^` | 1 | `(?i)A(?^)B(?^x:C D)(?^i)e f` |
 | `error: verb (*ACCEPT) is not supported at position 17 (line 2, column 13)` | 1 | `^(?:<U+000A>(?:A\| (?:B\|B(*ACCEPT)) (?<=(.)) D)<U+000A>(Z)<U+000A>)+$` |
 | `error: verb (*ANY) is not supported` | 1 | `(*ANY).*` |
 | `error: verb (*ANYCRLF) is not supported` | 1 | `(*ANYCRLF).*` |
