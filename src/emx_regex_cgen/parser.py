@@ -317,6 +317,11 @@ _BACKREF_UNSUPPORTED = (
 _MAX_BACKREF_CHARS = 64
 # Alternatives all back-referenced groups together may expand to.
 _MAX_BACKREF_EXPANSION = 4096
+# PCRE's subroutine calls "(?1)", "(?&name)", "\\g<1>": at most this many
+# characters of group content are parsed again for all calls together.
+_MAX_CALL_EXPANSION = 100_000
+# A PCRE subroutine call: "(?n)", "(?+n)", "(?-n)" (after "(?").
+_PCRE_CALL_NUMBER = _re.compile(r"[+-]?\d+\)")
 
 
 def _char_set(items: list) -> set[int] | None:
@@ -625,6 +630,17 @@ class _Parser:
         self._cc_quoted = False  # PCRE: inside "\Q...\E" in a class
         self._group_numbers: dict[int, str] = {}  # PCRE: number -> name
         self._lookaround = 0  # PCRE: depth of look-around bodies (for \K)
+        # PCRE subroutine calls: the first group of each number (where its
+        # content starts and the flags there), the groups being parsed, the
+        # calls (number or name, position) and the groups of the first pass
+        # (whose calls parse nothing: later groups are not known yet).
+        self._group_starts: dict[int, tuple[int, int]] = {}
+        self._group_ends: dict[int, int] = {}
+        self._open_groups: list[int] = []
+        self._calls: list[tuple[int | str, int]] = []
+        self._known: _Parser | None = None
+        self._expanded = 0
+        self._start_flags = flags
 
     # -- helpers -------------------------------------------------------------
 
@@ -662,9 +678,58 @@ class _Parser:
         result = self._regex()
         if not self._at_end:
             raise self._error("unbalanced parenthesis")
+        if self._calls and self._known is None:
+            for target, pos in self._calls:
+                self._call_number(target, pos)  # checks that the group exists
+            second = _Parser(self.source, self._start_flags)
+            second._known = self
+            return second.parse()
         if self._backrefs:
             result = self._resolve_backrefs(result)
         return result
+
+    def _call_number(self, target: int | str, pos: int) -> int:
+        """The group number a subroutine call of *target* (a number, or a
+        name: its first group) calls, from the groups of the first pass."""
+        known = self._known or self
+        if isinstance(target, str):
+            numbers = [n for n, name in known._group_numbers.items() if name == target]
+            if not numbers:
+                raise self._error("reference to non-existent subpattern", pos)
+            return min(numbers)
+        if target not in known._group_starts:
+            raise self._error("reference to non-existent subpattern", pos)
+        return target
+
+    def _subroutine_call(self, target: int | str, pos: int) -> list:
+        """PCRE's subroutine call of group *target* (a number or name) at
+        *pos*: the group's content, parsed again at the call under the
+        flags of the group (``(?i:(a))(?1)`` matches ``aA``).  A call of a
+        group that is open (recursion, ``(a(?1))``) raises PatternError.
+        In the first pass the call is empty; the second inlines it."""
+        if target == 0:
+            raise self._error("recursive subroutine call is not supported", pos)
+        if self._known is None:
+            self._calls.append((target, pos))
+            return []
+        number = self._call_number(target, pos)
+        if number in self._open_groups:
+            raise self._error("recursive subroutine call is not supported", pos)
+        start, flags = self._known._group_starts[number]
+        self._expanded += self._known._group_ends[number] - start
+        if self._expanded > _MAX_CALL_EXPANSION:
+            raise self._error("subroutine calls expand to a too long pattern", pos)
+        saved = (self.pos, self.flags, self._ncaptures, self._named, dict(self._group_numbers))
+        self.pos, self.flags = start, flags
+        self._ncaptures = number  # the content's groups are numbered from number + 1
+        self._open_groups.append(number)
+        try:
+            items = self._regex()
+        finally:
+            self._open_groups.pop()
+            self.pos, self.flags, self._ncaptures, self._named, self._group_numbers = saved
+        runtime = IGNORECASE | DOTALL
+        return [(FLAGS, (flags & runtime, runtime & ~flags, items))]
 
     def _resolve_backrefs(self, items: list) -> list:
         """Replace Oniguruma's back-references ``\\n``.
@@ -1000,6 +1065,13 @@ class _Parser:
                 self._advance()
                 return items  # inline the content
 
+            if self._pcre and _PCRE_CALL_NUMBER.match(self.source, self.pos):
+                return self._call_group(")", start_pos)
+
+            if ch == "&" and self._pcre:
+                self._advance()
+                return self._call_group(")", start_pos)
+
             if ch == "P" and not self._onig:
                 self._advance()
                 return self._named_group_P(start_pos)
@@ -1060,7 +1132,7 @@ class _Parser:
         self._ncaptures += 1
         number = self._ncaptures
         ignorecase = bool(self.flags & IGNORECASE)
-        items = self._regex()
+        items = self._group_content(number)
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
@@ -1068,6 +1140,45 @@ class _Parser:
         if self._onig:
             self._captures[number] = (node, ignorecase)
         return node
+
+    def _group_content(self, number: int) -> list:
+        """The content of capture group *number*, up to its ``)``; records
+        where it starts and ends, for subroutine calls of the group."""
+        self._group_starts.setdefault(number, (self.pos, self.flags))
+        self._open_groups.append(number)
+        items = self._regex()
+        self._open_groups.pop()
+        self._group_ends.setdefault(number, self.pos)
+        return items
+
+    def _call_target(self, text: str, pos: int) -> int | str:
+        """The group a subroutine call names by *text*: a number, relative
+        with a sign (``-1`` is the last group opened before the call, ``+1``
+        the next one), or a name."""
+        if match := _re.fullmatch(r"([+-]?)(\d+)", text):
+            sign, number = match.group(1), int(match.group(2))
+            if sign and number == 0:
+                raise self._error("a relative value of zero is not allowed", pos)
+            if sign == "-":
+                number = self._ncaptures + 1 - number
+                if number <= 0:
+                    raise self._error("reference to non-existent subpattern", pos)
+            elif sign == "+":
+                number += self._ncaptures
+            return number
+        if not _is_group_name(text) or text[0].isdigit():
+            raise self._error("subpattern name expected", pos)
+        return text
+
+    def _call_group(self, close: str, start_pos: int) -> list:
+        """A subroutine call up to *close* (``(?&name)``, ``\\g<1>``), the
+        name or number at :attr:`pos`."""
+        end = self.source.find(close, self.pos)
+        if end < 0:
+            raise self._error(f"missing {close}, unterminated name", self.pos)
+        target = self._call_target(self.source[self.pos : end], self.pos)
+        self.pos = end + 1
+        return self._subroutine_call(target, start_pos)
 
     def _capture(self, items: list):
         """The content of a capturing group.
@@ -1272,7 +1383,10 @@ class _Parser:
         return (LOOKBEHIND, (negate, items))
 
     def _named_group_P(self, start_pos: int):
-        """Parse ``(?P<name>...)``."""
+        """Parse ``(?P<name>...)`` and PCRE's call ``(?P>name)``."""
+        if self._peek() == ">" and self._pcre:
+            self._advance()
+            return self._call_group(")", start_pos)
         if self._peek() != "<":
             c = self._peek() or ""
             raise self._error(f"unknown extension ?P{c}", start_pos + 1)
@@ -1300,7 +1414,7 @@ class _Parser:
         self._named = True
         self._advance()  # consume '>'
 
-        items = self._regex()
+        items = self._group_content(self._ncaptures) if self._pcre else self._regex()
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
@@ -1361,6 +1475,15 @@ class _Parser:
         """
         src = self.source
         cond_pos = self.pos
+        if src.startswith("(DEFINE)", cond_pos):
+            # Groups for subroutine calls only: matches the empty string.
+            self.pos = cond_pos + len("(DEFINE)")
+            if len(self._regex(split=True)) > 1:
+                raise self._error("DEFINE subpattern contains more than one branch", start_pos)
+            if self._peek() != ")":
+                raise self._error("missing ), unterminated subpattern", start_pos)
+            self._advance()
+            return []
         if src.startswith(("(VERSION>", "(VERSION="), cond_pos):  # else a group name
             match = _PCRE_VERSION_COND.match(src, cond_pos + 1)
             if match is None:
@@ -2104,6 +2227,12 @@ class _Parser:
                 anything = (FLAGS, (DOTALL, 0, [(ANY, None)]))
                 branches = [[not_newline], [newline, anything]]
                 return (LOOKAHEAD, (True, [(BRANCH, (None, branches))]))
+
+        # PCRE's subroutine call "\g<1>", "\g'name'" ("\g1" and "\g{1}"
+        # are back-references).
+        if self._pcre and ch == "g" and self._peek() in ("<", "'"):
+            close = ">" if self._advance() == "<" else "'"
+            return self._call_group(close, esc_pos)
 
         # Oniguruma's back-reference: a single digit "\1" to "\9" (with
         # more digits it may be an octal escape).
