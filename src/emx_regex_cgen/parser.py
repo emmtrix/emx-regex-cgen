@@ -84,6 +84,7 @@ from .ast_nodes import (
     PatternError,
 )
 from .lowering import (
+    _MAX_BACKREF_CHARS,
     _char_set,
     _char_width,
     _Conditions,
@@ -249,7 +250,7 @@ class _FlagDirective:
 
 _BACKREF_UNSUPPORTED = (
     "back-reference is only supported after its group of one character "
-    "of at most 64 listed ones"
+    f"of at most {_MAX_BACKREF_CHARS} listed ones"
 )
 # Alternatives all back-referenced groups together may expand to.
 _MAX_BACKREF_EXPANSION = 4096

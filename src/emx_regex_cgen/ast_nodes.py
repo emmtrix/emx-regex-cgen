@@ -23,9 +23,9 @@ UNICODE_CLASSES = 16
 # (?U): quantifiers are lazy unless followed by "?" (parser only).
 UNGREEDY = 32
 # Oniguruma syntax, as Hugging Face tokenizers compile their regexes
-# (parser only; implies UNICODE_CLASSES).  See :func:`parse`.
+# (parser only; implies UNICODE_CLASSES).  See :func:`.parser.parse`.
 ONIGURUMA = 64
-# PCRE2 syntax (parser only; ``syntax="pcre"``).  See :func:`parse`.
+# PCRE2 syntax (parser only; ``syntax="pcre"``).  See :func:`.parser.parse`.
 PCRE = 128
 # A search (``scan``), not a full match (parser only): PCRE's ``\K``, which
 # moves the reported start of the match, is rejected.
@@ -99,7 +99,7 @@ LOOKAHEAD = _Const("LOOKAHEAD")  # (negate, items): (?=items) / (?!items)
 # LITERAL, IN or ANY, maybe inside FLAGS), or (?<!A) of an anchor A.
 LOOKBEHIND = _Const("LOOKBEHIND")
 # (BACKREF, (n, position)): Oniguruma's back-reference \n, only between
-# _escape() and _resolve_backrefs(), which replaces it.
+# _Parser._escape() and _Parser._resolve_backrefs() (:mod:`.parser`), which replaces it.
 BACKREF = _Const("BACKREF")
 # (GRAPHEME, None): PCRE's ``\X``, an extended grapheme cluster; the
 # compiler marks it (NFABuilder._mark_graphemes).  (GRAPHEME, REPEATED) is
@@ -107,7 +107,8 @@ BACKREF = _Const("BACKREF")
 # a group's ("\X*" vs "(?:\X)*").
 GRAPHEME = _Const("GRAPHEME")
 REPEATED = "repeated"
-# A possessive quantifier, only between _quantifier() and _piece().
+# A possessive quantifier, only between _Parser._quantifier() and
+# _Parser._piece() (:mod:`.parser`).
 _POSSESSIVE = _Const("POSSESSIVE")
 # PCRE's group conditions "(?(1)Y|N)", only between the parser and
 # _Conditions, which resolves them: (GROUP_SET, n) where capture group n
