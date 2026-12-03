@@ -512,8 +512,9 @@ starts from the re2 syntax and differs in:
   `\p{Grek}`), and `\p{scx=…}` / `\p{Script_Extensions:…}` match its
   Script_Extensions (U+3001 is `\p{Han}`); `\p{sc=…}` / `\p{Script:…}`
   match its Script only.  `Common` and `Inherited` keep the code points
-  of that Script.  Other properties (binary, `Bidi_Class`, `Xan`, …)
-  raise `PatternError`.
+  of that Script.  Under `i`, `Lu`, `Ll` and `Lt` are `L&` and no other
+  property is case-folded (`(?i)\p{Greek}` does not match U+00B5).
+  Other properties (binary, `Bidi_Class`, `Xan`, …) raise `PatternError`.
 
 ### Scan mode
 

@@ -485,6 +485,7 @@ class NFABuilder:
         bytes_mode: bool = False,
         unicode_classes: bool = False,
         onig_fold: bool = False,
+        pcre_props: bool = False,
         unicode_version: str = DEFAULT_VERSION,
         max_dfa_states: int = MAX_DFA_STATES,
         watched: list[tuple[tuple[int, int], ...]] | None = None,
@@ -516,6 +517,9 @@ class NFABuilder:
         # and "ß" match each other, see :meth:`_fold_run`), and a negated
         # item of a class is complemented before the class is folded.
         self.onig_fold = onig_fold
+        # PCRE2's \p under (?i): Lu, Ll and Lt are L& and no other
+        # property is folded.
+        self.pcre_props = pcre_props
         # The Unicode version of properties and case folding.
         self.unicode_version = unicode_version
         self.max_dfa_states = max_dfa_states  # for look-ahead bodies
@@ -1096,6 +1100,7 @@ class NFABuilder:
             bytes_mode=self.bytes_mode,
             unicode_classes=self.unicode_classes,
             onig_fold=self.onig_fold,
+            pcre_props=self.pcre_props,
             unicode_version=self.unicode_version,
             max_dfa_states=self.max_dfa_states,  # for nested look-aheads
             watched=self.watched,
@@ -1234,6 +1239,12 @@ class NFABuilder:
                 ivs = self._category_intervals(value)
             elif op == UNICODE_PROPERTY:
                 prop_name, item_negate = value
+                if self.pcre_props:
+                    if fold and prop_name in ("Lu", "Ll", "Lt"):
+                        prop_name = "LC"
+                    ivs = _normalize(list(_resolve_property(prop_name, self.unicode_version)))
+                    acc.extend(_complement(ivs) if item_negate else ivs)
+                    continue
                 ivs = list(_resolve_property(prop_name, self.unicode_version))
             elif op == IN:
                 if not self.onig_fold:
@@ -2200,6 +2211,7 @@ def parse_to_nfa(
         bytes_mode=(encoding == "bytes"),
         unicode_classes=unicode_classes,
         onig_fold=onig,
+        pcre_props=(syntax == "pcre"),
         unicode_version=UNICODE_VERSIONS[syntax],
         max_dfa_states=max_dfa_states,
     )

@@ -113,6 +113,18 @@ CASES = [
     ("\\p{lu}", "", "A", True),
     ("\\p{L&}", "", "A", True),
     ("\\p{l&}", "", chr(0x02B0), False),
+    # Under (?i) Lu, Ll and Lt are L&; no other property is folded.
+    ("\\p{Lu}", "i", "a", True),
+    ("\\p{Lu}", "i", chr(0xDF), True),
+    ("\\p{Lt}", "i", "a", True),
+    ("[^\\p{Lu}]", "i", "a", False),
+    ("\\p{Lu}", "i", chr(0xAA), False),
+    ("\\p{Greek}", "i", chr(0xB5), False),
+    ("[\\p{Greek}]", "i", chr(0xB5), False),
+    ("\\P{Greek}", "i", chr(0xB5), True),
+    ("[^\\p{Greek}]", "i", chr(0xB5), True),
+    ("\\p{Common}", "i", chr(0x03BC), False),
+    ("[\\p{Greek}a]", "i", "A", True),
 ]
 
 
@@ -176,6 +188,13 @@ def test_pattern_errors(pattern: str, message: str) -> None:
 def test_option_errors() -> None:
     with pytest.raises(ValueError, match="syntax 'pcre' requires encoding='utf8'"):
         generate("a", syntax="pcre", encoding="bytes")
+
+
+@pytest.mark.parametrize("pattern", ["\\p{sc=Greek}", "\\p{scx=Han}", "\\p{sc=Unknown}"])
+def test_re2_script_keys(pattern: str) -> None:
+    """re2 has no "sc=" / "scx=" names."""
+    with pytest.raises(PatternError, match="unknown Unicode property name"):
+        generate(pattern)
 
 
 @pytest.mark.parametrize(

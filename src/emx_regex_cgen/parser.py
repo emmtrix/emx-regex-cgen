@@ -1598,6 +1598,8 @@ class _Parser:
                 name = onig_property_name(name)
             elif self._pcre:
                 name = pcre_property_name(name)
+            elif "=" in name:  # "sc=" / "scx=" are PCRE2's
+                raise ValueError(name)
             _resolve_property(name, UNICODE_VERSIONS[self._syntax])
         except ValueError:
             raise self._error(
