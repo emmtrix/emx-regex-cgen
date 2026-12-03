@@ -527,13 +527,14 @@ class _Parser:
 
     def _skip_verbose(self) -> None:
         """When VERBOSE is active, skip whitespace and ``#`` comments; in
-        Oniguruma syntax skip ``(?#...)`` comments."""
-        while self._onig and self.source.startswith("(?#", self.pos):
-            # The comment ends at the first ")" that is not escaped.
+        Oniguruma and PCRE syntax skip ``(?#...)`` comments."""
+        while (self._onig or self._pcre) and self.source.startswith("(?#", self.pos):
+            # The comment ends at the first ")" (Oniguruma: that is not
+            # escaped; PCRE: "\\" is no escape here).
             start = self.pos
             self.pos += 3
             while not self._at_end and self._peek() != ")":
-                if self._advance() == "\\" and not self._at_end:
+                if self._advance() == "\\" and self._onig and not self._at_end:
                     self._advance()
             if self._at_end:
                 raise self._error("end pattern in group", start)
@@ -542,7 +543,7 @@ class _Parser:
             return
         while not self._at_end:
             ch = self._peek()
-            if self._onig and self.source.startswith("(?#", self.pos):
+            if (self._onig or self._pcre) and self.source.startswith("(?#", self.pos):
                 self._skip_verbose()
             elif ch is not None and ch in (
                 _PCRE_VERBOSE_SPACE if self._pcre else " \t\n\r\v\f"
@@ -787,6 +788,10 @@ class _Parser:
             if ch == "P" and not self._onig:
                 self._advance()
                 return self._named_group_P(start_pos)
+
+            if ch == "C" and self._pcre:
+                self._advance()
+                return self._callout(start_pos)
 
             if ch == "'" and self._onig:
                 self._advance()
@@ -1043,6 +1048,34 @@ class _Parser:
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
         return self._capture(items)
+
+    def _callout(self, start_pos: int) -> _Quoted:
+        """PCRE's callout ``(?C)``, ``(?Cn)`` (n up to 255) or ``(?C"text")``
+        (or the delimiters `` ` ' ^ % # $ ``, doubled inside; or ``{text}``).  It
+        calls the application and matches the empty string; nothing follows
+        it as a quantifier ("(?C1)+" has nothing to repeat)."""
+        src = self.source
+        ch = self._peek()
+        if ch is not None and ch.isdigit():
+            start = self.pos
+            while not self._at_end and self._peek().isdigit():
+                self._advance()
+            if int(src[start : self.pos]) > 255:
+                raise self._error("number after (?C is greater than 255", start)
+        elif ch is not None and ch in "`'\"^%#${":
+            close = "}" if ch == "{" else ch
+            self._advance()
+            while True:
+                if self._at_end:
+                    raise self._error("missing terminating delimiter for callout", start_pos)
+                if self._advance() == close:
+                    if close == "}" or self._peek() != close:
+                        break
+                    self._advance()  # a doubled delimiter
+        if self._peek() != ")":
+            raise self._error("missing ) after (?C", start_pos)
+        self._advance()
+        return _Quoted([])
 
     def _flag_group(self, start_pos: int):
         """Parse ``(?flags)``, ``(?flags:...)`` and ``(?-flags:...)``."""
