@@ -399,6 +399,11 @@ CASES = [
     ("(?(DEFINE)(?<byte>2[0-4]\\d|25[0-5]|1\\d\\d|[1-9]?\\d))"
      "(?&byte)(\\.(?&byte)){3}", "", "10.0.256.1", False),
     ("(?x)(?(DEFINE) (?<A> a ) )(?&A) b", "", "ab", True),
+    ("(?n)(a)(?<x>b)(?1)", "", "abb", True),
+    ("(?n)(a)(?-n)(b)(?1)", "", "abb", True),
+    ("(a\\Kb)(?=(?1))", "", "abab", False),
+    ("(?(DEFINE)(?<a>a)(?<b>(?&a)(?&a)))(?&b)", "", "aa", True),
+    ("(?(DEFINE)(?<a>a(?&a)))x", "", "x", True),
     ("(?(DEFINE)(?x)(?<A> a ))(?&A) b", "", "a b", True),
 ]
 
@@ -524,6 +529,11 @@ def test_unicode_classes(tmp_path) -> None:
         ("(a)(?-2)", "reference to non-existent subpattern"),
         ("(a)(?+0)", "a relative value of zero is not allowed"),
         ("(a)\\g<1", "missing >, unterminated name"),
+        ("(?n)(a)(?1)", "reference to non-existent subpattern"),
+        ("(a)(?&1)", "subpattern name expected"),
+        ("(a)(?P>1)", "subpattern name expected"),
+        ("(?R)", "recursive subroutine call is not supported"),
+        ("(?(DEFINE)(?<a>a(?&a)))(?&a)", "recursive subroutine call is not supported"),
         ("(?<VERSION>a)(?(VERSION)b)", "conditional group is only supported with a look-around"),
         ("(?(VERSION>10)a|b)", "bad \\(\\?\\(VERSION...\\) condition"),
         ("(?(VERSION>=10.460)a|b)", "bad \\(\\?\\(VERSION...\\) condition"),
