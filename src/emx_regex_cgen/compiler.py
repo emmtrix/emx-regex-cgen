@@ -379,7 +379,7 @@ _WORD_KINDS = frozenset({"bu", "Bu"})
 # characters (including "²³¹¼½¾").
 _ONIG_WORD_ITEMS = [(CATEGORY, CATEGORY_WORD), *_ONIG_LATIN1_WORD]
 # At most this many character classes of look-behinds (and \b's word
-# characters) per pattern: the start of a search needs 2 ** n states.
+# characters) in a search: its start needs 2 ** n states.
 _MAX_WATCHED = 6
 _START_KINDS = frozenset(
     {AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE, AT_BEGINNING_LINE_ONIG,
@@ -538,6 +538,17 @@ class NFABuilder:
         self._word_ivs: list[tuple[int, int]] | None = None
         # Look-behinds of one character: src -> [(dst, class, negate)].
         self.lookbehind_epsilon: dict[int, list[tuple[int, int, bool]]] = {}
+        # PCRE's look-behinds of more characters: src -> [(dst, lb, negate)].
+        # Look-behind lb is a trie over watched classes; its alternatives
+        # end in the nodes lb_terminal[lb].  :func:`_tag_prev` tracks the
+        # trie nodes that the characters read last reach: from every
+        # floating root (an alternative may start anywhere) and, at the
+        # start of the input, from the anchored roots ("^ab").
+        self.multi_lb_epsilon: dict[int, list[tuple[int, int, bool]]] = {}
+        self.lb_children: list[dict[int, int]] = []
+        self.lb_float_roots: set[int] = set()
+        self.lb_anchored_roots: set[int] = set()
+        self.lb_terminal: list[frozenset[int]] = []
         # A look-ahead whose DFA depends on the character before it has one
         # per mask of that character, built on demand by
         # :meth:`lookahead_variant`: idx -> {mask: idx}.
@@ -606,17 +617,16 @@ class NFABuilder:
         """Whether something looks at the character before it:
         :func:`_tag_prev` resolves it."""
         return bool(
-            self.assertion_kinds & _WORD_KINDS or self.la_variants or self.lookbehind_epsilon
+            self.assertion_kinds & _WORD_KINDS
+            or self.la_variants
+            or self.lookbehind_epsilon
+            or self.multi_lb_epsilon
         )
 
     def _watch(self, ivs: list[tuple[int, int]]) -> int:
         """The index of class *ivs* in :attr:`watched`; added if new."""
         key = tuple(ivs)
         if key not in self.watched:
-            if len(self.watched) >= _MAX_WATCHED:
-                raise ValueError(
-                    f"more than {_MAX_WATCHED} different look-behind classes"
-                )
             self.watched.append(key)
         return self.watched.index(key)
 
@@ -637,6 +647,15 @@ class NFABuilder:
                 self._watch_classes(val[2])
             elif op == LOOKAHEAD:
                 self._watch_classes(val[1])
+            elif op == LOOKBEHIND and _multi_lookbehind(val[1]):
+                # Any character: a character read ends the start of the input.
+                self._watch(_remove_surrogates([(0, _MAX_CP)]))
+                for seq in val[1][0][1][1]:
+                    if seq and seq[0] == (AT, AT_BEGINNING_LINE):
+                        self._watch([(10, 10)])
+                    for node in seq:
+                        if node[0] != AT:
+                            self._watch(self._lookbehind_intervals([node]))
             elif op == LOOKBEHIND and val[1][0][0] != AT:
                 self._watch(self._lookbehind_intervals(val[1]))
             elif op == AT and val in (AT_UNI_BOUNDARY, AT_UNI_NON_BOUNDARY):
@@ -1058,9 +1077,52 @@ class NFABuilder:
                 raise ValueError(f"Unsupported anchor: {items[0][1]}")
             self._assertion_eps(s0, s1, "!" + kind)
             return s0, s1
+        if _multi_lookbehind(items):
+            lb = self._lookbehind_trie(items[0][1][1])
+            self.multi_lb_epsilon.setdefault(s0, []).append((s1, lb, negate))
+            return s0, s1
         cls = self.watched.index(tuple(self._lookbehind_intervals(items)))
         self.lookbehind_epsilon.setdefault(s0, []).append((s1, cls, negate))
         return s0, s1
+
+    def _lookbehind_trie(self, sequences: list[list]) -> int:
+        """Add the trie of a look-behind's alternatives *sequences* (of one
+        character nodes, maybe led by a start anchor) over watched
+        classes; its index in :attr:`lb_terminal`."""
+        if self.bytes_mode:
+            raise ValueError("look-behind requires UTF-8")
+
+        def new_node() -> int:
+            self.lb_children.append({})
+            return len(self.lb_children) - 1
+
+        floating, anchored = new_node(), new_node()
+        self.lb_float_roots.add(floating)
+        self.lb_anchored_roots.add(anchored)
+        terminal = set()
+        for seq in sequences:
+            classes = [
+                self.watched.index(tuple(self._lookbehind_intervals([node])))
+                for node in seq
+                if node[0] != AT
+            ]
+            roots = [floating]
+            if seq and seq[0][0] == AT:
+                roots = [anchored]
+                if seq[0][1] == AT_BEGINNING_LINE:  # or after "\n"
+                    roots.append(floating)
+                    newline = self.watched.index(((10, 10),))
+            for root in roots:
+                node = root
+                path = [newline, *classes] if root == floating and roots != [floating] else classes
+                for cls in path:
+                    children = self.lb_children[node]
+                    if cls not in children:
+                        children[cls] = new_node()
+                    node = children[cls]
+                terminal.add(node)
+        self.lb_terminal.append(frozenset(terminal))
+        return len(self.lb_terminal) - 1
 
     def _lookahead(self, negate: bool, items: list) -> tuple[int, int]:
         """``(?=items)`` / ``(?!items)``: an epsilon tagged with the DFA of
@@ -1087,6 +1149,11 @@ class NFABuilder:
             return idx
         sub = self._sub_builder()
         start, accept = sub._seq(items)
+        if sub.multi_lb_epsilon:
+            raise ValueError(
+                "look-behind of more than one character is only supported in a whole match, "
+                "outside look-aheads"
+            )
         # R·Σ*: a match of the DFA ends at the end of the input, so a
         # nested look-ahead or an end anchor in R that is still open
         # where R ends is decided by the bytes after it.
@@ -1657,6 +1724,15 @@ def _resolve_lookaheads(
     return out, new_start, new_accept
 
 
+def _multi_lookbehind(items: list) -> bool:
+    """Whether look-behind body *items* is PCRE's alternatives of more than
+    one character (or none, or led by an anchor): ``[(BRANCH, (None,
+    sequences))]`` from the parser."""
+    if len(items) != 1 or items[0][0] != BRANCH:
+        return False
+    return any(len(seq) != 1 or seq[0][0] == AT for seq in items[0][1][1])
+
+
 def _tag_prev(
     builder: NFABuilder, start: int, accept: int, start_mask: int | None
 ) -> tuple[NFABuilder, int, int]:
@@ -1679,19 +1755,42 @@ def _tag_prev(
     out.lookaheads = builder.lookaheads
     out._lookahead_index = builder._lookahead_index
     out.watched = builder.watched  # for mask_of(); out adds no characters
-    ids: dict[tuple[int, int | None], int] = {}
-    queue: deque[tuple[int, int | None]] = deque()
+    ids: dict[tuple[int, int | None, frozenset[int]], int] = {}
+    queue: deque[tuple[int, int | None, frozenset[int]]] = deque()
+    # PCRE's longer look-behinds: the trie nodes the characters read last
+    # reach (with the floating roots, which every position reaches).
+    floating = frozenset(builder.lb_float_roots)
+    children = builder.lb_children
 
-    def state(q: int, mask: int | None) -> int:
-        key = (q, mask)
+    def step(reached: frozenset[int], mask: int) -> frozenset[int]:
+        return frozenset(
+            child
+            for node in reached | floating
+            for cls, child in children[node].items()
+            if mask >> cls & 1
+        )
+
+    def state(q: int, mask: int | None, reached: frozenset[int]) -> int:
+        key = (q, mask, reached)
         if key not in ids:
             ids[key] = out._new()
             queue.append(key)
         return ids[key]
 
+    if builder.multi_lb_epsilon and start_mask != 0:
+        # The characters before a search start or a look-ahead are unknown.
+        raise ValueError(
+            "look-behind of more than one character is only supported in a whole match, "
+            "outside look-aheads"
+        )
+    start_reached = frozenset(builder.lb_anchored_roots)
     new_accept = out._new()
     if start_mask is None:
-        out.tag_starts = {m: state(start, m) for m in range(1 << len(builder.watched))}
+        if len(builder.watched) > _MAX_WATCHED:
+            raise ValueError(f"more than {_MAX_WATCHED} different look-behind classes")
+        out.tag_starts = {
+            m: state(start, m, start_reached) for m in range(1 << len(builder.watched))
+        }
         new_start = out.tag_starts[0]
         # The search classifies the character before its start with them.
         out.class_lookaheads = [
@@ -1701,48 +1800,54 @@ def _tag_prev(
             for ivs in builder.watched
         ]
     else:
-        new_start = state(start, start_mask)
+        new_start = state(start, start_mask, start_reached)
     word_bit = builder.word_bit if builder.assertion_kinds & _WORD_KINDS else 0
     state_bytes = _state_bytes(builder)
     while queue:
-        q, mask = queue.popleft()
-        src = ids[(q, mask)]
+        q, mask, reached = queue.popleft()
+        src = ids[(q, mask, reached)]
         if q == accept:
             out._eps(src, new_accept)
         for t in builder.epsilon.get(q, ()):
-            dst = state(t, mask)
+            dst = state(t, mask, reached)
             out._eps(src, dst)
             loop = builder.loop_entries.get((q, t))
             if loop is not None:
                 out.loop_entries[(src, dst)] = loop
         end = builder.loop_ends.get(q)
         if end is not None:
-            out.loop_ends[src] = (end[0], state(end[1], mask))
+            out.loop_ends[src] = (end[0], state(end[1], mask, reached))
         if mask is None and (
             any(kind in _WORD_KINDS for _, kind in builder.assertion_epsilon.get(q, ()))
             or any(idx in builder.la_variants for _, idx in builder.lookahead_epsilon.get(q, ()))
             or q in builder.lookbehind_epsilon
+            or q in builder.multi_lb_epsilon
         ):
             raise ValueError("look-behind or word boundary after an unknown character")
         for t, cls, negate in builder.lookbehind_epsilon.get(q, ()):
             if bool(mask >> cls & 1) != negate:
-                out._eps(src, state(t, mask))
+                out._eps(src, state(t, mask, reached))
+        for t, lb, negate in builder.multi_lb_epsilon.get(q, ()):
+            if bool((reached | floating) & builder.lb_terminal[lb]) != negate:
+                out._eps(src, state(t, mask, reached))
         for t, kind in builder.assertion_epsilon.get(q, ()):
             if kind in _WORD_KINDS:
                 # \b: the next character is a word character iff this one
                 # is not; \B: iff it is.
                 word = bool(mask >> word_bit & 1)
                 idx = builder.lookahead_index((kind == "bu") == word, [(IN, builder.word_items)])
-                out.lookahead_epsilon.setdefault(src, []).append((state(t, mask), idx))
+                out.lookahead_epsilon.setdefault(src, []).append((state(t, mask, reached), idx))
             else:
-                out._assertion_eps(src, state(t, mask), kind)
+                out._assertion_eps(src, state(t, mask, reached), kind)
         for t, idx in builder.lookahead_epsilon.get(q, ()):
             if idx in builder.la_variants:
                 idx = builder.lookahead_variant(idx, mask)
-            out.lookahead_epsilon.setdefault(src, []).append((state(t, mask), idx))
+            out.lookahead_epsilon.setdefault(src, []).append((state(t, mask, reached), idx))
         for b in sorted(state_bytes.get(q, ())):
             for t in builder.transitions[(q, b)]:
-                out._tr(src, b, state(t, builder.char_tag.get(t)))
+                tag = builder.char_tag.get(t)
+                after = reached if tag is None or not children else step(reached, tag)
+                out._tr(src, b, state(t, tag, after))
     return out, new_start, new_accept
 
 

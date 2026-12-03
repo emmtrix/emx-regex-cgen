@@ -365,6 +365,29 @@ CASES = [
     ("(*UCP)(?i)(?aW)\\w", "", "\u212a", False),
     ("(?i).(?<=\\w)x", "", "\u212ax", False),
     ("(?i).(?<=\\w)x", "", "kx", True),
+    # Look-behind of alternatives of more characters ("ab?c" is "abc" or
+    # "ac"), maybe led by a start anchor.
+    ("ab(?<=ab)c", "", "abc", True),
+    ("ab(?<!ab)c", "", "abc", False),
+    ("xb(?<!ab)c", "", "xbc", True),
+    (".*(?<=bullock|donkey)-cart", "", "donkey-cart", True),
+    (".*(?<=bullock|donkey)-cart", "", "monkey-cart", False),
+    (".*(?<=^ab)c", "", "xabc", False),
+    ("(?m)(?s).*(?<=^ab)c", "", "x\nabc", True),
+    ("(?m)(?s).*(?<=(?i:^a)b)c", "", "x\nabc", True),
+    ("(?m)(?s).*(?<=(?i:^a)b)c", "", "x\nzabc", False),
+    ("(?<=^a{255})c", "", "c", False),
+    ("\\d+(?<=\\d{3})x", "", "12x", False),
+    ("..(?<=ab?c)", "", "ac", True),
+    (".*(?<=\\d{2,3}|ABC).", "", "1x", False),
+    (".*(?<=a(b?c){2}d)X", "", "abcccdX", False),
+    (".*(?<=a(b?c){2}d)X", "", "xabcbcdX", True),
+    ("\\w*(?<=(?i:a)b)", "", "xAB", False),
+    (".+(?<=\\x{100}{2})X", "", "a\u0100X", False),
+    ("x*(?<=^|y)", "", "xx", False),
+    (".*(?<=abc|)", "", "zz", True),
+    ("(?<!a?)x", "", "x", False),
+    ("xb(?(?<=ab)c|d)", "", "xbd", True),
 ]
 
 
@@ -453,8 +476,13 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?'a'x", "missing \\), unterminated subpattern"),
         ("(?|a", "missing \\), unterminated subpattern"),
         ("(?|(?'a'x)|(?'b'y))", "different names for subpatterns of the same number"),
-        ("(?<=ab)c", "look-behind is only supported of one character or anchor"),
-        ("(?<=a|bc)d", "look-behind is only supported of one character or anchor"),
+        ("(?<=a+)b", "look-behind is only supported of one character or anchor, or of bounded"),
+        ("(?<=a(?=b))b", "look-behind is only supported of one character or anchor, or of"),
+        ("(?<=a$)", "look-behind is only supported of one character or anchor, or of"),
+        ("(?<=a^b)c", "look-behind is only supported of one character or anchor, or of"),
+        ("(?<=a{256})b", "look-behind is only supported of one character or anchor, or of"),
+        ("(?<=a{255}b)c", "look-behind is only supported of one character or anchor, or of"),
+        ("(?<=(?:(?:a{255}){255}){255})c", "look-behind is only supported of one character or"),
         ("(?m)a(?<!^)", "start anchor or word boundary inside look-ahead"),
         ("(*F)+", "quantifier does not follow a repeatable item"),
         ("a(*:A)?", "quantifier does not follow a repeatable item"),
@@ -493,6 +521,12 @@ def test_unicode_classes(tmp_path) -> None:
 def test_pattern_errors(pattern: str, message: str) -> None:
     with pytest.raises(PatternError, match=message):
         generate(pattern, syntax="pcre")
+
+
+@pytest.mark.parametrize(("pattern", "scan"), [("(?<=ab)c", True), ("(?=x(?<=ab))x", False)])
+def test_long_lookbehind_needs_whole_match(pattern: str, scan: bool) -> None:
+    with pytest.raises(ValueError, match="only supported in a whole match, outside look-aheads"):
+        generate(pattern, syntax="pcre", scan=scan)
 
 
 def test_keep_in_search() -> None:
