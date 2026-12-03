@@ -434,6 +434,9 @@ class _Parser:
         self._ncaptures = 0
         self._named = False
         self._backrefs: list[tuple[int, int, bool]] = []  # number, position, (?i)
+        # PCRE: the nodes that already are the first match of what they
+        # replace (an atomic group, a possessive repeat), by id.
+        self._first_nodes: dict[int, tuple] = {}
 
     # -- helpers -------------------------------------------------------------
 
@@ -655,7 +658,7 @@ class _Parser:
         else:
             body = atom_result if isinstance(atom_result, list) else [atom_result]
         if op is _POSSESSIVE:  # PCRE
-            return [*head, *self._possessive(lo, hi, body, lazy)]
+            return [*head, self._first_node(self._possessive(lo, hi, body, lazy))]
         node = (op, (lo, hi, body, lazy))
         return [*head, node] if head else node
 
@@ -787,7 +790,7 @@ class _Parser:
                 self._advance()
                 return self._lookahead(ch == "!", start_pos)
 
-            if ch == ">" and self._onig:
+            if ch == ">" and (self._onig or self._pcre):
                 self._advance()
                 return self._atomic(start_pos)
 
@@ -849,7 +852,8 @@ class _Parser:
         return (LOOKAHEAD, (negate, items))
 
     def _atomic(self, start_pos: int):
-        """Parse the body of Oniguruma's atomic group ``(?>X)``.
+        """Parse the body of an atomic group ``(?>X)``: PCRE's goes to
+        :meth:`_pcre_atomic`, Oniguruma's is lowered here.
 
         Supported where it needs no backtracking control: when all matches
         of X have the same number of characters, the one end it can have
@@ -863,6 +867,8 @@ class _Parser:
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
+        if self._pcre:
+            return self._pcre_atomic(items, start_pos)
         if _char_width(items, ignorecase) is not None:
             return self._capture(items)
         one = items
@@ -889,6 +895,90 @@ class _Parser:
             "or of one repeated character",
             start_pos,
         )
+
+    def _pcre_atomic(self, items: list, start_pos: int) -> list:
+        """PCRE's atomic group ``(?>X)``: the first match of X, where that
+        needs no backtracking control (PCRE2 has no folds to several
+        characters):
+
+        * all matches of X have one length: ``(?:X)``;
+        * a greedy repeat of a group of one length: the possessive repeat
+          (:meth:`_possessive`);
+        * a lazy repeat of a group of one length, or with minimum 0: its
+          first match, ``X{lo}``;
+        * alternatives, each of them one of these: the first that matches,
+          ``(?>A|B)`` is ``(?>A)|(?!A)(?>B)``.
+        """
+        lowered = self._first_match(items, start_pos)
+        if lowered is None:
+            raise self._error(
+                "atomic group is only supported of matches of one length, of a "
+                "repeat of one length or of alternatives of these",
+                start_pos,
+            )
+        return [self._first_node(lowered)]
+
+    def _first_node(self, items: list) -> tuple:
+        """*items*, the first match of what they replace, as one node that
+        :meth:`_first_match` keeps as it is (``(?>(?>a+)|b)``)."""
+        node = (FLAGS, (0, 0, items))
+        self._first_nodes[id(node)] = node
+        return node
+
+    def _first_match(self, items: list, pos: int) -> list | None:
+        """The first match of *items* as :meth:`_pcre_atomic` lowers it,
+        or None."""
+        def fixed(sub: list) -> bool:
+            return _char_width(sub, False, multi_folds=False) is not None
+
+        if fixed(items):
+            return items
+        one, flags = items, []
+        while len(one) == 1 and one[0][0] is FLAGS and id(one[0]) not in self._first_nodes:
+            add, delete, one = one[0][1]
+            flags.append((add, delete))
+        result = self._first_match_one(one, pos)
+        if result is None:
+            return None
+        for add, delete in reversed(flags):  # inline flags: "(?i)a+|b"
+            result = [(FLAGS, (add, delete, result))]
+        return result
+
+    def _first_match_one(self, one: list, pos: int) -> list | None:
+        def fixed(sub: list) -> bool:
+            return _char_width(sub, False, multi_folds=False) is not None
+
+        if len(one) != 1:
+            return None
+        op, val = one[0]
+        if id(one[0]) in self._first_nodes:
+            return one
+        if op is REPEAT:
+            lo, hi, body, lazy = val
+            if lazy and (fixed(body) or lo == 0):
+                return [(REPEAT, (lo, lo, body, False))] if lo else []
+            if not lazy and fixed(body):
+                if lo != hi and _has_start_anchor(body):
+                    raise self._error(
+                        "start anchor or word boundary inside an atomic group is not supported",
+                        pos,
+                    )
+                return self._possessive(lo, hi, body, pos)
+        if op is BRANCH:
+            branches = val[1]
+            firsts = [self._first_match(b, pos) for b in branches]
+            if any(f is None for f in firsts):
+                return None
+            if any(_has_start_anchor(b) for b in branches[:-1]):
+                raise self._error(
+                    "start anchor or word boundary inside an atomic group is not supported",
+                    pos,
+                )
+            return [(BRANCH, (None, [
+                [*((LOOKAHEAD, (True, prev)) for prev in branches[:i]), *first]
+                for i, first in enumerate(firsts)
+            ]))]
+        return None
 
     def _lookbehind(self, negate: bool, start_pos: int):
         """Parse the body of Oniguruma's ``(?<=...)`` / ``(?<!...)``.
