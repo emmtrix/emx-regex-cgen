@@ -228,13 +228,16 @@ _NEGATED_BOUNDARY = {
 }
 
 
-def _char_width(items: list, ignorecase: bool) -> int | None:
+def _char_width(items: list, ignorecase: bool, multi_folds: bool = True) -> int | None:
     """The number of characters every match of *items* has; ``None`` when
     it varies or may vary.
 
     Under (?i) Oniguruma folds literals and bracket classes to several
-    characters ("ss" matches "\u00df"), so their width is not known.
+    characters ("ss" matches "\u00df"), so their width is not known; without
+    *multi_folds* (PCRE) a character folds to one.
     """
+    if not multi_folds:
+        ignorecase = False
     width = 0
     for op, val in items:
         if op in (AT, LOOKAHEAD, LOOKBEHIND):
@@ -246,18 +249,18 @@ def _char_width(items: list, ignorecase: bool) -> int | None:
         elif op is FLAGS:
             add, delete, sub = val
             w = _char_width(sub, (ignorecase or bool(add & IGNORECASE))
-                            and not delete & IGNORECASE)
+                            and not delete & IGNORECASE, multi_folds)
             if w is None:
                 return None
             width += w
         elif op is BRANCH:
-            ws = {_char_width(b, ignorecase) for b in val[1]}
+            ws = {_char_width(b, ignorecase, multi_folds) for b in val[1]}
             if len(ws) != 1 or None in ws:
                 return None
             width += ws.pop()
         elif op is REPEAT:
             lo, hi, sub, _ = val
-            w = _char_width(sub, ignorecase)
+            w = _char_width(sub, ignorecase, multi_folds)
             if w is None or (w and lo != hi):
                 return None
             width += w * lo
@@ -639,20 +642,52 @@ class _Parser:
         ):
             # PCRE repeats a look-around but no other assertion ("$*").
             raise self._error("quantifier does not follow a repeatable item", atom_pos)
-        if op is _POSSESSIVE:  # PCRE
-            raise self._error("possessive quantifier is not supported", lazy)
         pos = self.pos
         if self._quantifier() is not None:
             # re2 rejects a repeat of a repeat ("a**", "a*{2}"); taking
             # "{2}" as literal text would silently change the pattern.
             raise self._error("bad repetition operator", pos)
+        head: list = []
         if isinstance(atom_result, _Quoted):
             # "\Qab\E*" repeats the "b" only.
             *head, last = atom_result
-            return [*head, (op, (lo, hi, [last], lazy))]
-        if isinstance(atom_result, list):
-            return (op, (lo, hi, atom_result, lazy))
-        return (op, (lo, hi, [atom_result], lazy))
+            body = [last]
+        else:
+            body = atom_result if isinstance(atom_result, list) else [atom_result]
+        if op is _POSSESSIVE:  # PCRE
+            return [*head, *self._possessive(lo, hi, body, lazy)]
+        node = (op, (lo, hi, body, lazy))
+        return [*head, node] if head else node
+
+    def _possessive(self, lo: int, hi: int, body: list, pos: int) -> list:
+        """PCRE's possessive repeat ``X{lo,hi}+`` of *body* X.
+
+        Supported when all matches of X have the same number of characters
+        (at least one): then every iteration ends at the same place, so the
+        repeat takes all it can and then no X follows: ``X*+`` is
+        ``X*(?!X)``, ``X{lo,hi}+`` is ``X{hi}`` or fewer and then no X.
+        """
+        width = _char_width(body, False, multi_folds=False)
+        if not width:
+            raise self._error(
+                "possessive quantifier is only supported of a group whose matches "
+                "have one length",
+                pos,
+            )
+        if _has_start_anchor(body):
+            raise self._error(
+                "start anchor or word boundary inside a possessive repeat is not supported",
+                pos,
+            )
+        if lo == hi:
+            return [(REPEAT, (lo, hi, body, False))]
+        not_x = (LOOKAHEAD, (True, body))
+        if hi == MAXREPEAT:
+            return [(REPEAT, (lo, hi, body, False)), not_x]
+        return [(BRANCH, (None, [
+            [(REPEAT, (hi, hi, body, False))],
+            [(REPEAT, (lo, hi - 1, body, False)), not_x],
+        ]))]
 
     def _onig_repeat(self, quant: tuple, items: list):
         """The repeat of *items* by an Oniguruma quantifier.
