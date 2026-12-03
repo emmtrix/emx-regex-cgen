@@ -19,6 +19,19 @@ IDEO_SPACE = chr(0x3000)
 ARABIC_THREE = chr(0x663)  # a Unicode digit, not a quantifier count
 
 CASES = [
+    # "\g" and "\k" in a class are the letters; "a++" is possessive under
+    # "(?U)" too.
+    ("[\\g<1>]", "", "<", True),
+    ("[\\g<1>]", "", "g", True),
+    ("[\\g<1>]", "", "\\", False),
+    ("[\\ka]", "", "k", True),
+    ("[\\ka]", "", "x", False),
+    ("x(?U)a++b", "", "xaab", True),
+    ("(?U)a++a", "", "aa", False),
+    ("(?U)a+?a", "", "aa", True),
+    ("(?U)a?+a", "", "a", False),
+    ("(?U)xa{1,3}+a", "", "xaaa", False),
+    ("(?U)(?x)a+ +a", "", "aa", False),
     # $ (not multi-line): the end of the input, or before a final "\n".
     ("a$", "", "a", True),
     ("a$\\n", "", "a\n", True),
@@ -305,6 +318,36 @@ CASES = [
     ("(?ir).(?<=s)a", "", "\u017fa", False),
     ("(?ir:(s))(?i)(?1)", "", "s\u017f", False),
     ("(?x)(?-xx)a b", "", "ab", False),
+    # (?xx): a class skips unescaped spaces and tabs too; (?x) unsets xx.
+    ("(?xx)[a b]", "", " ", False),
+    ("(?xx)[a\tb]", "", "b", True),
+    ("(?xx)[a\nb]", "", "\n", True),
+    ("(?xx)[a\\ b]", "", " ", True),
+    ("(?xx)[ ^a]", "", "^", True),
+    ("(?xx)[ ^a]", "", "b", True),
+    ("(?xx)[ ^a]", "", "a", False),
+    ("(?xx)[ ]a]", "", "]", True),
+    ("(?xx)[a - c]", "", "b", True),
+    ("(?xx)[a- c]", "", "-", False),
+    ("(?xx)[\\Q \\E]", "", " ", True),
+    ("(?xx)(?x)[a b]", "", " ", True),
+    ("(?xx)(?-x)[a b]", "", " ", True),
+    ("(?xx)(?^)[a b]", "", " ", True),
+    ("(?x)(?xx:[a b])", "", " ", False),
+    ("(?xxx)[a b]", "", " ", False),
+    # A group that sets xx anywhere keeps it; x alone unsets it.
+    ("(?xxix)[a b]", "", " ", False),
+    ("(?xix)[a b]", "", " ", True),
+    ("(?xx)(?ix)[a b]", "", " ", True),
+    ("(?x-x)[a b]", "", " ", True),
+    # [[:<:]] is \b(?=\w), [[:>:]] \b(?<=\w); a quantifier repeats the
+    # look-around only.
+    ("[[:<:]]red[[:>:]]", "", "red", True),
+    ("a[[:<:]]b", "", "ab", False),
+    ("a[[:<:]]?b", "", "ab", False),
+    ("a[[:>:]] ", "", "a ", True),
+    ("[[:<:]]\u00e9", "", "\u00e9", False),
+    ("(*UCP)[[:<:]]\u00e9", "", "\u00e9", True),
     ("(?i-)a", "", "A", True),
     # \K only moves the reported start: a full match is unchanged.
     ("a\\Kb", "", "ab", True),
@@ -729,7 +772,14 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?aDS)a", "missing :"),
         ("(*UCP)\\b+a", "quantifier does not follow a repeatable item"),
         ("(*UCP)\\B{2}a", "quantifier does not follow a repeatable item"),
-        ("(?xx)[a b]", "flag xx is not supported"),
+        ("(?xx)[ ]a", "unterminated character set"),
+        ("[[:al pha:]]", "unknown POSIX class \\[:al pha:\\]"),
+        ("[[=a=]]", "POSIX collating elements are not supported"),
+        ("[:alpha:]", "POSIX named classes are supported only within a class"),
+        ("[.a.]", "POSIX collating elements are not supported"),
+        ("[a[:<:]]", "unknown POSIX class \\[:<:\\]"),
+        ("[a-[:al pha:]]", "bad character class range"),
+        ("[a-[.x.]]", "bad character class range"),
         ("(?[ a ])", "bad operand in extended class"),
         ("(?[ \\Qa\\E ])", "bad operand in extended class"),
         ("(?[ \\d\\d ])", "missing terminating \\]\\) of extended class"),

@@ -508,9 +508,9 @@ starts from the re2 syntax and differs in:
   the flags, `\R` a line break (`\r\n` taken whole, as `(?>\r\n|\v)`),
   `\Z` the end of the input or before a final `\n`, `\G` the start of
   the match.  A `\E` without `\Q` is ignored.  In a class `\b` is a
-  backspace, `\1` to `\7` are octal and `\8`, `\9` the digits, and the
-  characters of `\Q…\E` are literals (also `-`, `]` and a leading `^`)
-  that may end a range (`[\Qa\E-z]`)
+  backspace, `\1` to `\7` are octal, `\8`, `\9` the digits, `\g` and
+  `\k` the letters, and the characters of `\Q…\E` are literals (also
+  `-`, `]` and a leading `^`) that may end a range (`[\Qa\E-z]`)
   ([syntax\_pcre\_escapes.c](tests/golden/syntax_pcre_escapes.c)).
 - **`\K`** — resets the start of the reported match, so a full match is
   unchanged: `a\Kb` matches `ab`.  It cannot be repeated (`\K+`) and
@@ -519,8 +519,9 @@ starts from the re2 syntax and differs in:
   ([syntax\_pcre\_keep.c](tests/golden/syntax_pcre_keep.c)).
 - **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the
   (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive
-  quantifiers (`*+`, `++`, `?+`, `{n,m}+`) never give back what they
-  matched ([syntax\_possessive.c](tests/golden/syntax_possessive.c)); they
+  quantifiers (`*+`, `++`, `?+`, `{n,m}+`, also under `(?U)`) never
+  give back what they matched
+  ([syntax\_possessive.c](tests/golden/syntax_possessive.c)); they
   are supported when all matches of the repeated item have one length
   or, as `\X`, end at one place (`\d++`, `(?:ab|ba)*+`, `\X*+`; a
   fixed count `x{n}+` and an empty-width item are plain repeats), as a
@@ -647,8 +648,10 @@ starts from the re2 syntax and differs in:
   `(?^-i)` raise `PatternError`).  `J` and `n` do not change what
   matches.  `(?r)` (caseless restrict) keeps `(?i)` from matching an
   ASCII character with a non-ASCII one: `(?ir)k` does not match U+212A
-  (Kelvin sign), `(?ir)[a-z]` not U+017F (long s); `(?xx)` raises
-  `PatternError`
+  (Kelvin sign), `(?ir)[a-z]` not U+017F (long s).  `(?xx)` is `(?x)`,
+  and a character class skips unescaped spaces and tabs too (`[a - c]`
+  is `[a-c]`, `[ ]a]` the class of `]` and `a`); `(?x)`, `(?-x)` and
+  `(?^)` unset it
   ([syntax\_pcre\_flags.c](tests/golden/syntax_pcre_flags.c)).
 - **`(*UCP)`** — at the start (PCRE2_UCP): `\d` is `\p{Nd}`, `\s`
   `\p{Xsp}`, `\w` `\p{Xwd}` and `\b` / `\B` test `\p{Xwd}` on either
@@ -669,6 +672,12 @@ starts from the re2 syntax and differs in:
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between
   a quantifier and its `?` (`a +?`).
+- **POSIX class syntax** — as in PCRE2, a `[:…:]` (no `]` inside) that
+  is not a known class name raises `PatternError` (`[[:al pha:]]`), as
+  do `[.….]` / `[=…=]` (collating elements) and a POSIX class outside a
+  bracket class (`[:alpha:]`).  The classes `[[:<:]]` and `[[:>:]]` are
+  `\b(?=\w)` (start of a word) and `\b(?<=\w)` (end of a word); a
+  quantifier repeats the look-around only.
 - **Unicode** — `\p{…}` uses Unicode 16.0, as PCRE2 10.46
   ([syntax\_pcre\_script.c](tests/golden/syntax_pcre_script.c)).  Case,
   blanks, `_` and `-` in the name do not count (`\p{ L u }`, `\p{lu}`);

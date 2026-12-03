@@ -120,12 +120,30 @@ def _gcc(srcs: list[Path], exe: Path) -> str | None:
     return None
 
 
+# PCRE2 options of a case that have an inline form: (*UCP) at the start,
+# the flags after the pattern's own start options.
+_INLINE_FLAGS = {"xx": "xx", "ungreedy": "U", "no_auto_capture": "n"}
+_START_OPTIONS = re.compile(
+    r"(?:\(\*(?:UTF|UCP|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT"
+    r"|NOTEMPTY(?:_ATSTART)?|CR|LF|CRLF|ANYCRLF|ANY|NUL|BSR_ANYCRLF|BSR_UNICODE"
+    r"|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=[0-9]+)\))*"
+)
+
+
 def _pattern(case: dict) -> str:
     """The pattern of a full-match *case* as generated: PCRE2's option
-    ``ucp`` (PCRE2_UCP) is the start-of-pattern option ``(*UCP)``."""
-    if "ucp" in case.get("pcre2_options", ()):
-        return "(*UCP)" + case["pattern"]
-    return case["pattern"]
+    ``ucp`` (PCRE2_UCP) is the start-of-pattern option ``(*UCP)``, and
+    ``xx``, ``ungreedy`` and ``no_auto_capture`` are ``(?xx)``, ``(?U)``
+    and ``(?n)``."""
+    options = case.get("pcre2_options", ())
+    pattern = case["pattern"]
+    flags = "".join(f for o, f in _INLINE_FLAGS.items() if o in options)
+    if flags:
+        start = _START_OPTIONS.match(pattern).end()
+        pattern = f"{pattern[:start]}(?{flags}){pattern[start:]}"
+    if "ucp" in options:
+        pattern = "(*UCP)" + pattern
+    return pattern
 
 
 def _check_engine(case: dict, options: dict, engine: str, unit: str, tmp: Path) -> str | None:
