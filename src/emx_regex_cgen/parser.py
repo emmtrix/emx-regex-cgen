@@ -892,7 +892,8 @@ class _Parser:
 
     def parse(self) -> list:
         if self._pcre:
-            # Start-of-pattern options that do not change what matches.
+            # Start-of-pattern options (the last newline convention wins).
+            newline_pos = 0
             while match := _PCRE_START_OPTION.match(self.source, self.pos):
                 limit = match.group(1)
                 if limit is not None and int(limit) > _PCRE_LIMIT_MAX:
@@ -901,17 +902,17 @@ class _Parser:
                 if name == "UCP":
                     self.flags |= UCP
                 elif name in _PCRE_NEWLINES:
-                    if self.flags & SEARCH and name in ("CRLF", "ANYCRLF", "ANY"):
-                        # A search does not start a match between "\r" and
-                        # "\n" unless the pattern names one of them
-                        # (PCRE2_HASCRORLF), which is not modelled.
-                        raise self._error(
-                            f"newline (*{name}) is not supported in a search", self.pos
-                        )
-                    self._newline = name
+                    self._newline, newline_pos = name, self.pos
                 elif name.startswith("BSR_"):
                     self._bsr_anycrlf = name == "BSR_ANYCRLF"
                 self.pos = match.end()
+            if self.flags & SEARCH and self._newline in ("CRLF", "ANYCRLF", "ANY"):
+                # A search does not start a match between "\r" and "\n"
+                # unless the pattern names one of them (PCRE2_HASCRORLF),
+                # which is not modelled.
+                raise self._error(
+                    f"newline (*{self._newline}) is not supported in a search", newline_pos
+                )
         result = self._regex()
         if not self._at_end:
             raise self._error("unbalanced parenthesis")
@@ -1113,10 +1114,15 @@ class _Parser:
             ):
                 self._advance()
             elif ch == "#":
-                while not self._at_end and self._peek() != "\n":
-                    self._advance()
-                if not self._at_end:
-                    self._advance()  # consume '\n'
+                # The comment ends after a newline (PCRE: of its convention).
+                chars = _PCRE_NEWLINES[self._newline] if self._pcre else [(0x0A, 0x0A)]
+                while not self._at_end:
+                    if chars is None and self.source.startswith("\r\n", self.pos):
+                        self.pos += 2
+                        break
+                    code = ord(self._advance())
+                    if chars and any(lo <= code <= hi for lo, hi in chars):
+                        break
             else:
                 break
 

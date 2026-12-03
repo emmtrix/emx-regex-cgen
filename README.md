@@ -604,6 +604,9 @@ starts from the re2 syntax and differs in:
   `\Z` may skip at the end; the last one wins.  In a search, `(*CRLF)`,
   `(*ANYCRLF)` and `(*ANY)` raise `PatternError`: PCRE2 does not start a
   match between `\r` and `\n` unless the pattern names one of them.
+  A `#` comment of `(?x)` ends after a newline of the convention.  A
+  look-behind of `.` or `\N` under `(*CRLF)`, or of multi-line `^` under
+  another convention than LF, raises `PatternError`.
   `(*BSR_ANYCRLF)` makes `\R` match only `\r`, `\n` and `\r\n`,
   `(*BSR_UNICODE)` (the default) any vertical space
   ([syntax\_pcre\_newline.c](tests/golden/syntax_pcre_newline.c)).

@@ -372,6 +372,13 @@ CASES = [
     ("(*BSR_ANYCRLF)\\R", "", "\x0b", False),
     ("(*BSR_ANYCRLF)\\R", "", "\r\n", True),
     ("(*BSR_ANYCRLF)(*BSR_UNICODE)\\R", "", "\x0b", True),
+    # A "#" comment of (?x) ends after a newline of the convention.
+    ("(*CR)(?x)a#c\rb", "", "ab", True),
+    ("(*CR)(?x)a#c\nb", "", "ab", False),
+    ("(*CRLF)(?x)a#c\r\nb", "", "ab", True),
+    ("(*CRLF)(?x)a#c\nb", "", "ab", False),
+    ("(*ANY)(?x)a#c b", "", "ab", True),
+    ("(*NUL)(?x)a#c\r\nb\x00c", "", "ac", True),
     ("(*UCP)[^\\D]", "", "\u0663", True),
     ("(*UCP)\\s", "", "\u2003", True),
     ("(*UCP)\\w", "", "\u0300", True),
@@ -732,6 +739,7 @@ def test_crlf_newline_in_search(newline: str) -> None:
     conventions, unless the pattern names one of them (not modelled)."""
     with pytest.raises(PatternError, match=f"newline \\(\\*{newline}\\) is not supported"):
         generate(f"(*{newline})a", syntax="pcre", scan=True)
+    generate(f"(*{newline})(*LF)a", syntax="pcre", scan=True)  # the last one wins
 
 
 def test_group_condition_after_reordered_repeat_in_search() -> None:
