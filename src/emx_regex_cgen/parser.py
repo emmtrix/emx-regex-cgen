@@ -1229,7 +1229,7 @@ class _Parser:
         """
         src = self.source
         cond_pos = self.pos
-        if src.startswith("(VERSION", cond_pos):
+        if src.startswith(("(VERSION>", "(VERSION="), cond_pos):  # else a group name
             match = _PCRE_VERSION_COND.match(src, cond_pos + 1)
             if match is None:
                 raise self._error("bad (?(VERSION...) condition", cond_pos)

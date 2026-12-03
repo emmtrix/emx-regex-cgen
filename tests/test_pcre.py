@@ -426,6 +426,7 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?(*atomic:a)b|c)", "conditional group is only supported with a look-around"),
         ("(?(1)a|b)", "conditional group is only supported with a look-around"),
         ("(?(DEFINE)a)b", "conditional group is only supported with a look-around"),
+        ("(?<VERSION>a)(?(VERSION)b)", "conditional group is only supported with a look-around"),
         ("(?(VERSION>10)a|b)", "bad \\(\\?\\(VERSION...\\) condition"),
         ("(?(VERSION>=10.460)a|b)", "bad \\(\\?\\(VERSION...\\) condition"),
         ("(?(?=a)a|b", "missing \\), unterminated subpattern"),
