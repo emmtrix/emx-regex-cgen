@@ -537,6 +537,14 @@ starts from the re2 syntax and differs in:
   `PatternError`, as in a look-ahead).  Longer bodies (`(?<=ab)`,
   `(?<=a|bc)`) raise `PatternError`
   ([syntax\_pcre\_lookbehind.c](tests/golden/syntax_pcre_lookbehind.c)).
+- **Verbs** — `(*FAIL)` / `(*F)` never match, `(*MARK:name)` / `(*:name)`
+  match the empty string; neither can be repeated.  At the start, the
+  options that do not change what matches are skipped: `(*UTF)`,
+  `(*LF)`, `(*BSR_UNICODE)`, `(*NO_JIT)`, `(*NO_START_OPT)`,
+  `(*NO_AUTO_POSSESS)`, `(*NO_DOTSTAR_ANCHOR)`, `(*LIMIT_…=n)`.  Other
+  verbs (`(*THEN)`, `(*SKIP)`, `(*ACCEPT)`, `(*CRLF)`, `(*UCP)`, …) raise
+  `PatternError`
+  ([syntax\_pcre\_verbs.c](tests/golden/syntax_pcre_verbs.c)).
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
   (a `\` escapes nothing there); a quantifier after it repeats the item
   before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to

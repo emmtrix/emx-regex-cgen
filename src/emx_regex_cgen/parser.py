@@ -446,6 +446,14 @@ def _pcre_class(ch: str, unicode_classes: bool) -> tuple | None:
 # PCRE's quantifier "{m}", "{m,}", "{m,n}" or "{,n}": blanks around the
 # numbers are allowed.
 _PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\}")
+# PCRE's start-of-pattern options that do not change what matches: UTF
+# mode, the default newline (LF) and \R (Unicode), optimizations, limits.
+_PCRE_START_OPTION = _re.compile(
+    r"\(\*(?:UTF8?|LF|BSR_UNICODE|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT"
+    r"|NO_START_OPT|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=[0-9]+)\)"
+)
+# PCRE's backtracking verbs "(*NAME)" / "(*NAME:arg)" ("(*:arg)" is a mark).
+_PCRE_VERB = _re.compile(r"\(\*([A-Za-z_]*)(?::([^)]*))?\)")
 # The start of PCRE's "\N{U+hh}" (blanks allowed inside the braces).
 _PCRE_CODE_POINT = _re.compile(r"\{[ \t]*U\+")
 
@@ -492,6 +500,10 @@ class _Parser:
     # -- top-level -----------------------------------------------------------
 
     def parse(self) -> list:
+        if self._pcre:
+            # Start-of-pattern options that do not change what matches.
+            while match := _PCRE_START_OPTION.match(self.source, self.pos):
+                self.pos = match.end()
         result = self._regex()
         if not self._at_end:
             raise self._error("unbalanced parenthesis")
@@ -680,7 +692,7 @@ class _Parser:
             return node
         if self._pcre and (
             self.source[atom_pos] in "^$"
-            or self.source.startswith("\\Z", atom_pos)
+            or self.source.startswith(("\\Z", "(*"), atom_pos)
             or (isinstance(atom_result, tuple) and atom_result[0] is AT)
         ):
             # PCRE repeats a look-around but no other assertion ("$*").
@@ -765,6 +777,8 @@ class _Parser:
         if ch is None:
             raise self._error("unexpected end of pattern")
         if ch == "(":
+            if self._pcre and self.source.startswith("(*", self.pos):
+                return self._pcre_verb()
             return self._group()
         if ch == "[":
             return self._char_class()
@@ -1127,6 +1141,25 @@ class _Parser:
             raise self._error(
                 "different names for subpatterns of the same number are not allowed", pos
             )
+
+    def _pcre_verb(self):
+        """PCRE's ``(*FAIL)`` / ``(*F)`` (never matches) and
+        ``(*MARK:name)`` / ``(*:name)`` (matches the empty string; the name
+        is for the application).  Other verbs control backtracking and raise
+        a :class:`PatternError`."""
+        start = self.pos
+        match = _PCRE_VERB.match(self.source, start)
+        if match is None:
+            raise self._error("(*VERB) not terminated", start)
+        name, arg = match.groups()
+        if name in ("FAIL", "F"):
+            node = (IN, [])  # "(*F:name)" is "(*MARK:name)(*F)"
+        elif name in ("MARK", "") and arg:
+            node = []
+        else:
+            raise self._error(f"verb (*{name or ':'}) is not supported", start)
+        self.pos = match.end()
+        return node
 
     def _callout(self, start_pos: int) -> _Quoted:
         """PCRE's callout ``(?C)``, ``(?Cn)`` (n up to 255) or ``(?C"text")``

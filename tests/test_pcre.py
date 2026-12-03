@@ -240,6 +240,12 @@ CASES = [
     ("a(?<!\\Z)b", "", "ab", True),
     ("(?m)b\n(?<=^)a", "", "b\na", True),
     ("(?m)b(?<=^)a", "", "ba", False),
+    # (*FAIL) / (*F) never match; (*MARK:n) / (*:n) match the empty string;
+    # start options that do not change what matches are skipped.
+    ("a(*FAIL)|b", "", "b", True),
+    ("a(*F:X)|a", "", "a", True),
+    ("a(*MARK:A)b(*:B)", "", "ab", True),
+    ("(*UTF)(*NO_JIT)(*LIMIT_MATCH=6)a+", "", "aa", True),
 ]
 
 
@@ -327,6 +333,13 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?<=ab)c", "look-behind is only supported of one character or anchor"),
         ("(?<=a|bc)d", "look-behind is only supported of one character or anchor"),
         ("(?m)a(?<!^)", "start anchor or word boundary inside look-ahead"),
+        ("(*F)+", "quantifier does not follow a repeatable item"),
+        ("a(*:A)?", "quantifier does not follow a repeatable item"),
+        ("a(*:)b", "verb \\(\\*:\\) is not supported"),
+        ("a(*THEN)b", "verb \\(\\*THEN\\) is not supported"),
+        ("a(*UTF)", "verb \\(\\*UTF\\) is not supported"),
+        ("(*CRLF)a", "verb \\(\\*CRLF\\) is not supported"),
+        ("(*:a", "\\(\\*VERB\\) not terminated"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:
