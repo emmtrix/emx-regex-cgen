@@ -508,9 +508,9 @@ starts from the re2 syntax and differs in:
   the flags, `\R` a line break (`\r\n` taken whole, as `(?>\r\n|\v)`),
   `\Z` the end of the input or before a final `\n`, `\G` the start of
   the match.  A `\E` without `\Q` is ignored.  In a class `\b` is a
-  backspace, `\1` to `\7` are octal and `\8`, `\9` the digits, and the
-  characters of `\Q…\E` are literals (also `-`, `]` and a leading `^`)
-  that may end a range (`[\Qa\E-z]`)
+  backspace, `\1` to `\7` are octal, `\8`, `\9` the digits, `\g` and
+  `\k` the letters, and the characters of `\Q…\E` are literals (also
+  `-`, `]` and a leading `^`) that may end a range (`[\Qa\E-z]`)
   ([syntax\_pcre\_escapes.c](tests/golden/syntax_pcre_escapes.c)).
 - **`\K`** — resets the start of the reported match, so a full match is
   unchanged: `a\Kb` matches `ab`.  It cannot be repeated (`\K+`) and
@@ -519,8 +519,9 @@ starts from the re2 syntax and differs in:
   ([syntax\_pcre\_keep.c](tests/golden/syntax_pcre_keep.c)).
 - **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the
   (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive
-  quantifiers (`*+`, `++`, `?+`, `{n,m}+`) never give back what they
-  matched ([syntax\_possessive.c](tests/golden/syntax_possessive.c)); they
+  quantifiers (`*+`, `++`, `?+`, `{n,m}+`, also under `(?U)`) never
+  give back what they matched
+  ([syntax\_possessive.c](tests/golden/syntax_possessive.c)); they
   are supported when all matches of the repeated item have one length
   or, as `\X`, end at one place (`\d++`, `(?:ab|ba)*+`, `\X*+`; a
   fixed count `x{n}+` and an empty-width item are plain repeats), as a

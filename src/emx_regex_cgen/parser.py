@@ -2138,11 +2138,11 @@ class _Parser:
             pos = self.pos
             self._advance()
             lo, hi = {"*": (0, MAXREPEAT), "+": (1, MAXREPEAT), "?": (0, 1)}[ch]
-            lazy = self._lazy()
-            if (self._onig or self._pcre) and not lazy and self._peek() == "+":
-                self._advance()
+            marked = self._lazy_mark()
+            if (self._onig or self._pcre) and not marked and self._peek() == "+":
+                self._advance()  # "a++" is possessive, also under "(?U)"
                 return (_POSSESSIVE, lo, hi, pos)
-            return (REPEAT, lo, hi, lazy)
+            return (REPEAT, lo, hi, marked != bool(self.flags & UNGREEDY))
         if ch == "{":
             return self._bounded_quantifier()
         return None
@@ -2152,12 +2152,16 @@ class _Parser:
 
         ``(?U)`` swaps the meaning: quantifiers are lazy unless marked.
         """
+        return self._lazy_mark() != bool(self.flags & UNGREEDY)
+
+    def _lazy_mark(self) -> bool:
+        """Consume an optional ``?`` after a quantifier; whether there was one."""
         if self._pcre:
             self._skip_verbose()  # PCRE: "(?x)a+ ?" is "a+?"
         marked = self._peek() == "?"
         if marked:
             self._advance()
-        return marked != bool(self.flags & UNGREEDY)
+        return marked
 
     def _bounded_quantifier(self):
         """Try to parse ``{m}``, ``{m,}``, ``{m,n}``.
@@ -2232,11 +2236,11 @@ class _Parser:
         if n < m:
             raise self._error("bad repetition operator: min greater than max", self.pos)
         self.pos = match.end()
-        lazy = self._lazy()
-        if not lazy and self._peek() == "+":
+        marked = self._lazy_mark()
+        if not marked and self._peek() == "+":
             self._advance()
             return (_POSSESSIVE, m, n, match.start())
-        return (REPEAT, m, n, lazy)
+        return (REPEAT, m, n, marked != bool(self.flags & UNGREEDY))
 
     # -- character class -----------------------------------------------------
 
@@ -2535,8 +2539,8 @@ class _Parser:
             negate = negate ^ (ch == "P")
             return (UNICODE_PROPERTY, (name, negate))
 
-        if self._pcre and ch in "89":
-            return (LITERAL, ord(ch))  # "[\8]" is "8"
+        if self._pcre and ch in "89gk":
+            return (LITERAL, ord(ch))  # "[\8]" is "8", "[\g<1>]" is "[g<1>]"
         return self._punct_escape(ch, esc_pos)
 
     def _char_escape(self, ch: str, esc_pos: int, in_class: bool = False) -> int | None:
