@@ -440,6 +440,7 @@ class _Parser:
         # replace (an atomic group, a possessive repeat), by id.
         self._first_nodes: dict[int, tuple] = {}
         self._cc_quoted = False  # PCRE: inside "\Q...\E" in a class
+        self._group_numbers: dict[int, str] = {}  # PCRE: number -> name
 
     # -- helpers -------------------------------------------------------------
 
@@ -559,7 +560,7 @@ class _Parser:
 
     # -- grammar -------------------------------------------------------------
 
-    def _regex(self) -> list:
+    def _regex(self, branch_reset: bool = False) -> list:
         """``regex → branch ('|' branch)*``
 
         An inline ``(?flags)`` directive applies up to the end of the
@@ -569,10 +570,15 @@ class _Parser:
         items it applies to, so the AST carries no free-standing flag nodes.
         """
         entry_flags = self.flags
+        first_capture = self._ncaptures
         branches = [self._branch()]
+        last_capture = self._ncaptures
         while self._peek() == "|":
             self._advance()
             branch_flags = self.flags
+            if branch_reset:  # PCRE's "(?|...)"
+                last_capture = max(last_capture, self._ncaptures)
+                self._ncaptures = first_capture
             branch = self._branch()
             if branch_flags != entry_flags:
                 add = branch_flags & ~entry_flags
@@ -580,6 +586,7 @@ class _Parser:
                 branch = [(FLAGS, (add, delete, branch))]
             branches.append(branch)
         self.flags = entry_flags
+        self._ncaptures = max(last_capture, self._ncaptures)
         if len(branches) == 1:
             return branches[0]
         return [(BRANCH, (None, branches))]
@@ -793,9 +800,19 @@ class _Parser:
                 self._advance()
                 return self._callout(start_pos)
 
-            if ch == "'" and self._onig:
+            if ch == "'" and (self._onig or self._pcre):
                 self._advance()
                 return self._named_group_common(start_pos, "'")
+
+            if ch == "|" and self._pcre:
+                # Branch reset: each alternative numbers its captures from
+                # the same number on (a non-capturing group otherwise).
+                self._advance()
+                items = self._regex(branch_reset=True)
+                if self._peek() != ")":
+                    raise self._error("missing ), unterminated subpattern", start_pos)
+                self._advance()
+                return items
 
             if ch in ("=", "!"):
                 self._advance()
@@ -1031,15 +1048,18 @@ class _Parser:
 
     def _named_group_common(self, start_pos: int, close: str = ">"):
         """Parse the common ``<name>...`` part of a named group (after the
-        opening ``<``, or ``'`` for Oniguruma's ``(?'name'...)``)."""
+        opening ``<``, or ``'`` for ``(?'name'...)`` of Oniguruma and PCRE)."""
 
         name_start = self.pos
         while not self._at_end and self._peek() != close:
             self._advance()
         if self._at_end:
             raise self._error(f"missing {close}, unterminated name", name_start)
-        if not _is_group_name(self.source[name_start : self.pos]):
+        name = self.source[name_start : self.pos]
+        if not _is_group_name(name):
             raise self._error("bad capture group name", name_start)
+        if self._pcre:
+            self._pcre_group_name(name, name_start)
         self._named = True
         self._advance()  # consume '>'
 
@@ -1048,6 +1068,20 @@ class _Parser:
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
         return self._capture(items)
+
+    def _pcre_group_name(self, name: str, pos: int) -> None:
+        """Number PCRE's capture *name* (a named group is numbered too) and
+        check it: a name starts with a non-digit, and groups of one number
+        (``(?|(?<a>x)|(?<a>y))``) have one name.  Groups of other numbers
+        may share a name (PCRE2's DUPNAMES, which the test corpus sets)."""
+        if name[0].isdigit():
+            raise self._error("subpattern name must start with a non-digit", pos)
+        self._ncaptures += 1
+        number = self._ncaptures
+        if self._group_numbers.setdefault(number, name) != name:
+            raise self._error(
+                "different names for subpatterns of the same number are not allowed", pos
+            )
 
     def _callout(self, start_pos: int) -> _Quoted:
         """PCRE's callout ``(?C)``, ``(?Cn)`` (n up to 255) or ``(?C"text")``
