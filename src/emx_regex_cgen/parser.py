@@ -434,6 +434,9 @@ class _Parser:
         self._ncaptures = 0
         self._named = False
         self._backrefs: list[tuple[int, int, bool]] = []  # number, position, (?i)
+        # PCRE: the nodes that already are the first match of what they
+        # replace (an atomic group, a possessive repeat), by id.
+        self._first_nodes: dict[int, tuple] = {}
 
     # -- helpers -------------------------------------------------------------
 
@@ -655,7 +658,7 @@ class _Parser:
         else:
             body = atom_result if isinstance(atom_result, list) else [atom_result]
         if op is _POSSESSIVE:  # PCRE
-            return [*head, *self._possessive(lo, hi, body, lazy)]
+            return [*head, self._first_node(self._possessive(lo, hi, body, lazy))]
         node = (op, (lo, hi, body, lazy))
         return [*head, node] if head else node
 
@@ -849,7 +852,8 @@ class _Parser:
         return (LOOKAHEAD, (negate, items))
 
     def _atomic(self, start_pos: int):
-        """Parse the body of Oniguruma's atomic group ``(?>X)``.
+        """Parse the body of an atomic group ``(?>X)``: PCRE's goes to
+        :meth:`_pcre_atomic`, Oniguruma's is lowered here.
 
         Supported where it needs no backtracking control: when all matches
         of X have the same number of characters, the one end it can have
@@ -912,7 +916,14 @@ class _Parser:
                 "repeat of one length or of alternatives of these",
                 start_pos,
             )
-        return lowered
+        return [self._first_node(lowered)]
+
+    def _first_node(self, items: list) -> tuple:
+        """*items*, the first match of what they replace, as one node that
+        :meth:`_first_match` keeps as it is (``(?>(?>a+)|b)``)."""
+        node = (FLAGS, (0, 0, items))
+        self._first_nodes[id(node)] = node
+        return node
 
     def _first_match(self, items: list, pos: int) -> list | None:
         """The first match of *items* as :meth:`_pcre_atomic` lowers it,
@@ -922,17 +933,36 @@ class _Parser:
 
         if fixed(items):
             return items
-        one = items
-        while len(one) == 1 and one[0][0] is FLAGS and one[0][1][:2] == (0, 0):
-            one = one[0][1][2]
+        one, flags = items, []
+        while len(one) == 1 and one[0][0] is FLAGS and id(one[0]) not in self._first_nodes:
+            add, delete, one = one[0][1]
+            flags.append((add, delete))
+        result = self._first_match_one(one, pos)
+        if result is None:
+            return None
+        for add, delete in reversed(flags):  # inline flags: "(?i)a+|b"
+            result = [(FLAGS, (add, delete, result))]
+        return result
+
+    def _first_match_one(self, one: list, pos: int) -> list | None:
+        def fixed(sub: list) -> bool:
+            return _char_width(sub, False, multi_folds=False) is not None
+
         if len(one) != 1:
             return None
         op, val = one[0]
+        if id(one[0]) in self._first_nodes:
+            return one
         if op is REPEAT:
             lo, hi, body, lazy = val
             if lazy and (fixed(body) or lo == 0):
                 return [(REPEAT, (lo, lo, body, False))] if lo else []
             if not lazy and fixed(body):
+                if lo != hi and _has_start_anchor(body):
+                    raise self._error(
+                        "start anchor or word boundary inside an atomic group is not supported",
+                        pos,
+                    )
                 return self._possessive(lo, hi, body, pos)
         if op is BRANCH:
             branches = val[1]
