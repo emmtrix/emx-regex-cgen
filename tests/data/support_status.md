@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 418 | 3457 | 12.0 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1477 | 3457 | 42.7 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (3039)
+### Not supported (1980)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -50,9 +50,8 @@ lists each one.
 | `error: unknown Unicode property name: 'Xuc'` | 25 | `^\p{Xuc}`, `^\p{Xuc}+`, `^\p{Xuc}+?`, `^\p{Xuc}+?\*`, `^\p{Xuc}++`, `^\p{Xuc}{3,5}`, `^\p{Xuc}{3,5}?`, `^[\p{Xuc}]`, `^[\p{Xuc}]+`, `^\P{Xuc}`, … |
 | `error: unknown extension ?\|` | 23 | `(?\|(abc)\|(xyz))\1`, `(?\|(abc)\|(xyz))(?1)`, `^(?\|(abc)\|(def))\1`, `^(?\|(abc)\|(def))(?1)`, `(?\|(\k'Pm')\|(?'Pm'))`, `(?\|(aaa)\|(b))\g{1}`, `(?\|(aaa)\|(b))(?1)`, `(?\|(aaa)\|(b))`, `(?\|(?'a'aaa)\|(?'a'b))\k'a'`, `(?\|(?'a'aaa)\|(?'a'b))(?'a'cccc)\k'a'`, … |
 | `error: bad escape \g` | 21 | `^[\g<a>]+`, `^[\ga]+`, `(?<A>tom\|bon)-\g{A}`, `(^(a\|b\g{-1}))`, `^(a.)\g-1Z`, `^(a.)\g{-1}Z`, `(A)(\g{ -2 }B)`, `(a)\g{ 1 }`, `^(?<name>a\|b\g<name>c)`, `^(?<name>a\|b\g'name'c)`, … |
+| `mismatch: 1 of 1 subjects differ` | 21 | `<(?:[a b])>`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, `^[[:print:]]+$`, … |
 | `error: bad escape \Z` | 20 | `\Aabc\Z`, `\A(.)*\Z`, `a\Z`, `b\Z`, `\Z`, `ab\Z`, `abc\Z`, `a\d\Z` |
-| `error: unknown Unicode property name: 'L&'` | 19 | `^\p{L&}X`, `^[\p{L&}]X`, `^\p{L&}+X`, `^[\p{L&}]+X`, `^\p{L&}+?X`, `^[\p{L&}]+?X`, `^\P{L&}X`, `^[\P{L&}]X`, `^X\p{L&}+?`, `^X\p{L&}{1,3}?Z`, … |
-| `mismatch: 1 of 1 subjects differ` | 19 | `<(?:[a b])>`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, `^[[:print:]]+$`, … |
 | `error: unknown Unicode property name: 'Xwd'` | 18 | `^\p{Xwd}`, `^\p{Xwd}+`, `^\p{Xwd}+?`, `^\p{Xwd}*`, `^\p{Xwd}{2,9}`, `^\p{Xwd}{2,9}?`, `^[\p{Xwd}]`, `^[\p{Xwd}]+`, `^[\P{Xwd}]+`, `^[\p{^Xwd}]+`, … |
 | `error: possessive quantifier is only supported of a group whose matches have one length` | 17 | `^(?:a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")++\")++`, … |
 | `error: unknown Unicode property name: 'Xan'` | 17 | `^\p{Xan}`, `^\p{Xan}+`, `^\p{Xan}+?`, `^\p{Xan}*`, `^\p{Xan}{2,9}`, `^\p{Xan}{2,9}?`, `^[\p{Xan}]`, `^[\p{Xan}]+`, `^X\p{Xan}+?`, `^X\p{Xan}{1,3}?Z`, … |
@@ -77,7 +76,6 @@ lists each one.
 | `mismatch: 2 of 2 subjects differ` | 7 | `^A\s+Z`, `^A[\s]+Z`, `>[[:space:]]+<` |
 | `error: bad escape \8` | 6 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `^[A\8B\9C]+$`, `A((((((((a))))))))\8B`, `A[\8\9]B`, `A[\8]B[\9]C`, `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…` |
 | `error: bad escape \E` | 6 | `^\Eabc`, `^[\Eabc]`, `^[a-\Ec]`, `^[a\E\E-\Ec]`, `^[\E\Qa\E-\Qz\E]+`, `a{\E1,2}` |
-| `error: unknown Unicode property name: 'sc:katakana'` | 6 | `\p{sc:katakana}`, `\p{sc:katakana}{3,}`, `\p{sc:katakana}{3,}?` |
 | `error: unknown extension ?P=` | 6 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<…`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 5 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x…`, `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(       …`, `(\|]+){2,2452}` |
 | `error: bad escape \b` | 5 | `^[\w][\W][\s][\S][\d][\D][\b][\n][\c]][\022]`, `^([^a])([^\b])([^c]*)([^d]{3,4})`, `[\b]` |
@@ -87,108 +85,9 @@ lists each one.
 | `error: unknown extension ?r` | 5 | `[sk](?r:[sk])[sk]`, `s(?r)s(?-r)s(?r:s)s`, `(.) (?r:\1)` |
 | `error: bad escape \x0{` | 4 | `A\x0{2,3}Z`, `\x0{ab}` |
 | `error: unknown Unicode property name: 'bidi class:L'` | 4 | `\p{bidi class:L}+`, `\P{bidi class:L}+` |
-| `error: unknown Unicode property name: 'sc=Adlam'` | 4 | `^\p{sc=Adlam}` |
-| `error: unknown Unicode property name: 'sc=Arabic'` | 4 | `^\p{sc=Arabic}` |
-| `error: unknown Unicode property name: 'sc=Bengali'` | 4 | `^\p{sc=Bengali}` |
-| `error: unknown Unicode property name: 'sc=Bopomofo'` | 4 | `^\p{sc=Bopomofo}` |
-| `error: unknown Unicode property name: 'sc=Buginese'` | 4 | `^\p{sc=Buginese}` |
-| `error: unknown Unicode property name: 'sc=Buhid'` | 4 | `^\p{sc=Buhid}` |
-| `error: unknown Unicode property name: 'sc=Chakma'` | 4 | `^\p{sc=Chakma}` |
-| `error: unknown Unicode property name: 'sc=Coptic'` | 4 | `^\p{sc=Coptic}` |
-| `error: unknown Unicode property name: 'sc=Cypriot'` | 4 | `^\p{sc=Cypriot}` |
-| `error: unknown Unicode property name: 'sc=Cypro_Minoan'` | 4 | `^\p{sc=Cypro_Minoan}` |
-| `error: unknown Unicode property name: 'sc=Cyrillic'` | 4 | `^\p{sc=Cyrillic}` |
-| `error: unknown Unicode property name: 'sc=Devanagari'` | 4 | `^\p{sc=Devanagari}` |
-| `error: unknown Unicode property name: 'sc=Dogra'` | 4 | `^\p{sc=Dogra}` |
-| `error: unknown Unicode property name: 'sc=Duployan'` | 4 | `^\p{sc=Duployan}` |
-| `error: unknown Unicode property name: 'sc=Georgian'` | 4 | `^\p{sc=Georgian}` |
-| `error: unknown Unicode property name: 'sc=Glagolitic'` | 4 | `^\p{sc=Glagolitic}` |
-| `error: unknown Unicode property name: 'sc=Grantha'` | 4 | `^\p{sc=Grantha}` |
-| `error: unknown Unicode property name: 'sc=Greek'` | 4 | `^\p{sc=Greek}` |
-| `error: unknown Unicode property name: 'sc=Gujarati'` | 4 | `^\p{sc=Gujarati}` |
-| `error: unknown Unicode property name: 'sc=Gunjala_Gondi'` | 4 | `^\p{sc=Gunjala_Gondi}` |
-| `error: unknown Unicode property name: 'sc=Gurmukhi'` | 4 | `^\p{sc=Gurmukhi}` |
-| `error: unknown Unicode property name: 'sc=Han'` | 4 | `^\p{sc=Han}` |
-| `error: unknown Unicode property name: 'sc=Hangul'` | 4 | `^\p{sc=Hangul}` |
-| `error: unknown Unicode property name: 'sc=Hanifi_Rohingya'` | 4 | `^\p{sc=Hanifi_Rohingya}` |
-| `error: unknown Unicode property name: 'sc=Hanunoo'` | 4 | `^\p{sc=Hanunoo}` |
-| `error: unknown Unicode property name: 'sc=Hiragana'` | 4 | `^\p{sc=Hiragana}` |
-| `error: unknown Unicode property name: 'sc=Javanese'` | 4 | `^\p{sc=Javanese}` |
-| `error: unknown Unicode property name: 'sc=Kaithi'` | 4 | `^\p{sc=Kaithi}` |
-| `error: unknown Unicode property name: 'sc=Kannada'` | 4 | `^\p{sc=Kannada}` |
-| `error: unknown Unicode property name: 'sc=Katakana'` | 4 | `^\p{sc=Katakana}` |
-| `error: unknown Unicode property name: 'sc=Kayah_Li'` | 4 | `^\p{sc=Kayah_Li}` |
-| `error: unknown Unicode property name: 'sc=Khojki'` | 4 | `^\p{sc=Khojki}` |
-| `error: unknown Unicode property name: 'sc=Khudawadi'` | 4 | `^\p{sc=Khudawadi}` |
-| `error: unknown Unicode property name: 'sc=Latin'` | 4 | `^\p{sc=Latin}` |
-| `error: unknown Unicode property name: 'sc=Limbu'` | 4 | `^\p{sc=Limbu}` |
-| `error: unknown Unicode property name: 'sc=Linear_A'` | 4 | `^\p{sc=Linear_A}` |
-| `error: unknown Unicode property name: 'sc=Linear_B'` | 4 | `^\p{sc=Linear_B}` |
-| `error: unknown Unicode property name: 'sc=Mahajani'` | 4 | `^\p{sc=Mahajani}` |
-| `error: unknown Unicode property name: 'sc=Malayalam'` | 4 | `^\p{sc=Malayalam}` |
-| `error: unknown Unicode property name: 'sc=Mandaic'` | 4 | `^\p{sc=Mandaic}` |
-| `error: unknown Unicode property name: 'sc=Manichaean'` | 4 | `^\p{sc=Manichaean}` |
-| `error: unknown Unicode property name: 'sc=Masaram_Gondi'` | 4 | `^\p{sc=Masaram_Gondi}` |
-| `error: unknown Unicode property name: 'sc=Modi'` | 4 | `^\p{sc=Modi}` |
-| `error: unknown Unicode property name: 'sc=Mongolian'` | 4 | `^\p{sc=Mongolian}` |
-| `error: unknown Unicode property name: 'sc=Multani'` | 4 | `^\p{sc=Multani}` |
-| `error: unknown Unicode property name: 'sc=Myanmar'` | 4 | `^\p{sc=Myanmar}` |
-| `error: unknown Unicode property name: 'sc=Nandinagari'` | 4 | `^\p{sc=Nandinagari}` |
-| `error: unknown Unicode property name: 'sc=Nko'` | 4 | `^\p{sc=Nko}` |
-| `error: unknown Unicode property name: 'sc=Old_Permic'` | 4 | `^\p{sc=Old_Permic}` |
-| `error: unknown Unicode property name: 'sc=Old_Uyghur'` | 4 | `^\p{sc=Old_Uyghur}` |
-| `error: unknown Unicode property name: 'sc=Oriya'` | 4 | `^\p{sc=Oriya}` |
-| `error: unknown Unicode property name: 'sc=Phags_Pa'` | 4 | `^\p{sc=Phags_Pa}` |
-| `error: unknown Unicode property name: 'sc=Psalter_Pahlavi'` | 4 | `^\p{sc=Psalter_Pahlavi}` |
-| `error: unknown Unicode property name: 'sc=Sharada'` | 4 | `^\p{sc=Sharada}` |
-| `error: unknown Unicode property name: 'sc=Sinhala'` | 4 | `^\p{sc=Sinhala}` |
-| `error: unknown Unicode property name: 'sc=Sogdian'` | 4 | `^\p{sc=Sogdian}` |
-| `error: unknown Unicode property name: 'sc=Syloti_Nagri'` | 4 | `^\p{sc=Syloti_Nagri}` |
-| `error: unknown Unicode property name: 'sc=Syriac'` | 4 | `^\p{sc=Syriac}` |
-| `error: unknown Unicode property name: 'sc=Tagalog'` | 4 | `^\p{sc=Tagalog}` |
-| `error: unknown Unicode property name: 'sc=Tagbanwa'` | 4 | `^\p{sc=Tagbanwa}` |
-| `error: unknown Unicode property name: 'sc=Tai_Le'` | 4 | `^\p{sc=Tai_Le}` |
-| `error: unknown Unicode property name: 'sc=Takri'` | 4 | `^\p{sc=Takri}` |
-| `error: unknown Unicode property name: 'sc=Tamil'` | 4 | `^\p{sc=Tamil}` |
-| `error: unknown Unicode property name: 'sc=Telugu'` | 4 | `^\p{sc=Telugu}` |
-| `error: unknown Unicode property name: 'sc=Thaana'` | 4 | `^\p{sc=Thaana}` |
-| `error: unknown Unicode property name: 'sc=Tirhuta'` | 4 | `^\p{sc=Tirhuta}` |
-| `error: unknown Unicode property name: 'sc=Yezidi'` | 4 | `^\p{sc=Yezidi}` |
-| `error: unknown Unicode property name: 'sc=Yi'` | 4 | `^\p{sc=Yi}` |
 | `error: unknown extension ?2` | 4 | `(a)(?2){2}(.)`, `(?2)[]a()b](abc)(xyz)`, `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b))`, `^(a(?2))(b)(?1)` |
 | `error: missing flag` | 3 | `(A)(?-1)(?+1)(B)`, `(A)((?-2)B)`, `(ab\|c)(?-1)` |
-| `error: script property \p{Garay} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 3 | `^\p{Garay}` |
-| `error: script property \p{Gurung_Khema} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 3 | `^\p{Gurung_Khema}` |
-| `error: script property \p{Ol_Onal} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 3 | `^\p{Ol_Onal}` |
-| `error: script property \p{Sunuwar} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 3 | `^\p{Sunuwar}` |
-| `error: script property \p{Todhri} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 3 | `^\p{Todhri}` |
-| `error: script property \p{Tulu_Tigalari} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 3 | `^\p{Tulu_Tigalari}` |
 | `error: unknown Unicode property name: 'bidi class = al'` | 3 | `\p{bidi class = al}`, `\p{bidi class = al}+` |
-| `error: unknown Unicode property name: 'sc=Armenian'` | 3 | `^\p{sc=Armenian}` |
-| `error: unknown Unicode property name: 'sc=Avestan'` | 3 | `^\p{sc=Avestan}` |
-| `error: unknown Unicode property name: 'sc=Carian'` | 3 | `^\p{sc=Carian}` |
-| `error: unknown Unicode property name: 'sc=Caucasian_Albanian'` | 3 | `^\p{sc=Caucasian_Albanian}` |
-| `error: unknown Unicode property name: 'sc=Cherokee'` | 3 | `^\p{sc=Cherokee}` |
-| `error: unknown Unicode property name: 'sc=Elbasan'` | 3 | `^\p{sc=Elbasan}` |
-| `error: unknown Unicode property name: 'sc=Ethiopic'` | 3 | `^\p{sc=Ethiopic}` |
-| `error: unknown Unicode property name: 'sc=Gothic'` | 3 | `^\p{sc=Gothic}` |
-| `error: unknown Unicode property name: 'sc=Hebrew'` | 3 | `^\p{sc=Hebrew}` |
-| `error: unknown Unicode property name: 'sc=Lisu'` | 3 | `^\p{sc=Lisu}` |
-| `error: unknown Unicode property name: 'sc=Lycian'` | 3 | `^\p{sc=Lycian}` |
-| `error: unknown Unicode property name: 'sc=Lydian'` | 3 | `^\p{sc=Lydian}` |
-| `error: unknown Unicode property name: 'sc=Meroitic_Hieroglyphs'` | 3 | `^\p{sc=Meroitic_Hieroglyphs}` |
-| `error: unknown Unicode property name: 'sc=Newa'` | 3 | `^\p{sc=Newa}` |
-| `error: unknown Unicode property name: 'sc=Old_Hungarian'` | 3 | `^\p{sc=Old_Hungarian}` |
-| `error: unknown Unicode property name: 'sc=Old_Turkic'` | 3 | `^\p{sc=Old_Turkic}` |
-| `error: unknown Unicode property name: 'sc=Osage'` | 3 | `^\p{sc=Osage}` |
-| `error: unknown Unicode property name: 'sc=Runic'` | 3 | `^\p{sc=Runic}` |
-| `error: unknown Unicode property name: 'sc=Samaritan'` | 3 | `^\p{sc=Samaritan}` |
-| `error: unknown Unicode property name: 'sc=Shavian'` | 3 | `^\p{sc=Shavian}` |
-| `error: unknown Unicode property name: 'sc=Tangut'` | 3 | `^\p{sc=Tangut}` |
-| `error: unknown Unicode property name: 'sc=Thai'` | 3 | `^\p{sc=Thai}` |
-| `error: unknown Unicode property name: 'sc=Tibetan'` | 3 | `^\p{sc=Tibetan}` |
-| `error: unknown Unicode property name: 'sc=Tifinagh'` | 3 | `^\p{sc=Tifinagh}` |
-| `error: unknown Unicode property name: 'sc=Toto'` | 3 | `^\p{sc=Toto}` |
 | `error: unknown extension ?0` | 3 | `(?:b(?0)a\|a+)`, `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)`, `(?:\|(?0).)(?(R)\|\z)` |
 | `error: unknown extension ?7` | 3 | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b)\|(q)(r)(s))(c)(d)(Y)` |
 | `error: unknown extension ?J` | 3 | `(?J)^((?P<A>a1)\|(?P<A>a2)b)`, `^(?P<A>a) (?J:(?P<B>b)(?P<B>c)) (?P<C>d)`, `(?J)(?:(?<A>a)\|(?<A>b))` |
@@ -200,196 +99,6 @@ lists each one.
 | `error: bad repetition operator` | 2 | `x(?U)a++b`, `(?U)xa++b` |
 | `error: unknown Unicode property name: ' bidi_control '` | 2 | `\p{ bidi_control }` |
 | `error: unknown Unicode property name: 'Bidi_Class : AL'` | 2 | `\p{Bidi_Class : AL}++` |
-| `error: unknown Unicode property name: 'Script=Adlm'` | 2 | `^\p{Script=Adlm}` |
-| `error: unknown Unicode property name: 'Script=Aghb'` | 2 | `^\p{Script=Aghb}` |
-| `error: unknown Unicode property name: 'Script=Ahom'` | 2 | `^\p{Script=Ahom}` |
-| `error: unknown Unicode property name: 'Script=Arab'` | 2 | `^\p{Script=Arab}` |
-| `error: unknown Unicode property name: 'Script=Armi'` | 2 | `^\p{Script=Armi}` |
-| `error: unknown Unicode property name: 'Script=Armn'` | 2 | `^\p{Script=Armn}` |
-| `error: unknown Unicode property name: 'Script=Avst'` | 2 | `^\p{Script=Avst}` |
-| `error: unknown Unicode property name: 'Script=Bali'` | 2 | `^\p{Script=Bali}` |
-| `error: unknown Unicode property name: 'Script=Bamu'` | 2 | `^\p{Script=Bamu}` |
-| `error: unknown Unicode property name: 'Script=Bass'` | 2 | `^\p{Script=Bass}` |
-| `error: unknown Unicode property name: 'Script=Batk'` | 2 | `^\p{Script=Batk}` |
-| `error: unknown Unicode property name: 'Script=Beng'` | 2 | `^\p{Script=Beng}` |
-| `error: unknown Unicode property name: 'Script=Bhks'` | 2 | `^\p{Script=Bhks}` |
-| `error: unknown Unicode property name: 'Script=Bopo'` | 2 | `^\p{Script=Bopo}` |
-| `error: unknown Unicode property name: 'Script=Brah'` | 2 | `^\p{Script=Brah}` |
-| `error: unknown Unicode property name: 'Script=Brai'` | 2 | `^\p{Script=Brai}` |
-| `error: unknown Unicode property name: 'Script=Bugi'` | 2 | `^\p{Script=Bugi}` |
-| `error: unknown Unicode property name: 'Script=Buhd'` | 2 | `^\p{Script=Buhd}` |
-| `error: unknown Unicode property name: 'Script=Cakm'` | 2 | `^\p{Script=Cakm}` |
-| `error: unknown Unicode property name: 'Script=Cans'` | 2 | `^\p{Script=Cans}` |
-| `error: unknown Unicode property name: 'Script=Cari'` | 2 | `^\p{Script=Cari}` |
-| `error: unknown Unicode property name: 'Script=Cham'` | 2 | `^\p{Script=Cham}` |
-| `error: unknown Unicode property name: 'Script=Cher'` | 2 | `^\p{Script=Cher}` |
-| `error: unknown Unicode property name: 'Script=Chrs'` | 2 | `^\p{Script=Chrs}` |
-| `error: unknown Unicode property name: 'Script=Copt'` | 2 | `^\p{Script=Copt}` |
-| `error: unknown Unicode property name: 'Script=Cpmn'` | 2 | `^\p{Script=Cpmn}` |
-| `error: unknown Unicode property name: 'Script=Cprt'` | 2 | `^\p{Script=Cprt}` |
-| `error: unknown Unicode property name: 'Script=Cyrl'` | 2 | `^\p{Script=Cyrl}` |
-| `error: unknown Unicode property name: 'Script=Deva'` | 2 | `^\p{Script=Deva}` |
-| `error: unknown Unicode property name: 'Script=Diak'` | 2 | `^\p{Script=Diak}` |
-| `error: unknown Unicode property name: 'Script=Dogr'` | 2 | `^\p{Script=Dogr}` |
-| `error: unknown Unicode property name: 'Script=Dsrt'` | 2 | `^\p{Script=Dsrt}` |
-| `error: unknown Unicode property name: 'Script=Dupl'` | 2 | `^\p{Script=Dupl}` |
-| `error: unknown Unicode property name: 'Script=Egyp'` | 2 | `^\p{Script=Egyp}` |
-| `error: unknown Unicode property name: 'Script=Elba'` | 2 | `^\p{Script=Elba}` |
-| `error: unknown Unicode property name: 'Script=Elym'` | 2 | `^\p{Script=Elym}` |
-| `error: unknown Unicode property name: 'Script=Ethi'` | 2 | `^\p{Script=Ethi}` |
-| `error: unknown Unicode property name: 'Script=Geor'` | 2 | `^\p{Script=Geor}` |
-| `error: unknown Unicode property name: 'Script=Glag'` | 2 | `^\p{Script=Glag}` |
-| `error: unknown Unicode property name: 'Script=Gong'` | 2 | `^\p{Script=Gong}` |
-| `error: unknown Unicode property name: 'Script=Gonm'` | 2 | `^\p{Script=Gonm}` |
-| `error: unknown Unicode property name: 'Script=Goth'` | 2 | `^\p{Script=Goth}` |
-| `error: unknown Unicode property name: 'Script=Gran'` | 2 | `^\p{Script=Gran}` |
-| `error: unknown Unicode property name: 'Script=Grek'` | 2 | `^\p{Script=Grek}` |
-| `error: unknown Unicode property name: 'Script=Gujr'` | 2 | `^\p{Script=Gujr}` |
-| `error: unknown Unicode property name: 'Script=Guru'` | 2 | `^\p{Script=Guru}` |
-| `error: unknown Unicode property name: 'Script=Hang'` | 2 | `^\p{Script=Hang}` |
-| `error: unknown Unicode property name: 'Script=Hani'` | 2 | `^\p{Script=Hani}` |
-| `error: unknown Unicode property name: 'Script=Hano'` | 2 | `^\p{Script=Hano}` |
-| `error: unknown Unicode property name: 'Script=Hatr'` | 2 | `^\p{Script=Hatr}` |
-| `error: unknown Unicode property name: 'Script=Hebr'` | 2 | `^\p{Script=Hebr}` |
-| `error: unknown Unicode property name: 'Script=Hira'` | 2 | `^\p{Script=Hira}` |
-| `error: unknown Unicode property name: 'Script=Hluw'` | 2 | `^\p{Script=Hluw}` |
-| `error: unknown Unicode property name: 'Script=Hmng'` | 2 | `^\p{Script=Hmng}` |
-| `error: unknown Unicode property name: 'Script=Hmnp'` | 2 | `^\p{Script=Hmnp}` |
-| `error: unknown Unicode property name: 'Script=Hung'` | 2 | `^\p{Script=Hung}` |
-| `error: unknown Unicode property name: 'Script=Ital'` | 2 | `^\p{Script=Ital}` |
-| `error: unknown Unicode property name: 'Script=Java'` | 2 | `^\p{Script=Java}` |
-| `error: unknown Unicode property name: 'Script=Kali'` | 2 | `^\p{Script=Kali}` |
-| `error: unknown Unicode property name: 'Script=Kana'` | 2 | `^\p{Script=Kana}` |
-| `error: unknown Unicode property name: 'Script=Kawi'` | 2 | `^\p{Script=Kawi}` |
-| `error: unknown Unicode property name: 'Script=Khar'` | 2 | `^\p{Script=Khar}` |
-| `error: unknown Unicode property name: 'Script=Khmr'` | 2 | `^\p{Script=Khmr}` |
-| `error: unknown Unicode property name: 'Script=Khoj'` | 2 | `^\p{Script=Khoj}` |
-| `error: unknown Unicode property name: 'Script=Kits'` | 2 | `^\p{Script=Kits}` |
-| `error: unknown Unicode property name: 'Script=Knda'` | 2 | `^\p{Script=Knda}` |
-| `error: unknown Unicode property name: 'Script=Kthi'` | 2 | `^\p{Script=Kthi}` |
-| `error: unknown Unicode property name: 'Script=Lana'` | 2 | `^\p{Script=Lana}` |
-| `error: unknown Unicode property name: 'Script=Laoo'` | 2 | `^\p{Script=Laoo}` |
-| `error: unknown Unicode property name: 'Script=Latn'` | 2 | `^\p{Script=Latn}` |
-| `error: unknown Unicode property name: 'Script=Lepc'` | 2 | `^\p{Script=Lepc}` |
-| `error: unknown Unicode property name: 'Script=Limb'` | 2 | `^\p{Script=Limb}` |
-| `error: unknown Unicode property name: 'Script=Lina'` | 2 | `^\p{Script=Lina}` |
-| `error: unknown Unicode property name: 'Script=Linb'` | 2 | `^\p{Script=Linb}` |
-| `error: unknown Unicode property name: 'Script=Lisu'` | 2 | `^\p{Script=Lisu}` |
-| `error: unknown Unicode property name: 'Script=Lyci'` | 2 | `^\p{Script=Lyci}` |
-| `error: unknown Unicode property name: 'Script=Lydi'` | 2 | `^\p{Script=Lydi}` |
-| `error: unknown Unicode property name: 'Script=Mahj'` | 2 | `^\p{Script=Mahj}` |
-| `error: unknown Unicode property name: 'Script=Maka'` | 2 | `^\p{Script=Maka}` |
-| `error: unknown Unicode property name: 'Script=Mand'` | 2 | `^\p{Script=Mand}` |
-| `error: unknown Unicode property name: 'Script=Mani'` | 2 | `^\p{Script=Mani}` |
-| `error: unknown Unicode property name: 'Script=Marc'` | 2 | `^\p{Script=Marc}` |
-| `error: unknown Unicode property name: 'Script=Medf'` | 2 | `^\p{Script=Medf}` |
-| `error: unknown Unicode property name: 'Script=Mend'` | 2 | `^\p{Script=Mend}` |
-| `error: unknown Unicode property name: 'Script=Merc'` | 2 | `^\p{Script=Merc}` |
-| `error: unknown Unicode property name: 'Script=Mero'` | 2 | `^\p{Script=Mero}` |
-| `error: unknown Unicode property name: 'Script=Mlym'` | 2 | `^\p{Script=Mlym}` |
-| `error: unknown Unicode property name: 'Script=Modi'` | 2 | `^\p{Script=Modi}` |
-| `error: unknown Unicode property name: 'Script=Mong'` | 2 | `^\p{Script=Mong}` |
-| `error: unknown Unicode property name: 'Script=Mroo'` | 2 | `^\p{Script=Mroo}` |
-| `error: unknown Unicode property name: 'Script=Mtei'` | 2 | `^\p{Script=Mtei}` |
-| `error: unknown Unicode property name: 'Script=Mult'` | 2 | `^\p{Script=Mult}` |
-| `error: unknown Unicode property name: 'Script=Mymr'` | 2 | `^\p{Script=Mymr}` |
-| `error: unknown Unicode property name: 'Script=Nagm'` | 2 | `^\p{Script=Nagm}` |
-| `error: unknown Unicode property name: 'Script=Nand'` | 2 | `^\p{Script=Nand}` |
-| `error: unknown Unicode property name: 'Script=Narb'` | 2 | `^\p{Script=Narb}` |
-| `error: unknown Unicode property name: 'Script=Nbat'` | 2 | `^\p{Script=Nbat}` |
-| `error: unknown Unicode property name: 'Script=Newa'` | 2 | `^\p{Script=Newa}` |
-| `error: unknown Unicode property name: 'Script=Nkoo'` | 2 | `^\p{Script=Nkoo}` |
-| `error: unknown Unicode property name: 'Script=Nshu'` | 2 | `^\p{Script=Nshu}` |
-| `error: unknown Unicode property name: 'Script=Ogam'` | 2 | `^\p{Script=Ogam}` |
-| `error: unknown Unicode property name: 'Script=Olck'` | 2 | `^\p{Script=Olck}` |
-| `error: unknown Unicode property name: 'Script=Orkh'` | 2 | `^\p{Script=Orkh}` |
-| `error: unknown Unicode property name: 'Script=Orya'` | 2 | `^\p{Script=Orya}` |
-| `error: unknown Unicode property name: 'Script=Osge'` | 2 | `^\p{Script=Osge}` |
-| `error: unknown Unicode property name: 'Script=Osma'` | 2 | `^\p{Script=Osma}` |
-| `error: unknown Unicode property name: 'Script=Ougr'` | 2 | `^\p{Script=Ougr}` |
-| `error: unknown Unicode property name: 'Script=Palm'` | 2 | `^\p{Script=Palm}` |
-| `error: unknown Unicode property name: 'Script=Pauc'` | 2 | `^\p{Script=Pauc}` |
-| `error: unknown Unicode property name: 'Script=Perm'` | 2 | `^\p{Script=Perm}` |
-| `error: unknown Unicode property name: 'Script=Phag'` | 2 | `^\p{Script=Phag}` |
-| `error: unknown Unicode property name: 'Script=Phli'` | 2 | `^\p{Script=Phli}` |
-| `error: unknown Unicode property name: 'Script=Phlp'` | 2 | `^\p{Script=Phlp}` |
-| `error: unknown Unicode property name: 'Script=Phnx'` | 2 | `^\p{Script=Phnx}` |
-| `error: unknown Unicode property name: 'Script=Plrd'` | 2 | `^\p{Script=Plrd}` |
-| `error: unknown Unicode property name: 'Script=Prti'` | 2 | `^\p{Script=Prti}` |
-| `error: unknown Unicode property name: 'Script=Rjng'` | 2 | `^\p{Script=Rjng}` |
-| `error: unknown Unicode property name: 'Script=Rohg'` | 2 | `^\p{Script=Rohg}` |
-| `error: unknown Unicode property name: 'Script=Runr'` | 2 | `^\p{Script=Runr}` |
-| `error: unknown Unicode property name: 'Script=Samr'` | 2 | `^\p{Script=Samr}` |
-| `error: unknown Unicode property name: 'Script=Sarb'` | 2 | `^\p{Script=Sarb}` |
-| `error: unknown Unicode property name: 'Script=Saur'` | 2 | `^\p{Script=Saur}` |
-| `error: unknown Unicode property name: 'Script=Sgnw'` | 2 | `^\p{Script=Sgnw}` |
-| `error: unknown Unicode property name: 'Script=Shaw'` | 2 | `^\p{Script=Shaw}` |
-| `error: unknown Unicode property name: 'Script=Shrd'` | 2 | `^\p{Script=Shrd}` |
-| `error: unknown Unicode property name: 'Script=Sidd'` | 2 | `^\p{Script=Sidd}` |
-| `error: unknown Unicode property name: 'Script=Sind'` | 2 | `^\p{Script=Sind}` |
-| `error: unknown Unicode property name: 'Script=Sinh'` | 2 | `^\p{Script=Sinh}` |
-| `error: unknown Unicode property name: 'Script=Sogd'` | 2 | `^\p{Script=Sogd}` |
-| `error: unknown Unicode property name: 'Script=Sogo'` | 2 | `^\p{Script=Sogo}` |
-| `error: unknown Unicode property name: 'Script=Sora'` | 2 | `^\p{Script=Sora}` |
-| `error: unknown Unicode property name: 'Script=Soyo'` | 2 | `^\p{Script=Soyo}` |
-| `error: unknown Unicode property name: 'Script=Sund'` | 2 | `^\p{Script=Sund}` |
-| `error: unknown Unicode property name: 'Script=Sylo'` | 2 | `^\p{Script=Sylo}` |
-| `error: unknown Unicode property name: 'Script=Syrc'` | 2 | `^\p{Script=Syrc}` |
-| `error: unknown Unicode property name: 'Script=Tagb'` | 2 | `^\p{Script=Tagb}` |
-| `error: unknown Unicode property name: 'Script=Takr'` | 2 | `^\p{Script=Takr}` |
-| `error: unknown Unicode property name: 'Script=Tale'` | 2 | `^\p{Script=Tale}` |
-| `error: unknown Unicode property name: 'Script=Talu'` | 2 | `^\p{Script=Talu}` |
-| `error: unknown Unicode property name: 'Script=Taml'` | 2 | `^\p{Script=Taml}` |
-| `error: unknown Unicode property name: 'Script=Tang'` | 2 | `^\p{Script=Tang}` |
-| `error: unknown Unicode property name: 'Script=Tavt'` | 2 | `^\p{Script=Tavt}` |
-| `error: unknown Unicode property name: 'Script=Telu'` | 2 | `^\p{Script=Telu}` |
-| `error: unknown Unicode property name: 'Script=Tfng'` | 2 | `^\p{Script=Tfng}` |
-| `error: unknown Unicode property name: 'Script=Tglg'` | 2 | `^\p{Script=Tglg}` |
-| `error: unknown Unicode property name: 'Script=Thaa'` | 2 | `^\p{Script=Thaa}` |
-| `error: unknown Unicode property name: 'Script=Thai'` | 2 | `^\p{Script=Thai}` |
-| `error: unknown Unicode property name: 'Script=Tibt'` | 2 | `^\p{Script=Tibt}` |
-| `error: unknown Unicode property name: 'Script=Tirh'` | 2 | `^\p{Script=Tirh}` |
-| `error: unknown Unicode property name: 'Script=Tnsa'` | 2 | `^\p{Script=Tnsa}` |
-| `error: unknown Unicode property name: 'Script=Toto'` | 2 | `^\p{Script=Toto}` |
-| `error: unknown Unicode property name: 'Script=Ugar'` | 2 | `^\p{Script=Ugar}` |
-| `error: unknown Unicode property name: 'Script=Vaii'` | 2 | `^\p{Script=Vaii}` |
-| `error: unknown Unicode property name: 'Script=Vith'` | 2 | `^\p{Script=Vith}` |
-| `error: unknown Unicode property name: 'Script=Wara'` | 2 | `^\p{Script=Wara}` |
-| `error: unknown Unicode property name: 'Script=Wcho'` | 2 | `^\p{Script=Wcho}` |
-| `error: unknown Unicode property name: 'Script=Xpeo'` | 2 | `^\p{Script=Xpeo}` |
-| `error: unknown Unicode property name: 'Script=Xsux'` | 2 | `^\p{Script=Xsux}` |
-| `error: unknown Unicode property name: 'Script=Yezi'` | 2 | `^\p{Script=Yezi}` |
-| `error: unknown Unicode property name: 'Script=Yiii'` | 2 | `^\p{Script=Yiii}` |
-| `error: unknown Unicode property name: 'Script=Zanb'` | 2 | `^\p{Script=Zanb}` |
-| `error: unknown Unicode property name: 'Script=Zinh'` | 2 | `^\p{Script=Zinh}` |
-| `error: unknown Unicode property name: 'Script=Zyyy'` | 2 | `^\p{Script=Zyyy}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Arab'` | 2 | `^\p{Script_Extensions=Arab}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Beng'` | 2 | `^\p{Script_Extensions=Beng}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Buhd'` | 2 | `^\p{Script_Extensions=Buhd}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Geor'` | 2 | `^\p{Script_Extensions=Geor}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Gong'` | 2 | `^\p{Script_Extensions=Gong}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Gonm'` | 2 | `^\p{Script_Extensions=Gonm}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Gran'` | 2 | `^\p{Script_Extensions=Gran}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Grek'` | 2 | `^\p{Script_Extensions=Grek}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Gujr'` | 2 | `^\p{Script_Extensions=Gujr}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Kali'` | 2 | `^\p{Script_Extensions=Kali}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Knda'` | 2 | `^\p{Script_Extensions=Knda}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Limb'` | 2 | `^\p{Script_Extensions=Limb}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Lina'` | 2 | `^\p{Script_Extensions=Lina}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Linb'` | 2 | `^\p{Script_Extensions=Linb}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Mani'` | 2 | `^\p{Script_Extensions=Mani}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Mult'` | 2 | `^\p{Script_Extensions=Mult}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Ougr'` | 2 | `^\p{Script_Extensions=Ougr}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Perm'` | 2 | `^\p{Script_Extensions=Perm}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Phag'` | 2 | `^\p{Script_Extensions=Phag}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Sind'` | 2 | `^\p{Script_Extensions=Sind}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Sinh'` | 2 | `^\p{Script_Extensions=Sinh}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Sogd'` | 2 | `^\p{Script_Extensions=Sogd}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Takr'` | 2 | `^\p{Script_Extensions=Takr}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Taml'` | 2 | `^\p{Script_Extensions=Taml}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Tglg'` | 2 | `^\p{Script_Extensions=Tglg}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Thaa'` | 2 | `^\p{Script_Extensions=Thaa}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Yezi'` | 2 | `^\p{Script_Extensions=Yezi}` |
 | `error: unknown Unicode property name: 'bidi class = B'` | 2 | `\p{bidi class = B}+` |
 | `error: unknown Unicode property name: 'bidi class:BN'` | 2 | `\p{bidi class:BN}+` |
 | `error: unknown Unicode property name: 'bidi class:LRE'` | 2 | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{bidiclass:lro}` |
@@ -406,112 +115,6 @@ lists each one.
 | `error: unknown Unicode property name: 'bidiclass:es'` | 2 | `\p{bidiclass:es}+` |
 | `error: unknown Unicode property name: 'bidiclass:et'` | 2 | `\p{bidiclass:et}+` |
 | `error: unknown Unicode property name: 'bidiclass:pdf'` | 2 | `\p{bidiclass:pdf}\p{bidiclass:pdi}` |
-| `error: unknown Unicode property name: 'katakana'` | 2 | `\p{katakana}` |
-| `error: unknown Unicode property name: 'sc=Ahom'` | 2 | `^\p{sc=Ahom}` |
-| `error: unknown Unicode property name: 'sc=Anatolian_Hieroglyphs'` | 2 | `^\p{sc=Anatolian_Hieroglyphs}` |
-| `error: unknown Unicode property name: 'sc=Balinese'` | 2 | `^\p{sc=Balinese}` |
-| `error: unknown Unicode property name: 'sc=Bamum'` | 2 | `^\p{sc=Bamum}` |
-| `error: unknown Unicode property name: 'sc=Bassa_Vah'` | 2 | `^\p{sc=Bassa_Vah}` |
-| `error: unknown Unicode property name: 'sc=Batak'` | 2 | `^\p{sc=Batak}` |
-| `error: unknown Unicode property name: 'sc=Bhaiksuki'` | 2 | `^\p{sc=Bhaiksuki}` |
-| `error: unknown Unicode property name: 'sc=Brahmi'` | 2 | `^\p{sc=Brahmi}` |
-| `error: unknown Unicode property name: 'sc=Braille'` | 2 | `^\p{sc=Braille}` |
-| `error: unknown Unicode property name: 'sc=Canadian_Aboriginal'` | 2 | `^\p{sc=Canadian_Aboriginal}` |
-| `error: unknown Unicode property name: 'sc=Cham'` | 2 | `^\p{sc=Cham}` |
-| `error: unknown Unicode property name: 'sc=Chorasmian'` | 2 | `^\p{sc=Chorasmian}` |
-| `error: unknown Unicode property name: 'sc=Common'` | 2 | `^\p{sc=Common}` |
-| `error: unknown Unicode property name: 'sc=Cuneiform'` | 2 | `^\p{sc=Cuneiform}` |
-| `error: unknown Unicode property name: 'sc=Deseret'` | 2 | `^\p{sc=Deseret}` |
-| `error: unknown Unicode property name: 'sc=Dives_Akuru'` | 2 | `^\p{sc=Dives_Akuru}` |
-| `error: unknown Unicode property name: 'sc=Egyptian_Hieroglyphs'` | 2 | `^\p{sc=Egyptian_Hieroglyphs}` |
-| `error: unknown Unicode property name: 'sc=Elymaic'` | 2 | `^\p{sc=Elymaic}` |
-| `error: unknown Unicode property name: 'sc=Garay'` | 2 | `^\p{sc=Garay}` |
-| `error: unknown Unicode property name: 'sc=Gurung_Khema'` | 2 | `^\p{sc=Gurung_Khema}` |
-| `error: unknown Unicode property name: 'sc=Hatran'` | 2 | `^\p{sc=Hatran}` |
-| `error: unknown Unicode property name: 'sc=Imperial_Aramaic'` | 2 | `^\p{sc=Imperial_Aramaic}` |
-| `error: unknown Unicode property name: 'sc=Inherited'` | 2 | `^\p{sc=Inherited}` |
-| `error: unknown Unicode property name: 'sc=Inscriptional_Pahlavi'` | 2 | `^\p{sc=Inscriptional_Pahlavi}` |
-| `error: unknown Unicode property name: 'sc=Inscriptional_Parthian'` | 2 | `^\p{sc=Inscriptional_Parthian}` |
-| `error: unknown Unicode property name: 'sc=Kawi'` | 2 | `^\p{sc=Kawi}` |
-| `error: unknown Unicode property name: 'sc=Kharoshthi'` | 2 | `^\p{sc=Kharoshthi}` |
-| `error: unknown Unicode property name: 'sc=Khitan_Small_Script'` | 2 | `^\p{sc=Khitan_Small_Script}` |
-| `error: unknown Unicode property name: 'sc=Khmer'` | 2 | `^\p{sc=Khmer}` |
-| `error: unknown Unicode property name: 'sc=Lao'` | 2 | `^\p{sc=Lao}` |
-| `error: unknown Unicode property name: 'sc=Lepcha'` | 2 | `^\p{sc=Lepcha}` |
-| `error: unknown Unicode property name: 'sc=Makasar'` | 2 | `^\p{sc=Makasar}` |
-| `error: unknown Unicode property name: 'sc=Marchen'` | 2 | `^\p{sc=Marchen}` |
-| `error: unknown Unicode property name: 'sc=Medefaidrin'` | 2 | `^\p{sc=Medefaidrin}` |
-| `error: unknown Unicode property name: 'sc=Meetei_Mayek'` | 2 | `^\p{sc=Meetei_Mayek}` |
-| `error: unknown Unicode property name: 'sc=Mende_Kikakui'` | 2 | `^\p{sc=Mende_Kikakui}` |
-| `error: unknown Unicode property name: 'sc=Meroitic_Cursive'` | 2 | `^\p{sc=Meroitic_Cursive}` |
-| `error: unknown Unicode property name: 'sc=Miao'` | 2 | `^\p{sc=Miao}` |
-| `error: unknown Unicode property name: 'sc=Mro'` | 2 | `^\p{sc=Mro}` |
-| `error: unknown Unicode property name: 'sc=Nabataean'` | 2 | `^\p{sc=Nabataean}` |
-| `error: unknown Unicode property name: 'sc=Nag_Mundari'` | 2 | `^\p{sc=Nag_Mundari}` |
-| `error: unknown Unicode property name: 'sc=New_Tai_Lue'` | 2 | `^\p{sc=New_Tai_Lue}` |
-| `error: unknown Unicode property name: 'sc=Nushu'` | 2 | `^\p{sc=Nushu}` |
-| `error: unknown Unicode property name: 'sc=Nyiakeng_Puachue_Hmong'` | 2 | `^\p{sc=Nyiakeng_Puachue_Hmong}` |
-| `error: unknown Unicode property name: 'sc=Ogham'` | 2 | `^\p{sc=Ogham}` |
-| `error: unknown Unicode property name: 'sc=Ol_Chiki'` | 2 | `^\p{sc=Ol_Chiki}` |
-| `error: unknown Unicode property name: 'sc=Ol_Onal'` | 2 | `^\p{sc=Ol_Onal}` |
-| `error: unknown Unicode property name: 'sc=Old_Italic'` | 2 | `^\p{sc=Old_Italic}` |
-| `error: unknown Unicode property name: 'sc=Old_North_Arabian'` | 2 | `^\p{sc=Old_North_Arabian}` |
-| `error: unknown Unicode property name: 'sc=Old_Persian'` | 2 | `^\p{sc=Old_Persian}` |
-| `error: unknown Unicode property name: 'sc=Old_Sogdian'` | 2 | `^\p{sc=Old_Sogdian}` |
-| `error: unknown Unicode property name: 'sc=Old_South_Arabian'` | 2 | `^\p{sc=Old_South_Arabian}` |
-| `error: unknown Unicode property name: 'sc=Osmanya'` | 2 | `^\p{sc=Osmanya}` |
-| `error: unknown Unicode property name: 'sc=Pahawh_Hmong'` | 2 | `^\p{sc=Pahawh_Hmong}` |
-| `error: unknown Unicode property name: 'sc=Palmyrene'` | 2 | `^\p{sc=Palmyrene}` |
-| `error: unknown Unicode property name: 'sc=Pau_Cin_Hau'` | 2 | `^\p{sc=Pau_Cin_Hau}` |
-| `error: unknown Unicode property name: 'sc=Phoenician'` | 2 | `^\p{sc=Phoenician}` |
-| `error: unknown Unicode property name: 'sc=Rejang'` | 2 | `^\p{sc=Rejang}` |
-| `error: unknown Unicode property name: 'sc=Saurashtra'` | 2 | `^\p{sc=Saurashtra}` |
-| `error: unknown Unicode property name: 'sc=Siddham'` | 2 | `^\p{sc=Siddham}` |
-| `error: unknown Unicode property name: 'sc=SignWriting'` | 2 | `^\p{sc=SignWriting}` |
-| `error: unknown Unicode property name: 'sc=Sora_Sompeng'` | 2 | `^\p{sc=Sora_Sompeng}` |
-| `error: unknown Unicode property name: 'sc=Soyombo'` | 2 | `^\p{sc=Soyombo}` |
-| `error: unknown Unicode property name: 'sc=Sundanese'` | 2 | `^\p{sc=Sundanese}` |
-| `error: unknown Unicode property name: 'sc=Sunuwar'` | 2 | `^\p{sc=Sunuwar}` |
-| `error: unknown Unicode property name: 'sc=Tai_Tham'` | 2 | `^\p{sc=Tai_Tham}` |
-| `error: unknown Unicode property name: 'sc=Tai_Viet'` | 2 | `^\p{sc=Tai_Viet}` |
-| `error: unknown Unicode property name: 'sc=Tangsa'` | 2 | `^\p{sc=Tangsa}` |
-| `error: unknown Unicode property name: 'sc=Todhri'` | 2 | `^\p{sc=Todhri}` |
-| `error: unknown Unicode property name: 'sc=Tulu_Tigalari'` | 2 | `^\p{sc=Tulu_Tigalari}` |
-| `error: unknown Unicode property name: 'sc=Ugaritic'` | 2 | `^\p{sc=Ugaritic}` |
-| `error: unknown Unicode property name: 'sc=Vai'` | 2 | `^\p{sc=Vai}` |
-| `error: unknown Unicode property name: 'sc=Vithkuqi'` | 2 | `^\p{sc=Vithkuqi}` |
-| `error: unknown Unicode property name: 'sc=Wancho'` | 2 | `^\p{sc=Wancho}` |
-| `error: unknown Unicode property name: 'sc=Warang_Citi'` | 2 | `^\p{sc=Warang_Citi}` |
-| `error: unknown Unicode property name: 'sc=Zanabazar_Square'` | 2 | `^\p{sc=Zanabazar_Square}` |
-| `error: unknown Unicode property name: 'script extensions:katakana'` | 2 | `\p{script extensions:katakana}` |
-| `error: unknown Unicode property name: 'script:katakana'` | 2 | `\p{script:katakana}` |
-| `error: unknown Unicode property name: 'scx:katakana'` | 2 | `\p{scx:katakana}` |
-| `error: unknown Unicode property name: 'scx=Cpmn'` | 2 | `^\p{scx=Cpmn}` |
-| `error: unknown Unicode property name: 'scx=Cyrl'` | 2 | `^\p{scx=Cyrl}` |
-| `error: unknown Unicode property name: 'scx=Deva'` | 2 | `^\p{scx=Deva}` |
-| `error: unknown Unicode property name: 'scx=Dogr'` | 2 | `^\p{scx=Dogr}` |
-| `error: unknown Unicode property name: 'scx=Guru'` | 2 | `^\p{scx=Guru}` |
-| `error: unknown Unicode property name: 'scx=Hang'` | 2 | `^\p{scx=Hang}` |
-| `error: unknown Unicode property name: 'scx=Hano'` | 2 | `^\p{scx=Hano}` |
-| `error: unknown Unicode property name: 'scx=Java'` | 2 | `^\p{scx=Java}` |
-| `error: unknown Unicode property name: 'scx=Khoj'` | 2 | `^\p{scx=Khoj}` |
-| `error: unknown Unicode property name: 'scx=Latn'` | 2 | `^\p{scx=Latn}` |
-| `error: unknown Unicode property name: 'scx=Mahj'` | 2 | `^\p{scx=Mahj}` |
-| `error: unknown Unicode property name: 'scx=Mlym'` | 2 | `^\p{scx=Mlym}` |
-| `error: unknown Unicode property name: 'scx=Modi'` | 2 | `^\p{scx=Modi}` |
-| `error: unknown Unicode property name: 'scx=Mymr'` | 2 | `^\p{scx=Mymr}` |
-| `error: unknown Unicode property name: 'scx=Nand'` | 2 | `^\p{scx=Nand}` |
-| `error: unknown Unicode property name: 'scx=Nkoo'` | 2 | `^\p{scx=Nkoo}` |
-| `error: unknown Unicode property name: 'scx=Orya'` | 2 | `^\p{scx=Orya}` |
-| `error: unknown Unicode property name: 'scx=Phlp'` | 2 | `^\p{scx=Phlp}` |
-| `error: unknown Unicode property name: 'scx=Rohg'` | 2 | `^\p{scx=Rohg}` |
-| `error: unknown Unicode property name: 'scx=Shrd'` | 2 | `^\p{scx=Shrd}` |
-| `error: unknown Unicode property name: 'scx=Sylo'` | 2 | `^\p{scx=Sylo}` |
-| `error: unknown Unicode property name: 'scx=Syrc'` | 2 | `^\p{scx=Syrc}` |
-| `error: unknown Unicode property name: 'scx=Tagb'` | 2 | `^\p{scx=Tagb}` |
-| `error: unknown Unicode property name: 'scx=Tale'` | 2 | `^\p{scx=Tale}` |
-| `error: unknown Unicode property name: 'scx=Telu'` | 2 | `^\p{scx=Telu}` |
-| `error: unknown Unicode property name: 'scx=Tirh'` | 2 | `^\p{scx=Tirh}` |
 | `error: unknown extension ?# at position 6 (line 1, column 7)` | 2 | `^1234(?# test newlines<U+000A>  inside)` |
 | `error: unknown extension ?( at position 113 (line 3, column 3)` | 2 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …` |
 | `error: unknown extension ?+` | 2 | `xy(?+1)(abc)`, `^(?+1)(?<a>x\|y){0}z` |
@@ -529,58 +132,14 @@ lists each one.
 | `error: nothing to repeat at position 2 (line 1, column 3)` | 1 | `a(*:any <U+000A>name)` |
 | `error: nothing to repeat at position 3 (line 1, column 4)` | 1 | `x (*MARK:ab cd # comment<U+000A>ef) x` |
 | `error: possessive quantifier is only supported of a group whose matches have one length at position 542 (line 16, column…` | 1 | `^<U+000A>(?<re><U+000A># A regular expression is zero or more of these ite…` |
-| `error: script property \p{Adlam} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions) at position 2…` | 1 | `^(\p{Adlam}+)(\p{Bhaiksuki}+)(\p{Marchen}+)(\p{Newa}+)(\p{Os…` |
-| `error: script property \p{Chakma} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 1 | `\p{Chakma}\d` |
-| `error: script property \p{Dogra} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions) at position 2…` | 1 | `^(\p{Dogra}+)(\p{Gunjala_Gondi}+)(\p{Hanifi_Rohingya}+)(\p{M…` |
-| `error: script property \p{Kirat_Rai} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 1 | `^\p{Kirat_Rai}` |
-| `error: script property \p{Takri} is not supported with syntax 'pcre' (PCRE2 matches the Script_Extensions)` | 1 | `\p{Takri}\d` |
-| `error: unknown Unicode property name: '  ^ L u '` | 1 | `\p{  ^ L u }` |
-| `error: unknown Unicode property name: ' L '` | 1 | `\p{ L }` |
 | `error: unknown Unicode property name: 'Bidi_C'` | 1 | `\p{Bidi_C}\p{bidicontrol}` |
 | `error: unknown Unicode property name: 'Bidi_M'` | 1 | `\p{Bidi_M}\p{bidimirrored}` |
 | `error: unknown Unicode property name: 'Join Control'` | 1 | `\p{Join Control}\p{joinc}` |
 | `error: unknown Unicode property name: 'Lowercase'` | 1 | `\p{Lowercase}\p{lower}` |
 | `error: unknown Unicode property name: 'Non Character Code Point'` | 1 | `\p{Non Character Code Point}\p{nchar}` |
-| `error: unknown Unicode property name: 'Script=Gara'` | 1 | `^\p{Script=Gara}` |
-| `error: unknown Unicode property name: 'Script=Gukh'` | 1 | `^\p{Script=Gukh}` |
-| `error: unknown Unicode property name: 'Script=Krai'` | 1 | `^\p{Script=Krai}` |
-| `error: unknown Unicode property name: 'Script=Onao'` | 1 | `^\p{Script=Onao}` |
-| `error: unknown Unicode property name: 'Script=Sunu'` | 1 | `^\p{Script=Sunu}` |
-| `error: unknown Unicode property name: 'Script=Todr'` | 1 | `^\p{Script=Todr}` |
-| `error: unknown Unicode property name: 'Script=Tutg'` | 1 | `^\p{Script=Tutg}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Adlm'` | 1 | `^\p{Script_Extensions=Adlm}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Armn'` | 1 | `^\p{Script_Extensions=Armn}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Avst'` | 1 | `^\p{Script_Extensions=Avst}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Bopo'` | 1 | `^\p{Script_Extensions=Bopo}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Bugi'` | 1 | `^\p{Script_Extensions=Bugi}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Cakm'` | 1 | `^\p{Script_Extensions=Cakm}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Cari'` | 1 | `^\p{Script_Extensions=Cari}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Copt'` | 1 | `^\p{Script_Extensions=Copt}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Cprt'` | 1 | `^\p{Script_Extensions=Cprt}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Dupl'` | 1 | `^\p{Script_Extensions=Dupl}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Ethi'` | 1 | `^\p{Script_Extensions=Ethi}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Gara'` | 1 | `^\p{Script_Extensions=Gara}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Glag'` | 1 | `^\p{Script_Extensions=Glag}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Hani'` | 1 | `^\p{Script_Extensions=Hani}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Hira'` | 1 | `^\p{Script_Extensions=Hira}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Kana'` | 1 | `^\p{Script_Extensions=Kana}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Kthi'` | 1 | `^\p{Script_Extensions=Kthi}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Lisu'` | 1 | `^\p{Script_Extensions=Lisu}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Mand'` | 1 | `^\p{Script_Extensions=Mand}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Mero'` | 1 | `^\p{Script_Extensions=Mero}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Mong'` | 1 | `^\p{Script_Extensions=Mong}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Onao'` | 1 | `^\p{Script_Extensions=Onao}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Orkh'` | 1 | `^\p{Script_Extensions=Orkh}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Osge'` | 1 | `^\p{Script_Extensions=Osge}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Runr'` | 1 | `^\p{Script_Extensions=Runr}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Tfng'` | 1 | `^\p{Script_Extensions=Tfng}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Tibt'` | 1 | `^\p{Script_Extensions=Tibt}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Todr'` | 1 | `^\p{Script_Extensions=Todr}` |
-| `error: unknown Unicode property name: 'Script_Extensions=Yiii'` | 1 | `^\p{Script_Extensions=Yiii}` |
 | `error: unknown Unicode property name: 'UPPERcase'` | 1 | `\p{UPPERcase}\p{upper}` |
 | `error: unknown Unicode property name: 'ahex'` | 1 | `\p{ahex}\p{asciihexdigit}` |
 | `error: unknown Unicode property name: 'alpha'` | 1 | `\p{alpha}\p{alphabetic}` |
-| `error: unknown Unicode property name: 'ascii'` | 1 | `\p{ascii}\p{ascii}` |
 | `error: unknown Unicode property name: 'b_c = aN'` | 1 | `\p{b_c = aN}+` |
 | `error: unknown Unicode property name: 'bc = al'` | 1 | `\p{bc = al}+` |
 | `error: unknown Unicode property name: 'bidi class = aN'` | 1 | `\p{bidi class = aN}+` |
@@ -620,43 +179,8 @@ lists each one.
 | `error: unknown Unicode property name: 'quotationmark'` | 1 | `\p{quotationmark}\p{qmark}` |
 | `error: unknown Unicode property name: 'radical'` | 1 | `\p{radical}\p{radical}` |
 | `error: unknown Unicode property name: 'regionalindicator'` | 1 | `\p{regionalindicator}\p{ri}` |
-| `error: unknown Unicode property name: 'sc:Arabic'` | 1 | `^[\p{sc:Arabic}]` |
-| `error: unknown Unicode property name: 'sc=Kirat_Rai'` | 1 | `^\p{sc=Kirat_Rai}` |
-| `error: unknown Unicode property name: 'scx=Adlm'` | 1 | `^\p{scx=Adlm}` |
-| `error: unknown Unicode property name: 'scx=Aghb'` | 1 | `^\p{scx=Aghb}` |
-| `error: unknown Unicode property name: 'scx=Bopo'` | 1 | `^\p{scx=Bopo}` |
-| `error: unknown Unicode property name: 'scx=Bugi'` | 1 | `^\p{scx=Bugi}` |
-| `error: unknown Unicode property name: 'scx=Cakm'` | 1 | `^\p{scx=Cakm}` |
-| `error: unknown Unicode property name: 'scx=Cher'` | 1 | `^\p{scx=Cher}` |
-| `error: unknown Unicode property name: 'scx=Copt'` | 1 | `^\p{scx=Copt}` |
-| `error: unknown Unicode property name: 'scx=Cprt'` | 1 | `^\p{scx=Cprt}` |
-| `error: unknown Unicode property name: 'scx=Dupl'` | 1 | `^\p{scx=Dupl}` |
-| `error: unknown Unicode property name: 'scx=Elba'` | 1 | `^\p{scx=Elba}` |
-| `error: unknown Unicode property name: 'scx=Glag'` | 1 | `^\p{scx=Glag}` |
-| `error: unknown Unicode property name: 'scx=Goth'` | 1 | `^\p{scx=Goth}` |
-| `error: unknown Unicode property name: 'scx=Gukh'` | 1 | `^\p{scx=Gukh}` |
-| `error: unknown Unicode property name: 'scx=Hani'` | 1 | `^\p{scx=Hani}` |
-| `error: unknown Unicode property name: 'scx=Hebr'` | 1 | `^\p{scx=Hebr}` |
-| `error: unknown Unicode property name: 'scx=Hira'` | 1 | `^\p{scx=Hira}` |
-| `error: unknown Unicode property name: 'scx=Hung'` | 1 | `^\p{scx=Hung}` |
-| `error: unknown Unicode property name: 'scx=Kana'` | 1 | `^\p{scx=Kana}` |
-| `error: unknown Unicode property name: 'scx=Kthi'` | 1 | `^\p{scx=Kthi}` |
-| `error: unknown Unicode property name: 'scx=Lyci'` | 1 | `^\p{scx=Lyci}` |
-| `error: unknown Unicode property name: 'scx=Lydi'` | 1 | `^\p{scx=Lydi}` |
-| `error: unknown Unicode property name: 'scx=Mand'` | 1 | `^\p{scx=Mand}` |
-| `error: unknown Unicode property name: 'scx=Mong'` | 1 | `^\p{scx=Mong}` |
-| `error: unknown Unicode property name: 'scx=Newa'` | 1 | `^\p{scx=Newa}` |
-| `error: unknown Unicode property name: 'scx=Samr'` | 1 | `^\p{scx=Samr}` |
-| `error: unknown Unicode property name: 'scx=Shaw'` | 1 | `^\p{scx=Shaw}` |
-| `error: unknown Unicode property name: 'scx=Sunu'` | 1 | `^\p{scx=Sunu}` |
-| `error: unknown Unicode property name: 'scx=Tang'` | 1 | `^\p{scx=Tang}` |
-| `error: unknown Unicode property name: 'scx=Thai'` | 1 | `^\p{scx=Thai}` |
-| `error: unknown Unicode property name: 'scx=Toto'` | 1 | `^\p{scx=Toto}` |
-| `error: unknown Unicode property name: 'scx=Tutg'` | 1 | `^\p{scx=Tutg}` |
-| `error: unknown Unicode property name: 'scx=Yiii'` | 1 | `^\p{scx=Yiii}` |
 | `error: unknown Unicode property name: 'sentenceterminal'` | 1 | `\p{sentenceterminal}\p{sterm}` |
 | `error: unknown Unicode property name: 'soft dotted'` | 1 | `\p{soft dotted}\p{sd}` |
-| `error: unknown Unicode property name: 'taml'` | 1 | `[\p{taml}\p{sc:ugar}]+` |
 | `error: unknown Unicode property name: 'terminalpunctuation'` | 1 | `\p{terminalpunctuation}\p{term}` |
 | `error: unknown Unicode property name: 'unified ideograph'` | 1 | `\p{unified ideograph}\p{uideo}` |
 | `error: unknown Unicode property name: 'variationselector'` | 1 | `\p{variationselector}\p{vs}` |

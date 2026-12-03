@@ -79,7 +79,8 @@ a scan DFA that dies or ends at every ill-formed byte
 
 ## Unicode Data
 
-`_unicode_tables.py` holds the general categories, scripts and case folds
+`_unicode_tables.py` holds the general categories, scripts (with their
+Script_Extensions and aliases) and case folds
 of each Unicode version in `unicode_data.UNICODE_VERSIONS` (re2: 15.1,
 oniguruma and pcre: 16.0), so results do not depend on the Python's `unicodedata`.
 To change a version, edit `VERSIONS` in `tools/gen_unicode_tables.py` and

@@ -11,6 +11,11 @@ Per Unicode version:
   (``CaseFolding.txt`` status C and S).
 * ``"full_folds"``: ``"<cp>:<fold>,<fold>..."``, the full case folds of
   more than one character (status F).
+* ``"script_extensions"``: script name → the ranges whose
+  Script_Extensions list it (``ScriptExtensions.txt``; a code point not
+  listed there has its script as its only extension).
+* ``"script_aliases"``: ``"<alias>:<script>"``, the other names of a
+  script (``PropertyValueAliases.txt``: ``Latn``, ``Qaai``).
 """
 
 TABLES: dict[str, dict] = {
@@ -1016,6 +1021,256 @@ TABLES: dict[str, dict] = {
                 "11A00-11A47"
             ),
         },
+        "script_extensions": {
+            "Adlam": (
+                "61F 640"
+            ),
+            "Arabic": (
+                "60C 61B-61C 61F 640 64B-655 660-669 670 6D4 FD3E-FD3F FDF2 FDFD "
+                "102E0-102FB"
+            ),
+            "Bengali": (
+                "951-952 964-965 9E6-9EF 1CD0 1CD2 1CD5-1CD6 1CD8 1CE1 1CEA 1CED 1CF2 "
+                "1CF5-1CF7 A8F1"
+            ),
+            "Bopomofo": (
+                "3001-3003 3008-3011 3013-301F 302A-302D 3030 3037 30FB FE45-FE46 "
+                "FF61-FF65"
+            ),
+            "Buginese": (
+                "A9CF"
+            ),
+            "Buhid": (
+                "1735-1736"
+            ),
+            "Chakma": (
+                "9E6-9EF 1040-1049"
+            ),
+            "Coptic": (
+                "102E0-102FB"
+            ),
+            "Cypriot": (
+                "10100-10102 10107-10133 10137-1013F"
+            ),
+            "Cypro_Minoan": (
+                "10100-10101"
+            ),
+            "Cyrillic": (
+                "483-487 1DF8 2E43 A66F"
+            ),
+            "Devanagari": (
+                "951-952 964-96F 1CD0-1CF6 1CF8-1CF9 20F0 A830-A839 A8F1 A8F3"
+            ),
+            "Dogra": (
+                "964-96F A830-A839"
+            ),
+            "Duployan": (
+                "1BCA0-1BCA3"
+            ),
+            "Georgian": (
+                "10FB"
+            ),
+            "Glagolitic": (
+                "484 487 2E43 A66F"
+            ),
+            "Grantha": (
+                "951-952 964-965 BE6-BF3 1CD0 1CD2-1CD3 1CF2-1CF4 1CF8-1CF9 20F0 11301 "
+                "11303 1133B-1133C 11FD0-11FD1 11FD3"
+            ),
+            "Greek": (
+                "342 345 1DC0-1DC1"
+            ),
+            "Gujarati": (
+                "951-952 964-965 AE6-AEF A830-A839"
+            ),
+            "Gunjala_Gondi": (
+                "964-965"
+            ),
+            "Gurmukhi": (
+                "951-952 964-965 A66-A6F A830-A839"
+            ),
+            "Han": (
+                "3001-3003 3006 3008-3011 3013-301F 302A-302D 3030 3037 303C-303F 30FB "
+                "3190-319F 31C0-31E3 3220-3247 3280-32B0 32C0-32CB 32FF 3358-3370 "
+                "337B-337F 33E0-33FE A700-A707 FE45-FE46 FF61-FF65 1D360-1D371 1F250-1F251"
+            ),
+            "Hangul": (
+                "3001-3003 3008-3011 3013-301F 3030 3037 30FB FE45-FE46 FF61-FF65"
+            ),
+            "Hanifi_Rohingya": (
+                "60C 61B 61F 640 6D4"
+            ),
+            "Hanunoo": (
+                "1735-1736"
+            ),
+            "Hiragana": (
+                "3001-3003 3008-3011 3013-301F 3030-3035 3037 303C-303D 3099-309C 30A0 "
+                "30FB-30FC FE45-FE46 FF61-FF65 FF70 FF9E-FF9F"
+            ),
+            "Javanese": (
+                "A9CF"
+            ),
+            "Kaithi": (
+                "966-96F A830-A839"
+            ),
+            "Kannada": (
+                "951-952 964-965 CE6-CEF 1CD0 1CD2 1CDA 1CF2 1CF4 A830-A835"
+            ),
+            "Katakana": (
+                "3001-3003 3008-3011 3013-301F 3030-3035 3037 303C-303D 3099-309C 30A0 "
+                "30FB-30FC FE45-FE46 FF61-FF65 FF70 FF9E-FF9F"
+            ),
+            "Kayah_Li": (
+                "A92E"
+            ),
+            "Khojki": (
+                "AE6-AEF A830-A839"
+            ),
+            "Khudawadi": (
+                "964-965 A830-A839"
+            ),
+            "Latin": (
+                "363-36F 485-486 951-952 10FB 202F 20F0 A700-A707 A92E"
+            ),
+            "Limbu": (
+                "965"
+            ),
+            "Linear_A": (
+                "10107-10133"
+            ),
+            "Linear_B": (
+                "10100-10102 10107-10133 10137-1013F"
+            ),
+            "Mahajani": (
+                "964-96F A830-A839"
+            ),
+            "Malayalam": (
+                "951-952 964-965 1CDA 1CF2 A830-A832"
+            ),
+            "Mandaic": (
+                "640"
+            ),
+            "Manichaean": (
+                "640 10AF2"
+            ),
+            "Masaram_Gondi": (
+                "964-965"
+            ),
+            "Modi": (
+                "A830-A839"
+            ),
+            "Mongolian": (
+                "1802-1803 1805 202F"
+            ),
+            "Multani": (
+                "A66-A6F"
+            ),
+            "Myanmar": (
+                "1040-1049 A92E"
+            ),
+            "Nandinagari": (
+                "964-965 CE6-CEF 1CE9 1CF2 1CFA A830-A835"
+            ),
+            "Nko": (
+                "60C 61B 61F FD3E-FD3F"
+            ),
+            "Old_Permic": (
+                "483"
+            ),
+            "Old_Uyghur": (
+                "640 10AF2"
+            ),
+            "Oriya": (
+                "951-952 964-965 1CDA 1CF2"
+            ),
+            "Phags_Pa": (
+                "1802-1803 1805"
+            ),
+            "Psalter_Pahlavi": (
+                "640"
+            ),
+            "Sharada": (
+                "951 1CD7 1CD9 1CDC-1CDD 1CE0 A830-A835 A838"
+            ),
+            "Sinhala": (
+                "964-965 1CF2"
+            ),
+            "Sogdian": (
+                "640"
+            ),
+            "Syloti_Nagri": (
+                "964-965 9E6-9EF"
+            ),
+            "Syriac": (
+                "60C 61B-61C 61F 640 64B-655 670 1DF8 1DFA"
+            ),
+            "Tagalog": (
+                "1735-1736"
+            ),
+            "Tagbanwa": (
+                "1735-1736"
+            ),
+            "Tai_Le": (
+                "1040-1049"
+            ),
+            "Takri": (
+                "964-965 A830-A839"
+            ),
+            "Tamil": (
+                "951-952 964-965 BE6-BF3 1CDA A8F3 11301 11303 1133B-1133C 11FD0-11FD1 "
+                "11FD3"
+            ),
+            "Telugu": (
+                "951-952 964-965 1CDA 1CF2"
+            ),
+            "Thaana": (
+                "60C 61B-61C 61F 660-669 FDF2 FDFD"
+            ),
+            "Tirhuta": (
+                "951-952 964-965 1CF2 A830-A839"
+            ),
+            "Yezidi": (
+                "60C 61B 61F 660-669"
+            ),
+            "Yi": (
+                "3001-3002 3008-3011 3014-301B 30FB FF61-FF65"
+            ),
+        },
+        "script_aliases": (
+            "Adlm:Adlam Aghb:Caucasian_Albanian Arab:Arabic Armi:Imperial_Aramaic "
+            "Armn:Armenian Avst:Avestan Bali:Balinese Bamu:Bamum Bass:Bassa_Vah Batk:Batak "
+            "Beng:Bengali Bhks:Bhaiksuki Bopo:Bopomofo Brah:Brahmi Brai:Braille "
+            "Bugi:Buginese Buhd:Buhid Cakm:Chakma Cans:Canadian_Aboriginal Cari:Carian "
+            "Cher:Cherokee Chrs:Chorasmian Copt:Coptic Cpmn:Cypro_Minoan Cprt:Cypriot "
+            "Cyrl:Cyrillic Deva:Devanagari Diak:Dives_Akuru Dogr:Dogra Dsrt:Deseret "
+            "Dupl:Duployan Egyp:Egyptian_Hieroglyphs Elba:Elbasan Elym:Elymaic "
+            "Ethi:Ethiopic Geor:Georgian Glag:Glagolitic Gong:Gunjala_Gondi "
+            "Gonm:Masaram_Gondi Goth:Gothic Gran:Grantha Grek:Greek Gujr:Gujarati "
+            "Guru:Gurmukhi Hang:Hangul Hani:Han Hano:Hanunoo Hatr:Hatran Hebr:Hebrew "
+            "Hira:Hiragana Hluw:Anatolian_Hieroglyphs Hmng:Pahawh_Hmong "
+            "Hmnp:Nyiakeng_Puachue_Hmong Hrkt:Katakana_Or_Hiragana Hung:Old_Hungarian "
+            "Ital:Old_Italic Java:Javanese Kali:Kayah_Li Kana:Katakana Khar:Kharoshthi "
+            "Khmr:Khmer Khoj:Khojki Kits:Khitan_Small_Script Knda:Kannada Kthi:Kaithi "
+            "Lana:Tai_Tham Laoo:Lao Latn:Latin Lepc:Lepcha Limb:Limbu Lina:Linear_A "
+            "Linb:Linear_B Lyci:Lycian Lydi:Lydian Mahj:Mahajani Maka:Makasar Mand:Mandaic "
+            "Mani:Manichaean Marc:Marchen Medf:Medefaidrin Mend:Mende_Kikakui "
+            "Merc:Meroitic_Cursive Mero:Meroitic_Hieroglyphs Mlym:Malayalam Mong:Mongolian "
+            "Mroo:Mro Mtei:Meetei_Mayek Mult:Multani Mymr:Myanmar Nagm:Nag_Mundari "
+            "Nand:Nandinagari Narb:Old_North_Arabian Nbat:Nabataean Nkoo:Nko Nshu:Nushu "
+            "Ogam:Ogham Olck:Ol_Chiki Orkh:Old_Turkic Orya:Oriya Osge:Osage Osma:Osmanya "
+            "Ougr:Old_Uyghur Palm:Palmyrene Pauc:Pau_Cin_Hau Perm:Old_Permic Phag:Phags_Pa "
+            "Phli:Inscriptional_Pahlavi Phlp:Psalter_Pahlavi Phnx:Phoenician Plrd:Miao "
+            "Prti:Inscriptional_Parthian Qaac:Coptic Qaai:Inherited Rjng:Rejang "
+            "Rohg:Hanifi_Rohingya Runr:Runic Samr:Samaritan Sarb:Old_South_Arabian "
+            "Saur:Saurashtra Sgnw:SignWriting Shaw:Shavian Shrd:Sharada Sidd:Siddham "
+            "Sind:Khudawadi Sinh:Sinhala Sogd:Sogdian Sogo:Old_Sogdian Sora:Sora_Sompeng "
+            "Soyo:Soyombo Sund:Sundanese Sylo:Syloti_Nagri Syrc:Syriac Tagb:Tagbanwa "
+            "Takr:Takri Tale:Tai_Le Talu:New_Tai_Lue Taml:Tamil Tang:Tangut Tavt:Tai_Viet "
+            "Telu:Telugu Tfng:Tifinagh Tglg:Tagalog Thaa:Thaana Tibt:Tibetan Tirh:Tirhuta "
+            "Tnsa:Tangsa Ugar:Ugaritic Vaii:Vai Vith:Vithkuqi Wara:Warang_Citi Wcho:Wancho "
+            "Xpeo:Old_Persian Xsux:Cuneiform Yezi:Yezidi Yiii:Yi Zanb:Zanabazar_Square "
+            "Zinh:Inherited Zyyy:Common Zzzz:Unknown"
+        ),
         "simple_folds": (
             "41:61 42:62 43:63 44:64 45:65 46:66 47:67 48:68 49:69 4A:6A 4B:6B 4C:6C 4D:6D "
             "4E:6E 4F:6F 50:70 51:71 52:72 53:73 54:74 55:75 56:76 57:77 58:78 59:79 5A:7A "
@@ -2273,6 +2528,352 @@ TABLES: dict[str, dict] = {
                 "11A00-11A47"
             ),
         },
+        "script_extensions": {
+            "Adlam": (
+                "61F 640 204F 2E41"
+            ),
+            "Arabic": (
+                "60C 61B-61C 61F 640 64B-655 660-669 670 6D4 204F 2E41 FD3E-FD3F FDF2 FDFD "
+                "102E0-102FB"
+            ),
+            "Armenian": (
+                "308 589"
+            ),
+            "Avestan": (
+                "B7 2E30-2E31"
+            ),
+            "Bengali": (
+                "2BC 951-952 964-965 9E6-9EF 1CD0 1CD2 1CD5-1CD6 1CD8 1CE1 1CEA 1CED 1CF2 "
+                "1CF5-1CF7 A8F1"
+            ),
+            "Bopomofo": (
+                "2C7 2C9-2CB 2D9 3001-3003 3008-3011 3013-301F 302A-302D 3030 3037 30FB "
+                "FE45-FE46 FF61-FF65"
+            ),
+            "Buginese": (
+                "A9CF"
+            ),
+            "Buhid": (
+                "1735-1736"
+            ),
+            "Carian": (
+                "B7 205A 205D 2E31"
+            ),
+            "Caucasian_Albanian": (
+                "304 331 35E"
+            ),
+            "Chakma": (
+                "9E6-9EF 1040-1049"
+            ),
+            "Cherokee": (
+                "300-302 304 30B-30C 323-324 330-331"
+            ),
+            "Coptic": (
+                "B7 300 304-305 307 374-375 2E17 102E0-102FB"
+            ),
+            "Cypriot": (
+                "10100-10102 10107-10133 10137-1013F"
+            ),
+            "Cypro_Minoan": (
+                "10100-10101"
+            ),
+            "Cyrillic": (
+                "2BC 300-302 304 306 308 30B 311 483-487 1DF8 2E43 A66F"
+            ),
+            "Devanagari": (
+                "2BC 951-952 964-96F 1CD0-1CF6 1CF8-1CF9 20F0 A830-A839 A8F1 A8F3"
+            ),
+            "Dogra": (
+                "964-96F A830-A839"
+            ),
+            "Duployan": (
+                "B7 307-308 30A 323-324 2E3C 1BCA0-1BCA3"
+            ),
+            "Elbasan": (
+                "B7 305"
+            ),
+            "Ethiopic": (
+                "30E"
+            ),
+            "Garay": (
+                "60C 61B 61F"
+            ),
+            "Georgian": (
+                "B7 589 10FB 205A 2E31"
+            ),
+            "Glagolitic": (
+                "B7 303 305 484 487 589 10FB 205A 2E43 A66F"
+            ),
+            "Gothic": (
+                "B7 304-305 308 331"
+            ),
+            "Grantha": (
+                "951-952 964-965 BE6-BF3 1CD0 1CD2-1CD3 1CF2-1CF4 1CF8-1CF9 20F0 11301 "
+                "11303 1133B-1133C 11FD0-11FD1 11FD3"
+            ),
+            "Greek": (
+                "B7 300-301 304 306 308 313 342 345 374-375 1DC0-1DC1 205D"
+            ),
+            "Gujarati": (
+                "951-952 964-965 AE6-AEF A830-A839"
+            ),
+            "Gunjala_Gondi": (
+                "B7 964-965"
+            ),
+            "Gurmukhi": (
+                "951-952 964-965 A66-A6F A830-A839"
+            ),
+            "Gurung_Khema": (
+                "965"
+            ),
+            "Han": (
+                "B7 2FF0-2FFF 3001-3003 3006 3008-3011 3013-301F 302A-302D 3030 3037 "
+                "303C-303F 30FB 3190-319F 31C0-31E5 31EF 3220-3247 3280-32B0 32C0-32CB "
+                "32FF 3358-3370 337B-337F 33E0-33FE A700-A707 FE45-FE46 FF61-FF65 "
+                "1D360-1D371 1F250-1F251"
+            ),
+            "Hangul": (
+                "3001-3003 3008-3011 3013-301F 3030 3037 30FB FE45-FE46 FF61-FF65"
+            ),
+            "Hanifi_Rohingya": (
+                "60C 61B 61F 640 6D4"
+            ),
+            "Hanunoo": (
+                "1735-1736"
+            ),
+            "Hebrew": (
+                "307-308"
+            ),
+            "Hiragana": (
+                "3001-3003 3008-3011 3013-301F 3030-3035 3037 303C-303D 3099-309C 30A0 "
+                "30FB-30FC FE45-FE46 FF61-FF65 FF70 FF9E-FF9F"
+            ),
+            "Javanese": (
+                "A9CF"
+            ),
+            "Kaithi": (
+                "966-96F 2E31 A830-A839"
+            ),
+            "Kannada": (
+                "951-952 964-965 CE6-CEF 1CD0 1CD2-1CD3 1CDA 1CF2 1CF4 A830-A835"
+            ),
+            "Katakana": (
+                "305 323 3001-3003 3008-3011 3013-301F 3030-3035 3037 303C-303D 3099-309C "
+                "30A0 30FB-30FC FE45-FE46 FF61-FF65 FF70 FF9E-FF9F"
+            ),
+            "Kayah_Li": (
+                "A92E"
+            ),
+            "Khojki": (
+                "AE6-AEF A830-A839"
+            ),
+            "Khudawadi": (
+                "964-965 A830-A839"
+            ),
+            "Latin": (
+                "B7 2BC 2C7 2C9-2CB 2CD 2D7 2D9 300-30E 310-311 313 320 323-325 32D-32E "
+                "330-331 358 35E 363-36F 485-486 951-952 10FB 1DF8 202F 20F0 2E17 "
+                "A700-A707 A92E"
+            ),
+            "Limbu": (
+                "965"
+            ),
+            "Linear_A": (
+                "10107-10133"
+            ),
+            "Linear_B": (
+                "10100-10102 10107-10133 10137-1013F"
+            ),
+            "Lisu": (
+                "2BC 2CD 300A-300B"
+            ),
+            "Lycian": (
+                "205A"
+            ),
+            "Lydian": (
+                "B7 2E31"
+            ),
+            "Mahajani": (
+                "B7 964-96F A830-A839"
+            ),
+            "Malayalam": (
+                "951-952 964-965 1CDA 1CF2 A830-A832"
+            ),
+            "Mandaic": (
+                "640"
+            ),
+            "Manichaean": (
+                "640 10AF2"
+            ),
+            "Masaram_Gondi": (
+                "964-965"
+            ),
+            "Meroitic_Hieroglyphs": (
+                "205D"
+            ),
+            "Modi": (
+                "A830-A839"
+            ),
+            "Mongolian": (
+                "1802-1803 1805 202F 3001-3002 3008-300B"
+            ),
+            "Multani": (
+                "A66-A6F"
+            ),
+            "Myanmar": (
+                "1040-1049 A92E"
+            ),
+            "Nandinagari": (
+                "964-965 CE6-CEF 1CE9 1CF2 1CFA A830-A835"
+            ),
+            "Nko": (
+                "60C 61B 61F FD3E-FD3F"
+            ),
+            "Ol_Onal": (
+                "964-965"
+            ),
+            "Old_Hungarian": (
+                "205A 205D 2E31 2E41"
+            ),
+            "Old_Permic": (
+                "B7 300 306-308 313 483"
+            ),
+            "Old_Turkic": (
+                "205A 2E30"
+            ),
+            "Old_Uyghur": (
+                "640 10AF2"
+            ),
+            "Oriya": (
+                "951-952 964-965 1CDA 1CF2"
+            ),
+            "Osage": (
+                "301 304 30B 358"
+            ),
+            "Phags_Pa": (
+                "1802-1803 1805 202F 3002"
+            ),
+            "Psalter_Pahlavi": (
+                "640"
+            ),
+            "Runic": (
+                "16EB-16ED"
+            ),
+            "Samaritan": (
+                "2E31"
+            ),
+            "Sharada": (
+                "951 1CD7 1CD9 1CDC-1CDD 1CE0 A830-A835 A838"
+            ),
+            "Shavian": (
+                "B7"
+            ),
+            "Sinhala": (
+                "964-965 1CF2"
+            ),
+            "Sogdian": (
+                "640"
+            ),
+            "Sunuwar": (
+                "300-301 303 30D 310 32D 331"
+            ),
+            "Syloti_Nagri": (
+                "964-965 9E6-9EF"
+            ),
+            "Syriac": (
+                "303-304 307-308 30A 320 323-325 32D-32E 330 60C 61B-61C 61F 640 64B-655 "
+                "670 1DF8 1DFA"
+            ),
+            "Tagalog": (
+                "1735-1736"
+            ),
+            "Tagbanwa": (
+                "1735-1736"
+            ),
+            "Tai_Le": (
+                "300-301 307-308 30C 1040-1049"
+            ),
+            "Takri": (
+                "964-965 A830-A839"
+            ),
+            "Tamil": (
+                "951-952 964-965 BE6-BF3 1CDA A8F3 11301 11303 1133B-1133C 11FD0-11FD1 "
+                "11FD3"
+            ),
+            "Tangut": (
+                "2FF0-2FFF 31EF"
+            ),
+            "Telugu": (
+                "951-952 964-965 1CDA 1CF2"
+            ),
+            "Thaana": (
+                "60C 61B-61C 61F 660-669 FDF2 FDFD"
+            ),
+            "Thai": (
+                "2BC 2D7 303 331"
+            ),
+            "Tibetan": (
+                "3008-300B"
+            ),
+            "Tifinagh": (
+                "302 304 307 309"
+            ),
+            "Tirhuta": (
+                "951-952 964-965 1CF2 A830-A839"
+            ),
+            "Todhri": (
+                "301 304 307 311 313 35E"
+            ),
+            "Toto": (
+                "2BC"
+            ),
+            "Tulu_Tigalari": (
+                "CE6-CEF 1CF2 1CF4 A830-A835 A8F1"
+            ),
+            "Yezidi": (
+                "60C 61B 61F 660-669"
+            ),
+            "Yi": (
+                "3001-3002 3008-3011 3014-301B 30FB FF61-FF65"
+            ),
+        },
+        "script_aliases": (
+            "Adlm:Adlam Aghb:Caucasian_Albanian Arab:Arabic Armi:Imperial_Aramaic "
+            "Armn:Armenian Avst:Avestan Bali:Balinese Bamu:Bamum Bass:Bassa_Vah Batk:Batak "
+            "Beng:Bengali Bhks:Bhaiksuki Bopo:Bopomofo Brah:Brahmi Brai:Braille "
+            "Bugi:Buginese Buhd:Buhid Cakm:Chakma Cans:Canadian_Aboriginal Cari:Carian "
+            "Cher:Cherokee Chrs:Chorasmian Copt:Coptic Cpmn:Cypro_Minoan Cprt:Cypriot "
+            "Cyrl:Cyrillic Deva:Devanagari Diak:Dives_Akuru Dogr:Dogra Dsrt:Deseret "
+            "Dupl:Duployan Egyp:Egyptian_Hieroglyphs Elba:Elbasan Elym:Elymaic "
+            "Ethi:Ethiopic Gara:Garay Geor:Georgian Glag:Glagolitic Gong:Gunjala_Gondi "
+            "Gonm:Masaram_Gondi Goth:Gothic Gran:Grantha Grek:Greek Gujr:Gujarati "
+            "Gukh:Gurung_Khema Guru:Gurmukhi Hang:Hangul Hani:Han Hano:Hanunoo Hatr:Hatran "
+            "Hebr:Hebrew Hira:Hiragana Hluw:Anatolian_Hieroglyphs Hmng:Pahawh_Hmong "
+            "Hmnp:Nyiakeng_Puachue_Hmong Hrkt:Katakana_Or_Hiragana Hung:Old_Hungarian "
+            "Ital:Old_Italic Java:Javanese Kali:Kayah_Li Kana:Katakana Khar:Kharoshthi "
+            "Khmr:Khmer Khoj:Khojki Kits:Khitan_Small_Script Knda:Kannada Krai:Kirat_Rai "
+            "Kthi:Kaithi Lana:Tai_Tham Laoo:Lao Latn:Latin Lepc:Lepcha Limb:Limbu "
+            "Lina:Linear_A Linb:Linear_B Lyci:Lycian Lydi:Lydian Mahj:Mahajani "
+            "Maka:Makasar Mand:Mandaic Mani:Manichaean Marc:Marchen Medf:Medefaidrin "
+            "Mend:Mende_Kikakui Merc:Meroitic_Cursive Mero:Meroitic_Hieroglyphs "
+            "Mlym:Malayalam Mong:Mongolian Mroo:Mro Mtei:Meetei_Mayek Mult:Multani "
+            "Mymr:Myanmar Nagm:Nag_Mundari Nand:Nandinagari Narb:Old_North_Arabian "
+            "Nbat:Nabataean Nkoo:Nko Nshu:Nushu Ogam:Ogham Olck:Ol_Chiki Onao:Ol_Onal "
+            "Orkh:Old_Turkic Orya:Oriya Osge:Osage Osma:Osmanya Ougr:Old_Uyghur "
+            "Palm:Palmyrene Pauc:Pau_Cin_Hau Perm:Old_Permic Phag:Phags_Pa "
+            "Phli:Inscriptional_Pahlavi Phlp:Psalter_Pahlavi Phnx:Phoenician Plrd:Miao "
+            "Prti:Inscriptional_Parthian Qaac:Coptic Qaai:Inherited Rjng:Rejang "
+            "Rohg:Hanifi_Rohingya Runr:Runic Samr:Samaritan Sarb:Old_South_Arabian "
+            "Saur:Saurashtra Sgnw:SignWriting Shaw:Shavian Shrd:Sharada Sidd:Siddham "
+            "Sind:Khudawadi Sinh:Sinhala Sogd:Sogdian Sogo:Old_Sogdian Sora:Sora_Sompeng "
+            "Soyo:Soyombo Sund:Sundanese Sunu:Sunuwar Sylo:Syloti_Nagri Syrc:Syriac "
+            "Tagb:Tagbanwa Takr:Takri Tale:Tai_Le Talu:New_Tai_Lue Taml:Tamil Tang:Tangut "
+            "Tavt:Tai_Viet Telu:Telugu Tfng:Tifinagh Tglg:Tagalog Thaa:Thaana Tibt:Tibetan "
+            "Tirh:Tirhuta Tnsa:Tangsa Todr:Todhri Tutg:Tulu_Tigalari Ugar:Ugaritic "
+            "Vaii:Vai Vith:Vithkuqi Wara:Warang_Citi Wcho:Wancho Xpeo:Old_Persian "
+            "Xsux:Cuneiform Yezi:Yezidi Yiii:Yi Zanb:Zanabazar_Square Zinh:Inherited "
+            "Zyyy:Common Zzzz:Unknown"
+        ),
         "simple_folds": (
             "41:61 42:62 43:63 44:64 45:65 46:66 47:67 48:68 49:69 4A:6A 4B:6B 4C:6C 4D:6D "
             "4E:6E 4F:6F 50:70 51:71 52:72 53:73 54:74 55:75 56:76 57:77 58:78 59:79 5A:7A "

@@ -18,7 +18,7 @@ import re as _re
 import sys as _sys
 import unicodedata as _unicodedata
 
-from .unicode_data import UNICODE_VERSIONS, is_script, onig_property_name
+from .unicode_data import UNICODE_VERSIONS, onig_property_name, pcre_property_name
 from .unicode_data import resolve_property as _resolve_property
 
 # ---------------------------------------------------------------------------
@@ -1586,6 +1586,8 @@ class _Parser:
         if not name:
             raise self._error("empty Unicode property name", esc_pos)
         negate = False
+        if self._pcre and name.lstrip(" \t_-").startswith("^"):
+            name = name.lstrip(" \t_-")  # PCRE2 skips blanks, "_", "-" before it
         if name.startswith("^"):
             negate = True
             name = name[1:]
@@ -1594,17 +1596,13 @@ class _Parser:
         try:
             if self._onig:
                 name = onig_property_name(name)
+            elif self._pcre:
+                name = pcre_property_name(name)
             _resolve_property(name, UNICODE_VERSIONS[self._syntax])
         except ValueError:
             raise self._error(
                 f"unknown Unicode property name: {name!r}", esc_pos,
             ) from None
-        if self._pcre and is_script(name, UNICODE_VERSIONS["pcre"]):
-            raise self._error(
-                f"script property \\p{{{name}}} is not supported with syntax 'pcre' "
-                "(PCRE2 matches the Script_Extensions)",
-                esc_pos,
-            )
         return name, negate
 
 

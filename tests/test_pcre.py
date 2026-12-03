@@ -92,6 +92,27 @@ CASES = [
     ("(?!a)?+b", "", "b", True),
     ("(?:^a){1}+b", "", "ab", True),
     ("(?:\\ba){2}+b", "", "ab", False),
+    # Properties: names are loose (case, blanks, "_", "-"); a script, also
+    # by its short name, is its Script_Extensions, sc= / Script= its Script.
+    ("\\p{Han}", "", chr(0x3001), True),
+    ("\\p{sc=Han}", "", chr(0x3001), False),
+    ("\\p{Script_Extensions:Han}", "", chr(0x3001), True),
+    ("\\P{Han}", "", chr(0x3001), False),
+    ("[\\p{Han}]", "", chr(0x3001), True),
+    ("\\p{Common}", "", chr(0x060C), True),
+    ("\\p{Arabic}", "", chr(0x060C), True),
+    ("\\p{sc=Arabic}", "", chr(0x060C), False),
+    ("\\p{Inherited}", "", chr(0x0951), True),
+    ("\\p{Devanagari}", "", chr(0x0951), True),
+    ("\\p{Grek}", "", chr(0x03B1), True),
+    ("\\p{Garay}", "", chr(0x10D40), True),
+    ("\\p{ s c = H a n }", "", chr(0x4E00), True),
+    ("\\p{Zzzz}", "", chr(0x0378), True),
+    ("\\p{sc=Unknown}", "", "A", False),
+    ("\\p{  ^ L u }", "", "a", True),
+    ("\\p{lu}", "", "A", True),
+    ("\\p{L&}", "", "A", True),
+    ("\\p{l&}", "", chr(0x02B0), False),
 ]
 
 
@@ -140,7 +161,11 @@ def test_unicode_classes(tmp_path) -> None:
         ("\\b+a", "quantifier does not follow a repeatable item"),
         ("(a|bc)++", "only supported of a group whose matches have one length"),
         ("(?:\\ba)*+", "start anchor or word boundary inside a possessive repeat"),
-        (r"\p{Greek}", r"script property \\p\{Greek\} is not supported with syntax 'pcre'"),
+        ("\\p{Letter}", "unknown Unicode property name: 'Letter'"),
+        ("\\p{Hrkt}", "unknown Unicode property name: 'Hrkt'"),
+        ("\\p{gc=Lu}", "unknown Unicode property name: 'gc=Lu'"),
+        ("\\p{sc=Lu}", "unknown Unicode property name: 'sc=Lu'"),
+        ("\\p{sc=}", "unknown Unicode property name: 'sc='"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

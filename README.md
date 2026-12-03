@@ -504,9 +504,16 @@ starts from the re2 syntax and differs in:
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between
   a quantifier and its `?` (`a +?`).
-- **Unicode** — `\p{…}` uses Unicode 16.0, as PCRE2 10.46.  A script
-  (`\p{Greek}`) raises `PatternError`: PCRE2 matches its
-  Script_Extensions.
+- **Unicode** — `\p{…}` uses Unicode 16.0, as PCRE2 10.46
+  ([syntax\_pcre\_script.c](tests/golden/syntax_pcre_script.c)).  Case,
+  blanks, `_` and `-` in the name do not count (`\p{ L u }`, `\p{lu}`);
+  a general category has its short name (`Lu`, `L&`; `Letter` raises
+  `PatternError`).  A script, by its long or short name (`\p{Greek}`,
+  `\p{Grek}`), and `\p{scx=…}` / `\p{Script_Extensions:…}` match its
+  Script_Extensions (U+3001 is `\p{Han}`); `\p{sc=…}` / `\p{Script:…}`
+  match its Script only.  `Common` and `Inherited` keep the code points
+  of that Script.  Other properties (binary, `Bidi_Class`, `Xan`, …)
+  raise `PatternError`.
 
 ### Scan mode
 
