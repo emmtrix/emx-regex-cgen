@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1880 | 3457 | 54.3 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1993 | 3457 | 57.6 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1577)
+### Not supported (1464)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -49,7 +49,6 @@ lists each one.
 | `mismatch: 1 of 1 subjects differ` | 22 | `<(?:[a b])>`, `^a\x1z`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, … |
 | `error: unknown extension ?&` | 20 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<byte>2[0-4]\d\|25[0-5]\|…`, `(?<X>a)(?<=b(?&X))`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `^(?&t)(?(DEFINE)(?<t>a\Kb))$`, `(?&t)(?#()(?(DEFINE)(?<t>a))`, `^(?&t)*+(?(DEFINE)(?<t>a))\w$`, `^(?&t)*(?(DEFINE)(?<t>a))\w$`, `(?>(?&t)c\|(?&t))(?(DEFINE)(?<t>a\|b(*PRUNE)c))`, `(?&word)*  (?(DEFINE) (?<word> \w+ ) )  \.`, … |
 | `error: possessive quantifier is only supported of a group whose matches have one length` | 19 | `^(?:a\|ab)++c`, `^(?>a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, … |
-| `error: unknown Unicode property name: 'bidicontrol'` | 16 | `\p{bidicontrol}+`, `[\p{bidicontrol}]+`, `[\p{bidicontrol}]+?`, `[\p{bidicontrol}]++`, `[\p{bidicontrol}<>]+`, `\P{bidicontrol}+`, `\p{^bidicontrol}+`, `\p{bidicontrol}+?`, `\p{bidicontrol}++` |
 | `error: unknown extension ?a` | 16 | `\d(?aD)\d(?-aD)\d`, `\d(?a)\d(?-a)\d`, `>\s(?aS)\s(?-aS)\s<`, `>\s(?a)\s(?-a)\s<`, `\w(?aW)\w(?-aW)\w`, `\w(?a)\w(?-a)\w`, `(?aP)[[:alnum:]]+`, `(?aP)[[:alnum:]\d]+` |
 | `error: atomic group is only supported of matches of one length, of a repeat of one length or of alternatives of these` | 15 | `(?>.*\/)foo`, `(?>(\.\d\d[1-9]?))\d+`, `(?>a(?i)b+)+c`, `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword`, `word (?>[a-zA-Z0-9]+ ){0,30}otherword`, `((?>(a+)b)+(aabab))`, `(?>.*?a)(?<=ba)`, `(?>.*?a)b`, `^A(?>\R+)`, `(?>a+b)` |
 | `error: bad escape \k` | 15 | `(?'abc'\w+):\k<abc>{2}`, `(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?<n>A)(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?\|(\k'Pm')\|(?'Pm'))`, `(?\|(?'a'aaa)\|(?'a'b))\k'a'`, `(?\|(?'a'aaa)\|(?'a'b))(?'a'cccc)\k'a'`, `(?'name'ab)\k{ name }(?P=name)`, `(?=(?'abc'\w+))\k<abc>:`, `(?'abc'a\|b)(?<abc>d\|e)\k<abc>{2}`, `(?<A>tom\|bon)-\k{A}`, … |
@@ -67,9 +66,7 @@ lists each one.
 | `error: unknown extension ?P>` | 5 | `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(?P=two)\|)\|(?P<three>…`, `^(?P>abc)(?<abc>x\|y)`, `^(?P>abc)(?P<abc>x\|y)` |
 | `error: unknown extension ?r` | 5 | `[sk](?r:[sk])[sk]`, `s(?r)s(?-r)s(?r:s)s`, `(.) (?r:\1)` |
 | `error: missing flag` | 4 | `(A)(?-1)(?+1)(B)`, `(A)((?-2)B)`, `(?<=(a)(?-1))x`, `(ab\|c)(?-1)` |
-| `error: unknown Unicode property name: 'bidi class:L'` | 4 | `\p{bidi class:L}+`, `\P{bidi class:L}+` |
 | `error: bad escape \8` | 3 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `A((((((((a))))))))\8B`, `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…` |
-| `error: unknown Unicode property name: 'bidi class = al'` | 3 | `\p{bidi class = al}`, `\p{bidi class = al}+` |
 | `error: unknown extension ?( at position 113 (line 3, column 3)` | 3 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …`, `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
 | `error: unknown extension ?0` | 3 | `(?:b(?0)a\|a+)`, `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)`, `(?:\|(?0).)(?(R)\|\z)` |
 | `error: unknown extension ?7` | 3 | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b)\|(q)(r)(s))(c)(d)(Y)` |
@@ -77,24 +74,6 @@ lists each one.
 | `mismatch: 2 of 5 subjects differ` | 3 | `^[[:punct:]]+$`, `^[[:^punct:]]+$`, `^[[:xdigit:]]+$` |
 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | 2 | ``\A\s*(a\|(?:[^`]{28500}){4})``, ``\A\s*((?:[^`]{28500}){4}\|a)`` |
 | `error: bad repetition operator` | 2 | `x(?U)a++b`, `(?U)xa++b` |
-| `error: unknown Unicode property name: ' bidi_control '` | 2 | `\p{ bidi_control }` |
-| `error: unknown Unicode property name: 'Bidi_Class : AL'` | 2 | `\p{Bidi_Class : AL}++` |
-| `error: unknown Unicode property name: 'bidi class = B'` | 2 | `\p{bidi class = B}+` |
-| `error: unknown Unicode property name: 'bidi class:BN'` | 2 | `\p{bidi class:BN}+` |
-| `error: unknown Unicode property name: 'bidi class:LRE'` | 2 | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{bidiclass:lro}` |
-| `error: unknown Unicode property name: 'bidi class:NSM'` | 2 | `\p{bidi class:NSM}+` |
-| `error: unknown Unicode property name: 'bidi class:ON'` | 2 | `\p{bidi class:ON}+` |
-| `error: unknown Unicode property name: 'bidi class:R'` | 2 | `\p{bidi class:R}+` |
-| `error: unknown Unicode property name: 'bidi class:RLE'` | 2 | `\p{bidi class:RLE}+\p{bidi class:RLI}*\p{bidi class:RLO}+` |
-| `error: unknown Unicode property name: 'bidi class:S'` | 2 | `\p{bidi class:S}+\p{bidiclass:WS}+` |
-| `error: unknown Unicode property name: 'bidi_class : AL'` | 2 | `\p{bidi_class : AL}+?` |
-| `error: unknown Unicode property name: 'bidi_control'` | 2 | `\p{bidi_control}++`, `[\p{bidi_control}]` |
-| `error: unknown Unicode property name: 'bidiclass:En'` | 2 | `\p{bidiclass:En}+` |
-| `error: unknown Unicode property name: 'bidiclass:FSI'` | 2 | `\p{bidiclass:FSI}+` |
-| `error: unknown Unicode property name: 'bidiclass:cs'` | 2 | `\p{bidiclass:cs}+` |
-| `error: unknown Unicode property name: 'bidiclass:es'` | 2 | `\p{bidiclass:es}+` |
-| `error: unknown Unicode property name: 'bidiclass:et'` | 2 | `\p{bidiclass:et}+` |
-| `error: unknown Unicode property name: 'bidiclass:pdf'` | 2 | `\p{bidiclass:pdf}\p{bidiclass:pdi}` |
 | `error: unknown extension ?+` | 2 | `xy(?+1)(abc)`, `^(?+1)(?<a>x\|y){0}z` |
 | `error: bad character class range` | 1 | `[\d-   ]` |
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
@@ -105,60 +84,6 @@ lists each one.
 | `error: nothing to repeat at position 2 (line 1, column 3)` | 1 | `a(*:any <U+000A>name)` |
 | `error: nothing to repeat at position 3 (line 1, column 4)` | 1 | `x (*MARK:ab cd # comment<U+000A>ef) x` |
 | `error: possessive quantifier is only supported of a group whose matches have one length at position 542 (line 16, column…` | 1 | `^<U+000A>(?<re><U+000A># A regular expression is zero or more of these ite…` |
-| `error: unknown Unicode property name: 'Bidi_C'` | 1 | `\p{Bidi_C}\p{bidicontrol}` |
-| `error: unknown Unicode property name: 'Bidi_M'` | 1 | `\p{Bidi_M}\p{bidimirrored}` |
-| `error: unknown Unicode property name: 'Join Control'` | 1 | `\p{Join Control}\p{joinc}` |
-| `error: unknown Unicode property name: 'Lowercase'` | 1 | `\p{Lowercase}\p{lower}` |
-| `error: unknown Unicode property name: 'Non Character Code Point'` | 1 | `\p{Non Character Code Point}\p{nchar}` |
-| `error: unknown Unicode property name: 'UPPERcase'` | 1 | `\p{UPPERcase}\p{upper}` |
-| `error: unknown Unicode property name: 'ahex'` | 1 | `\p{ahex}\p{asciihexdigit}` |
-| `error: unknown Unicode property name: 'alpha'` | 1 | `\p{alpha}\p{alphabetic}` |
-| `error: unknown Unicode property name: 'b_c = aN'` | 1 | `\p{b_c = aN}+` |
-| `error: unknown Unicode property name: 'bc = al'` | 1 | `\p{bc = al}+` |
-| `error: unknown Unicode property name: 'bidi class = aN'` | 1 | `\p{bidi class = aN}+` |
-| `error: unknown Unicode property name: 'bidi_c'` | 1 | `[\p{bidi_c}]` |
-| `error: unknown Unicode property name: 'bidic'` | 1 | `\p{bidic}+?` |
-| `error: unknown Unicode property name: 'cased'` | 1 | `\p{cased}\p{cased}` |
-| `error: unknown Unicode property name: 'caseignorable'` | 1 | `\p{caseignorable}\p{ci}` |
-| `error: unknown Unicode property name: 'changeswhencasefolded'` | 1 | `\p{changeswhencasefolded}\p{cwcf}` |
-| `error: unknown Unicode property name: 'changeswhencasemapped'` | 1 | `\p{changeswhencasemapped}\p{cwcm}` |
-| `error: unknown Unicode property name: 'changeswhenlowercased'` | 1 | `\p{changeswhenlowercased}\p{cwl}` |
-| `error: unknown Unicode property name: 'changeswhentitlecased'` | 1 | `\p{changeswhentitlecased}\p{cwt}` |
-| `error: unknown Unicode property name: 'changeswhenuppercased'` | 1 | `\p{changeswhenuppercased}\p{cwu}` |
-| `error: unknown Unicode property name: 'dash'` | 1 | `\p{dash}\p{dash}` |
-| `error: unknown Unicode property name: 'defaultignorablecodepoint'` | 1 | `\p{defaultignorablecodepoint}\p{di}` |
-| `error: unknown Unicode property name: 'deprecated'` | 1 | `\p{deprecated}\p{dep}` |
-| `error: unknown Unicode property name: 'diacritic'` | 1 | `\p{diacritic}\p{dia}` |
-| `error: unknown Unicode property name: 'emojicomponent'` | 1 | `\p{emojicomponent}\p{ecomp}` |
-| `error: unknown Unicode property name: 'emojimodifier'` | 1 | `\p{emojimodifier}\p{emod}` |
-| `error: unknown Unicode property name: 'emojimodifierbase'` | 1 | `\p{emojimodifierbase}\p{ebase}` |
-| `error: unknown Unicode property name: 'emojipresentation'` | 1 | `\p{emojipresentation}\p{epres}` |
-| `error: unknown Unicode property name: 'extendedpictographic'` | 1 | `\p{extendedpictographic}\p{extpict}` |
-| `error: unknown Unicode property name: 'extender'` | 1 | `\p{extender}\p{ext}` |
-| `error: unknown Unicode property name: 'graphemebase'` | 1 | `\p{graphemebase}\p{grbase}` |
-| `error: unknown Unicode property name: 'graphemeextend'` | 1 | `\p{graphemeextend}\p{grext}` |
-| `error: unknown Unicode property name: 'graphemelink'` | 1 | `\p{graphemelink}\p{grlink}` |
-| `error: unknown Unicode property name: 'hexdigit'` | 1 | `\p{hexdigit}\p{hex}` |
-| `error: unknown Unicode property name: 'idcontinue'` | 1 | `\p{idcontinue}\p{idc}` |
-| `error: unknown Unicode property name: 'ideographic'` | 1 | `\p{ideographic}\p{ideo}` |
-| `error: unknown Unicode property name: 'idsbinaryoperator'` | 1 | `\p{idsbinaryoperator}\p{idsb}` |
-| `error: unknown Unicode property name: 'idstart'` | 1 | `\p{idstart}\p{ids}` |
-| `error: unknown Unicode property name: 'idstrinaryoperator'` | 1 | `\p{idstrinaryoperator}\p{idst}` |
-| `error: unknown Unicode property name: 'logical_order_exception'` | 1 | `\p{logical_order_exception}\p{loe}` |
-| `error: unknown Unicode property name: 'math'` | 1 | `\p{math}\p{math}` |
-| `error: unknown Unicode property name: 'patternsyntax'` | 1 | `\p{patternsyntax}\p{patsyn}` |
-| `error: unknown Unicode property name: 'patternwhitespace'` | 1 | `\p{patternwhitespace}\p{patws}` |
-| `error: unknown Unicode property name: 'prependedconcatenationmark'` | 1 | `\p{prependedconcatenationmark}\p{pcm}` |
-| `error: unknown Unicode property name: 'quotationmark'` | 1 | `\p{quotationmark}\p{qmark}` |
-| `error: unknown Unicode property name: 'radical'` | 1 | `\p{radical}\p{radical}` |
-| `error: unknown Unicode property name: 'regionalindicator'` | 1 | `\p{regionalindicator}\p{ri}` |
-| `error: unknown Unicode property name: 'sentenceterminal'` | 1 | `\p{sentenceterminal}\p{sterm}` |
-| `error: unknown Unicode property name: 'soft dotted'` | 1 | `\p{soft dotted}\p{sd}` |
-| `error: unknown Unicode property name: 'terminalpunctuation'` | 1 | `\p{terminalpunctuation}\p{term}` |
-| `error: unknown Unicode property name: 'unified ideograph'` | 1 | `\p{unified ideograph}\p{uideo}` |
-| `error: unknown Unicode property name: 'variationselector'` | 1 | `\p{variationselector}\p{vs}` |
-| `error: unknown Unicode property name: 'whitespace'` | 1 | `=\p{whitespace}\p{space}\p{wspace}=` |
-| `error: unknown Unicode property name: 'xidcontinue'` | 1 | `\p{xidcontinue}\p{xidc}` |
 | `error: unknown extension ?& at position 9 (line 1, column 10)` | 1 | `(?<NAME>(?&NAME_PAT))\s+(?<ADDR>(?&ADDRESS_PAT))<U+000A>  (?(DEFINE…` |
 | `error: unknown extension ?( at position 1 (line 1, column 2)` | 1 | `(?(DEFINE)(?<m> 1? (?=(?<cond>2)?) 1 2 (?('cond')\|3)))<U+000A>    \…` |
 | `error: unknown extension ?( at position 106 (line 3, column 6)` | 1 | `(?:a(?<quote> (?<apostrophe>')\|(?<realquote>")) \|<U+000A>    b(?<qu…` |

@@ -559,8 +559,15 @@ starts from the re2 syntax and differs in:
   property is case-folded (`(?i)\p{Greek}` does not match U+00B5).
   PCRE2's own `Xan` (letter or number), `Xsp` / `Xps` (`Z`, `\t`–`\r`,
   U+0085, U+180E), `Xwd` (`Xan`, `Mn`, `Pc`) and `Xuc` (`$`, `@`, `` ` ``,
-  U+00A0 on, no surrogates) are supported.  Other properties (binary, `Bidi_Class`, …)
-  raise `PatternError`.
+  U+00A0 on, no surrogates) are supported, and the binary properties of
+  PCRE2 10.46 by long or short name (`\p{Alphabetic}`, `\p{Alpha}`,
+  `\p{Bidi_C}`, `\p{ExtPict}`, `\p{space}`; as PCRE2, `Bidi_M` is the
+  code points of `BidiMirroring.txt`) and `\p{Bidi_Class:…}` /
+  `\p{bc=…}` with a short value (`\p{bc=AL}`; unassigned code points
+  have their default class)
+  ([syntax\_pcre\_binary.c](tests/golden/syntax_pcre_binary.c)).  Other
+  properties (`Hyphen`, `Other_Alphabetic`, `gc=`, …) raise
+  `PatternError`.
 
 ### Scan mode
 
