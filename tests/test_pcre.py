@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from emx_regex_cgen import PatternError, generate
+from emx_regex_cgen.unicode_data import resolve_property
 from tests._support import build_matcher, run_matcher
 from tests.test_scan import _build, _matches
 
@@ -125,6 +126,22 @@ CASES = [
     ("[^\\p{Greek}]", "i", chr(0xB5), True),
     ("\\p{Common}", "i", chr(0x03BC), False),
     ("[\\p{Greek}a]", "i", "A", True),
+    # PCRE2's own properties Xan, Xsp, Xps, Xwd and Xuc.
+    ("\\p{Xan}", "", "5", True),
+    ("\\p{Xan}", "", "_", False),
+    ("\\P{Xan}", "", "_", True),
+    ("\\p{xan}", "", chr(0x660), True),
+    ("\\p{Xsp}", "", "\x0b", True),
+    ("\\p{Xps}", "", chr(0x180E), True),
+    ("\\p{Xsp}", "", chr(0x200B), False),
+    ("\\p{Xwd}", "", "_", True),
+    ("\\p{Xwd}", "", chr(0x301), True),
+    ("\\p{Xwd}", "", chr(0x903), False),
+    ("\\p{Xuc}", "", "@", True),
+    ("\\p{Xuc}", "", "a", False),
+    ("\\p{Xuc}", "", chr(0xA0), True),
+    ("[^\\p{Xuc}]", "", "a", True),
+    ("\\p{^Xwd}", "", "-", True),
 ]
 
 
@@ -190,9 +207,16 @@ def test_option_errors() -> None:
         generate("a", syntax="pcre", encoding="bytes")
 
 
-@pytest.mark.parametrize("pattern", ["\\p{sc=Greek}", "\\p{scx=Han}", "\\p{sc=Unknown}"])
+def test_unknown_pcre_special() -> None:
+    with pytest.raises(ValueError, match="unknown Unicode property name"):
+        resolve_property("pcre=Foo", "16.0.0")
+
+
+@pytest.mark.parametrize(
+    "pattern", ["\\p{sc=Greek}", "\\p{scx=Han}", "\\p{sc=Unknown}", "\\p{Xan}", "\\p{pcre=Xan}"]
+)
 def test_re2_script_keys(pattern: str) -> None:
-    """re2 has no "sc=" / "scx=" names."""
+    """re2 has no "sc=" / "scx=" names and no Xan."""
     with pytest.raises(PatternError, match="unknown Unicode property name"):
         generate(pattern)
 
