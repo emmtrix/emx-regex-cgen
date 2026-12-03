@@ -1710,15 +1710,17 @@ class _Parser:
         ranges = _POSIX_CLASSES.get(name)
         if ranges is None:
             raise self._error(f"unknown POSIX class [:{name}:]", match.start())
-        self._check_ascii_only(f"[:{name}:]", match.start())
-        self.pos = match.end()
         items: list = [(NEGATE, None)] if negate else []
         restrict = ASCII_P | (ASCII_T if name in ("digit", "xdigit") else 0)
         if self._pcre and self.flags & UCP and not self.flags & restrict:
+            self.pos = match.end()
             if (prop := _UCP_POSIX[name]) is not None:
                 return (IN, [*items, (UNICODE_PROPERTY, (prop, False))])
             if name == "blank":
                 ranges = _PCRE_HSPACE
+        else:
+            self._check_ascii_only(f"[:{name}:]", match.start())
+            self.pos = match.end()
         items.extend((RANGE, r) for r in ranges)
         return (IN, items)
 

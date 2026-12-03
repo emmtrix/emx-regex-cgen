@@ -256,7 +256,7 @@ def _pcre_posix(name: str, version: str) -> tuple[tuple[int, int], ...]:
     if name in ("[:lower:]", "[:upper:]"):  # not case folded under (?i)
         return cats("Ll" if name == "[:lower:]" else "Lu")
     if name == "[:punct:]":  # P, and the ASCII symbols
-        return _merge([*cats("P"), *(r for r in cats("S") if r[1] <= 0x7F)])
+        return _merge([*cats("P"), *((lo, min(hi, 0x7F)) for lo, hi in cats("S") if lo <= 0x7F)])
     if name == "[:xdigit:]":  # also the fullwidth hex digits
         return ((0x30, 0x39), (0x41, 0x46), (0x61, 0x66),
                 (0xFF10, 0xFF19), (0xFF21, 0xFF26), (0xFF41, 0xFF46))

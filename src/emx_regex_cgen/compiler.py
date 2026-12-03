@@ -1471,7 +1471,7 @@ class _CodepointNFABuilder(NFABuilder):
         return _CodepointNFABuilder(self.atoms, self.sets, **self._options())
 
     def _watch(self, ivs: list[tuple[int, int]]) -> int:
-        raise ValueError("look-behinds and Oniguruma's \\b need the byte construction")
+        raise ValueError("look-behinds and a Unicode \\b need the byte construction")
 
     def _add_intervals(self, src: int, dst: int, ivs: list[tuple[int, int]]) -> None:
         if self.atoms is None:
