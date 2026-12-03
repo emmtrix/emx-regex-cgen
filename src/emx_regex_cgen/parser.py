@@ -1073,7 +1073,9 @@ class _Parser:
         """Number PCRE's capture *name* (a named group is numbered too) and
         check it: a name starts with a non-digit, and groups of one number
         (``(?|(?<a>x)|(?<a>y))``) have one name.  Groups of other numbers
-        may share a name (PCRE2's DUPNAMES, which the test corpus sets)."""
+        may always share a name: PCRE2 allows that only with its DUPNAMES
+        option or ``(?J)``, but a shared name does not change what matches
+        (and the generator has no DUPNAMES option)."""
         if name[0].isdigit():
             raise self._error("subpattern name must start with a non-digit", pos)
         self._ncaptures += 1

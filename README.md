@@ -522,7 +522,8 @@ starts from the re2 syntax and differs in:
   Others (`(?>.*a)`, `(?>a+b)`) raise `PatternError`.
 - **Groups** — `(?'name'…)` is a named group like `(?<name>…)`; a
   name starts with a non-digit, and groups of one number have one name
-  (other groups may share a name, as with PCRE2's `DUPNAMES`).  In a
+  (other groups may always share a name, as with PCRE2's `DUPNAMES` or
+  `(?J)`: it does not change what matches).  In a
   branch reset `(?|A|B)` the captures of each alternative are numbered
   from the same number on
   ([syntax\_pcre\_groups.c](tests/golden/syntax_pcre_groups.c)).
