@@ -1,0 +1,142 @@
+"""Tests for ``syntax="pcre"``: patterns read as PCRE2 reads them in UTF
+mode.
+
+The expected results were recorded with PCRE2 10.46 (``libpcre2-8``, a
+full match: ``PCRE2_ANCHORED | PCRE2_ENDANCHORED``).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from emx_regex_cgen import PatternError, generate
+from tests._support import build_matcher, run_matcher
+from tests.test_scan import _build, _matches
+
+LS = chr(0x2028)  # LINE SEPARATOR
+IDEO_SPACE = chr(0x3000)
+ARABIC_THREE = chr(0x663)  # a Unicode digit, not a quantifier count
+
+CASES = [
+    # $ (not multi-line): the end of the input, or before a final "\n".
+    ("a$", "", "a", True),
+    ("a$\\n", "", "a\n", True),
+    ("a$\\n", "", "a\nb", False),
+    ("a$\\n$", "", "a\n", True),
+    ("a$\\n\\n", "", "a\n\n", False),
+    ("(?m)a$\\n\\n", "", "a\n\n", True),
+    # ^ (multi-line): not after a "\n" that ends the input.
+    ("a\\n^", "m", "a\n", False),
+    ("a\\n^b", "m", "a\nb", True),
+    ("^", "m", "", True),
+    ("a\\n^\\n", "m", "a\n\n", True),
+    # \s includes VT; \h is horizontal, \v vertical white space.
+    ("\\s", "", "\x0b", True),
+    ("[\\s]", "", "\x0b", True),
+    ("\\S", "", "\x0b", False),
+    ("[^\\S]", "", "\x0b", True),
+    ("\\v", "", "\x0b", True),
+    ("\\v", "", "\x85", True),
+    ("\\v", "", "v", False),
+    ("[\\v]", "", LS, True),
+    ("\\V", "", "\n", False),
+    ("\\V", "", "a", True),
+    ("\\h", "", "\xa0", True),
+    ("\\h", "", IDEO_SPACE, True),
+    ("\\h", "", "\n", False),
+    ("[\\H]", "", "\t", False),
+    ("[\\Ha]", "", "b", True),
+    # Quantifiers: {,n} is {0,n}; blanks around the numbers.
+    ("a{,2}", "", "aa", True),
+    ("a{,2}", "", "aaa", False),
+    ("a{ 1 , 2 }", "", "aa", True),
+    ("a{\t2}", "", "aa", True),
+    ("a{,}", "", "a{,}", True),
+    ("a{ , }", "", "a{ , }", True),
+    ("a{,2}?b", "", "b", True),
+    ("a{" + ARABIC_THREE + "}", "", "a{" + ARABIC_THREE + "}", True),
+    ("a{" + ARABIC_THREE + "}", "", "aaa", False),
+    # Look-aheads may be repeated.
+    ("(?=a)*a", "", "a", True),
+    # Flag x is extended mode: Pattern_White_Space and "#" comments up to
+    # "\n" are skipped (not in a class); "+?" may be split by a blank.
+    (" a b # c\n d", "x", "abd", True),
+    ("a\x0bb" + LS + "c", "x", "abc", True),
+    ("a#c\x85b", "x", "a", True),
+    ("[a b]", "x", " ", True),
+    ("a\\ b", "x", "a b", True),
+    ("a +?b", "x", "aab", True),
+    ("(?x) a", "", "a", True),
+    ("(?-x: a)", "x", " a", True),
+]
+
+
+@pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+@pytest.mark.parametrize(("pattern", "flags", "subject", "expected"), CASES)
+def test_full_match(
+    pattern: str, flags: str, subject: str, expected: bool, engine: str, tmp_path
+) -> None:
+    exe = build_matcher(pattern, tmp_path, engine=engine, flags=flags, syntax="pcre")
+    assert run_matcher(exe, subject, tmp_path) is expected
+
+
+# Searches: PCRE2's matches (byte offsets), the next one starting at the
+# end of the last.
+SCAN_CASES = [
+    ("a$", "", "a\na\n", [(2, 3)]),
+    ("a$", "", "aa", [(1, 2)]),
+    ("^a", "m", "a\na\n", [(0, 1), (2, 3)]),
+    ("\\n^", "m", "\n\n", [(0, 1)]),
+    ("\\h+|\\v", "", "a \t\n\xa0b", [(1, 3), (3, 4), (4, 6)]),
+    ("\\s+$", "", "a  \n", [(1, 4)]),
+]
+
+
+@pytest.mark.parametrize("unit", ["byte", "codepoint"])
+@pytest.mark.parametrize(("pattern", "flags", "subject", "expected"), SCAN_CASES)
+def test_scan(pattern: str, flags: str, subject: str, expected, unit: str, tmp_path) -> None:
+    exe = _build(pattern, tmp_path, flags=flags, syntax="pcre", unit=unit)
+    assert _matches(exe, subject.encode()) == expected
+
+
+def test_unicode_classes(tmp_path) -> None:
+    """With unicode_classes, \\s is White_Space (as PCRE2's ucp)."""
+    exe = build_matcher(r"\s", tmp_path, syntax="pcre", unicode_classes=True)
+    assert run_matcher(exe, IDEO_SPACE, tmp_path)
+    assert run_matcher(exe, "\x0b", tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("pattern", "message"),
+    [
+        ("[\\d-z]", "bad character class range"),
+        ("[a-\\h]", "bad character class range"),
+        ("$*a", "quantifier does not follow a repeatable item"),
+        ("(?m)^?a", "quantifier does not follow a repeatable item"),
+        ("\\b+a", "quantifier does not follow a repeatable item"),
+        ("a++", "possessive quantifier is not supported"),
+        ("(?x)a+ +", "possessive quantifier is not supported"),
+        ("a{1,2}+", "possessive quantifier is not supported"),
+        (r"\p{Greek}", r"script property \\p\{Greek\} is not supported with syntax 'pcre'"),
+    ],
+)
+def test_pattern_errors(pattern: str, message: str) -> None:
+    with pytest.raises(PatternError, match=message):
+        generate(pattern, syntax="pcre")
+
+
+def test_option_errors() -> None:
+    with pytest.raises(ValueError, match="syntax 'pcre' requires encoding='utf8'"):
+        generate("a", syntax="pcre", encoding="bytes")
+
+
+@pytest.mark.parametrize(
+    ("pattern", "flags", "subject"), [("a{,2}", "", "a{,2}"), (" a", "x", " a")]
+)
+def test_re2_unchanged(pattern: str, flags: str, subject: str, tmp_path) -> None:
+    """The PCRE readings do not leak into the default syntax: there
+    "{,2}" is literal text and flag x is ignored."""
+    exe = build_matcher(pattern, tmp_path, flags=flags)
+    assert run_matcher(exe, subject, tmp_path)
+    with pytest.raises(PatternError):
+        generate(r"\h")

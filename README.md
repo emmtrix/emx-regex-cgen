@@ -36,7 +36,8 @@ static C code for embedded and performance-critical applications.
   as Google's [re2](https://github.com/google/re2) library (no
   back-references, no look-behind), plus look-ahead.  With
   `syntax="oniguruma"` patterns are read as Hugging Face tokenizers'
-  Oniguruma reads them (see [Oniguruma syntax](#oniguruma-syntax)).
+  Oniguruma reads them (see [Oniguruma syntax](#oniguruma-syntax)), with
+  `syntax="pcre"` as PCRE2 reads them (see [PCRE syntax](#pcre-syntax)).
 - **Fullmatch semantics** — the generated function checks whether the
   *entire* input matches the pattern.
 - **Scan mode** — with `scan=True` / `--scan` the DFA instead finds
@@ -136,7 +137,7 @@ Library arguments map directly to the generator settings:
 | Argument | Type | Default | Meaning |
 |----------|------|---------|---------|
 | `pattern` | `str` | - | Regular expression to compile. |
-| `flags` | `str` | `""` | Regex flags: `i` (ignore case), `s` (dot-all), `m` (multiline). `x` is accepted and ignored; inline `(?x)` enables free-spacing syntax. |
+| `flags` | `str` | `""` | Regex flags: `i` (ignore case), `s` (dot-all), `m` (multiline). `x` is extended mode with `syntax="pcre"`, else accepted and ignored; inline `(?x)` enables free-spacing syntax. |
 | `emit_main` | `bool` | `False` | Include a standalone `main()` function in the generated C code. |
 | `prefix` | `str` | `"regex"` | Prefix for generated C identifiers such as `regex_match`; must be a C identifier (`ValueError` otherwise). |
 | `linkage` | `str` | `"extern"` | Linkage of the entry function (`<prefix>_match`, or `<prefix>_find` with `scan=True`): `"extern"` or `"static"`, for code included in a larger translation unit (which must call it: an uncalled `static` function warns with `-Wunused-function`). Tables and helper functions are always `static`, `main()` is always external. |
@@ -151,7 +152,7 @@ Library arguments map directly to the generator settings:
 | `unicode_classes` | `bool` | `False` | `\d` = Unicode Nd and `\s` = Unicode White_Space (also negated and inside classes), as in Hugging Face tokenizers; `\w`, `\b` and POSIX classes then raise `PatternError`. Requires `encoding="utf8"`. |
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it (or beyond the NFA's limit) `unit` `"auto"` (unless `alphabet_compression="yes"`) and `"codepoint"` build the DFA over code-point classes in UTF-8 mode (see [Code-point classes](#code-point-classes)), then `engine="auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`; other size limits raise `SizeLimitExceeded`, its base class. |
 | `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; it always stops early, so `early_exit=True` raises `ValueError`. |
-| `syntax` | `str` | `"re2"` | Pattern syntax: `"re2"` or `"oniguruma"` (Hugging Face tokenizers, see [Oniguruma syntax](#oniguruma-syntax)). `"oniguruma"` implies `unicode_classes=True`; flag `m` and `encoding="bytes"` raise `ValueError`. |
+| `syntax` | `str` | `"re2"` | Pattern syntax: `"re2"`, `"oniguruma"` (Hugging Face tokenizers, see [Oniguruma syntax](#oniguruma-syntax)) or `"pcre"` (PCRE2, see [PCRE syntax](#pcre-syntax)). `"oniguruma"` implies `unicode_classes=True`; flag `m` raises `ValueError` with it. `"oniguruma"` and `"pcre"` raise `ValueError` with `encoding="bytes"`. |
 
 Example with multiple options:
 
@@ -211,7 +212,7 @@ gcc -O2 -o scanner scanner.c
 ```
 usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--scan]
                       [--prefix PREFIX] [--linkage {extern,static}]
-                      [--syntax {re2,oniguruma}] [--flags FLAGS]
+                      [--syntax {re2,oniguruma,pcre}] [--flags FLAGS]
                       [--encoding {utf8,bytes}] [--unicode-classes]
                       [--max-dfa-states MAX_DFA_STATES]
                       [--unit {auto,byte,codepoint}]
@@ -243,13 +244,17 @@ options:
                         Linkage of the match (or find) function: extern
                         (default) or static, for code embedded in a larger
                         translation unit; tables and helpers are always static
-  --syntax {re2,oniguruma}
-                        Pattern syntax: re2 (default) or oniguruma (Hugging
-                        Face tokenizers: ^/$ match at lines, (?m) is dot-all,
-                        \h is a hex digit, ...; implies --unicode-classes)
+  --syntax {re2,oniguruma,pcre}
+                        Pattern syntax: re2 (default), oniguruma (Hugging Face
+                        tokenizers: ^/$ match at lines, (?m) is dot-all, \h is
+                        a hex digit, ...; implies --unicode-classes) or pcre
+                        (PCRE2 in UTF mode: flag x is extended mode, $ also
+                        matches before a final newline, \h/\v are white space,
+                        ...)
   --flags FLAGS         Regex flags: i (case-insensitive), s (dot-all), m
-                        (multiline); x is accepted and ignored (use inline
-                        (?x) for free-spacing)
+                        (multiline); x is extended mode with --syntax pcre,
+                        else accepted and ignored (use inline (?x) for free-
+                        spacing)
   --encoding {utf8,bytes}
                         Input encoding: utf8 (default, Unicode-aware) or bytes
                         (raw byte semantics)
@@ -469,6 +474,33 @@ It differs from re2 in:
   members (`(?i)[\p{L}]`) exceeds the `bitnfa` position limit over UTF-8
   bytes; over code-point classes it is one position.
 
+### PCRE syntax
+
+`syntax="pcre"` (`--syntax pcre`) reads a pattern the way PCRE2 (10.46)
+does in UTF mode ([syntax\_pcre.c](tests/golden/syntax_pcre.c)).  It
+starts from the re2 syntax and differs in:
+
+- **Anchors** — `$` (without `m`) also matches before a `\n` that ends
+  the input: it is the look-ahead `(?=\n?\z)`.  With `m`, `^` does not
+  match after a `\n` that ends the input.  Assertions other than
+  look-arounds cannot be repeated (`$*`, `\b+`).
+- **Classes** — `\s` also matches VT (`\x0b`); `\h` / `\H` are
+  horizontal white space (`\t`, space, U+00A0, U+1680, U+180E,
+  U+2000–U+200A, U+202F, U+205F, U+3000) and its complement, `\v` / `\V`
+  vertical white space (`\n` to `\r`, U+0085, U+2028, U+2029); with
+  `unicode_classes` `\s` is White_Space.  A range cannot start or end
+  at a class escape (`[\d-z]` raises `PatternError`).
+- **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the
+  (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive quantifiers
+  (`a++`) raise `PatternError`.
+- **Flag `x`** — extended mode, as inline `(?x)`: white space
+  (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
+  and `#` comments up to `\n` are skipped outside classes, also between
+  a quantifier and its `?` (`a +?`).
+- **Unicode** — `\p{…}` uses Unicode 16.0, as PCRE2 10.46.  A script
+  (`\p{Greek}`) raises `PatternError`: PCRE2 matches its
+  Script_Extensions.
+
 ### Scan mode
 
 `generate(..., scan=True)` (`--scan`) emits
@@ -527,7 +559,7 @@ match is decided.
 | `--flags i` | Case-insensitive matching | [flag\_ignorecase.c](tests/golden/flag_ignorecase.c) · [bitnfa](tests/golden/flag_ignorecase_bitnfa.c) |
 | `--flags s` | Dot matches `\n` (dot-all) | [flag\_dotall.c](tests/golden/flag_dotall.c) · [bitnfa](tests/golden/flag_dotall_bitnfa.c) |
 | `--flags m` | Multiline anchors | [flag\_multiline.c](tests/golden/flag_multiline.c) · [bitnfa](tests/golden/flag_multiline_bitnfa.c) |
-| `--flags x` | Accepted and ignored; free-spacing needs inline `(?x)` (as in the golden) | [flag\_verbose.c](tests/golden/flag_verbose.c) · [bitnfa](tests/golden/flag_verbose_bitnfa.c) |
+| `--flags x` | Extended mode with `--syntax pcre`, else accepted and ignored; free-spacing needs inline `(?x)` (as in the golden) | [flag\_verbose.c](tests/golden/flag_verbose.c) · [bitnfa](tests/golden/flag_verbose_bitnfa.c) |
 | `--encoding bytes` | Raw byte semantics (no UTF-8) | [encoding\_bytes.c](tests/golden/encoding_bytes.c) · [bitnfa](tests/golden/encoding_bytes_bitnfa.c) |
 | `--prefix NAME` | Custom identifier prefix | [prefix.c](tests/golden/prefix.c) · [bitnfa](tests/golden/prefix_bitnfa.c) |
 | `--linkage static` | `static` match (or find) function, for code included in a larger translation unit | [linkage\_static.c](tests/golden/linkage_static.c) · [bitnfa](tests/golden/linkage_static_bitnfa.c) · [scan](tests/golden/scan_linkage_static.c) |
@@ -541,6 +573,7 @@ match is decided.
 | `--max-dfa-states N` | DFA state limit (default 10000); beyond it the DFA is built over code-point classes, then `auto` falls back to bitnfa | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) · [code-point classes](tests/golden/unit_codepoint_classes.c) |
 | `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [code-point classes](tests/golden/scan_codepoint_classes.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) · [atomic group](tests/golden/syntax_atomic.c) · [back-reference](tests/golden/syntax_backref.c) |
+| `--syntax pcre` | Read the pattern as PCRE2 does in UTF mode | [syntax\_pcre.c](tests/golden/syntax_pcre.c) |
 
 ### Bit-NFA Variants
 
@@ -803,7 +836,7 @@ them in pull requests and fails on `main` when they are stale):
 | Provider | Patterns | Oracle |
 |---|---|---|
 | re2/PCRE2 | `re2_compat_results.json`: 3 200+ patterns of the PCRE2 test suite | Google re2 |
-| PCRE2 (non-re2) | `pcre2_nonre2_results.json`: the 3 400+ patterns of the PCRE2 test suite that re2 cannot run (back-references, recursion, look-behind, verbs, PCRE escapes and properties, modifiers like `x` and `ucp`, ...), as a full match in UTF mode | PCRE2 |
+| PCRE2 (non-re2) | `pcre2_nonre2_results.json`: the 3 400+ patterns of the PCRE2 test suite that re2 cannot run (back-references, recursion, look-behind, verbs, PCRE escapes and properties, modifiers like `x` and `ucp`, ...), as a full match in UTF mode (`syntax="pcre"`) | PCRE2 |
 | HF full match | `tokenizer_compat_results.json`: pre-tokenizer regexes of popular Hugging Face `tokenizer.json` files (`unicode_classes=True`) | `regex` module |
 | HF scan | `tokenizer_scan_results.json`: every `tokenizer.json` regex of the models in `tests/data/parse_hf_tokenizers.py` (`syntax="oniguruma"`) | `tokenizers` |
 

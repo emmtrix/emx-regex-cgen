@@ -50,10 +50,12 @@ from .parser import (
     MULTILINE,
     NEGATE,
     ONIGURUMA,
+    PCRE,
     RANGE,
     REPEAT,
     UNICODE_CLASSES,
     UNICODE_PROPERTY,
+    VERBOSE,
 )
 from .parser import (
     parse as _parse_regex,
@@ -77,7 +79,7 @@ _MAX_NFA_STATES = 50_000
 ENCODINGS = ("utf8", "bytes")
 
 # Accepted pattern syntaxes.
-SYNTAXES = ("re2", "oniguruma")
+SYNTAXES = ("re2", "oniguruma", "pcre")
 
 
 def check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
@@ -2150,9 +2152,9 @@ def parse_to_nfa(
     check_choice("encoding", encoding, ENCODINGS)
     check_choice("syntax", syntax, SYNTAXES)
     onig = syntax == "oniguruma"
+    if syntax != "re2" and encoding == "bytes":
+        raise ValueError(f"syntax {syntax!r} requires encoding='utf8'")
     if onig:
-        if encoding == "bytes":
-            raise ValueError("syntax 'oniguruma' requires encoding='utf8'")
         if "m" in flags:
             raise ValueError(
                 "flag 'm' is not supported with syntax 'oniguruma' "
@@ -2178,13 +2180,17 @@ def parse_to_nfa(
             re_flags |= DOTALL
         elif f == "m":
             re_flags |= MULTILINE
-        # Note: 'x' (verbose) is intentionally NOT mapped to VERBOSE.
-        # re2 does not support verbose mode; the flag is a PCRE2 test
-        # directive that we ignore.
+        elif f == "x" and syntax == "pcre":
+            re_flags |= VERBOSE
+        # Note: with syntax re2, 'x' (verbose) is intentionally NOT mapped
+        # to VERBOSE: re2 does not support verbose mode; the flag is a
+        # PCRE2 test directive that we ignore.
     if unicode_classes:
         re_flags |= UNICODE_CLASSES
     if onig:
         re_flags |= ONIGURUMA
+    if syntax == "pcre":
+        re_flags |= PCRE
 
     parsed = _parse_regex(pattern, re_flags)
 

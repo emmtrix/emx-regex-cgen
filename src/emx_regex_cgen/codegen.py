@@ -468,6 +468,10 @@ def generate(
     tokenizers' Oniguruma (Ruby syntax) does: ``^``/``$`` are line anchors,
     ``(?m)`` is dot-all, ``x{n}?`` is an optional ``x{n}``, ``\\h`` is a
     hex digit, ...; it implies *unicode_classes* and rejects flag ``m`` and
+    ``encoding="bytes"``.  *syntax* ``"pcre"`` reads it as PCRE2 does in
+    UTF mode: flag ``x`` is extended mode, ``$`` also matches before a
+    final ``"\\n"``, ``\\s`` includes VT, ``\\h`` / ``\\v`` are horizontal /
+    vertical white space, ``{,n}`` is ``{0,n}``, ...; it rejects
     ``encoding="bytes"``.
 
     *scan* generates a search function instead of a full match:
@@ -524,9 +528,9 @@ def generate(
             raise ValueError("unit 'codepoint' requires encoding='utf8'")
     if unicode_classes and encoding == "bytes":
         raise ValueError("unicode_classes requires encoding='utf8'")
+    if syntax != "re2" and encoding == "bytes":
+        raise ValueError(f"syntax {syntax!r} requires encoding='utf8'")
     if syntax == "oniguruma":
-        if encoding == "bytes":
-            raise ValueError("syntax 'oniguruma' requires encoding='utf8'")
         unicode_classes = True
     # Where the byte construction exceeds a size limit, build the automaton
     # over code-point classes instead.

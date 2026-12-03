@@ -352,8 +352,8 @@ def test_option_errors() -> None:
         generate("a", "m", syntax="oniguruma")
     with pytest.raises(ValueError, match="syntax 'oniguruma' requires encoding='utf8'"):
         generate("a", syntax="oniguruma", encoding="bytes")
-    with pytest.raises(ValueError, match="syntax must be one of 're2', 'oniguruma'"):
-        generate("a", syntax="pcre")
+    with pytest.raises(ValueError, match="syntax must be one of 're2', 'oniguruma', 'pcre'"):
+        generate("a", syntax="perl")
 
 
 def test_re2_unchanged() -> None:
