@@ -533,6 +533,17 @@ starts from the re2 syntax and differs in:
   branch reset `(?|A|B)` the captures of each alternative are numbered
   from the same number on
   ([syntax\_pcre\_groups.c](tests/golden/syntax_pcre_groups.c)).
+- **Subroutine calls** — `(?n)`, `(?+n)` / `(?-n)` (relative: `(?-1)` is
+  the last group opened before), `(?&name)`, `(?P>name)`, `\g<n>` and
+  `\g'name'` match the content of the group of that number (the first
+  one, in a branch reset) or name, as if written there, under the
+  options of the group: `(?i:(a))(?1)` matches `aA`, `(a)(?i)(?1)` does
+  not match `aA`.  A call may come before its group.
+  `(?(DEFINE)…)` holds groups for calls only and matches the empty
+  string: `(?(DEFINE)(?<byte>25[0-5]|…))(?&byte)(\.(?&byte)){3}`.
+  Recursion (`(a|b(?1)c)`, `(?R)`, `(?0)`) and calls that expand to more
+  than 100 000 characters raise `PatternError`
+  ([syntax\_pcre\_subroutine.c](tests/golden/syntax_pcre_subroutine.c)).
 - **Look-behind** — `(?<=X)` / `(?<!X)` as in the Oniguruma syntax
   (see [Look-behind](#oniguruma-syntax)): *X* is one character, class or
   anchor (`(?<=[^f])`, `(?<=a|b)`, `(?<!^)`); before the input there is
@@ -570,8 +581,9 @@ starts from the re2 syntax and differs in:
   look-around condition (`(?=X)`, `(?!X)`, `(?<=X)`, `(?<!X)` or an alpha
   assertion, maybe after a callout) is `(?=X)Y|(?!X)N`: exactly one of
   the two holds.  `(?(VERSION>=10.4)Y|N)` and `(?(VERSION=n.m)…)` are
-  decided against PCRE2 10.46 (`10.4` is `10.40`).  A group number or
-  name, `R` or `DEFINE` as condition, and a third branch raise
+  decided against PCRE2 10.46 (`10.4` is `10.40`); for `DEFINE` see
+  [Subroutine calls](#pcre2-syntax).  A group number or name or `R` as
+  condition, and a third branch raise
   `PatternError`
   ([syntax\_pcre\_conditional.c](tests/golden/syntax_pcre_conditional.c)).
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
