@@ -662,25 +662,27 @@ class _Parser:
     def _possessive(self, lo: int, hi: int, body: list, pos: int) -> list:
         """PCRE's possessive repeat ``X{lo,hi}+`` of *body* X.
 
-        Supported when all matches of X have the same number of characters
-        (at least one): then every iteration ends at the same place, so the
-        repeat takes all it can and then no X follows: ``X*+`` is
-        ``X*(?!X)``, ``X{lo,hi}+`` is ``X{hi}`` or fewer and then no X.
+        Supported when all matches of X have the same number of characters:
+        then every iteration ends at the same place, so the repeat takes all
+        it can and then no X follows: ``X*+`` is ``X*(?!X)``, ``X{lo,hi}+``
+        is ``X{hi}`` or fewer and then no X.  A fixed count, or an X that
+        matches the empty string only, gives nothing back to take: there
+        the repeat is a greedy one.
         """
         width = _char_width(body, False, multi_folds=False)
-        if not width:
+        if width is None:
             raise self._error(
                 "possessive quantifier is only supported of a group whose matches "
                 "have one length",
                 pos,
             )
+        if lo == hi or width == 0:
+            return [(REPEAT, (lo, hi, body, False))]
         if _has_start_anchor(body):
             raise self._error(
                 "start anchor or word boundary inside a possessive repeat is not supported",
                 pos,
             )
-        if lo == hi:
-            return [(REPEAT, (lo, hi, body, False))]
         not_x = (LOOKAHEAD, (True, body))
         if hi == MAXREPEAT:
             return [(REPEAT, (lo, hi, body, False)), not_x]

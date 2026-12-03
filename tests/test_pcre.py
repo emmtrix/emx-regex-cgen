@@ -87,6 +87,11 @@ CASES = [
     ("(?i)a++A", "", "aA", False),
     (" a + + a", "x", "aa", False),
     ("\\Qab\\E*+b", "", "abb", False),
+    ("(?=abc)++abc", "", "abc", True),
+    ("(?=a)++b", "", "b", False),
+    ("(?!a)?+b", "", "b", True),
+    ("(?:^a){1}+b", "", "ab", True),
+    ("(?:\\ba){2}+b", "", "ab", False),
 ]
 
 

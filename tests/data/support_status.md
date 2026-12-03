@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 416 | 3457 | 12.0 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 418 | 3457 | 12.0 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (3041)
+### Not supported (3039)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -51,10 +51,10 @@ lists each one.
 | `error: unknown extension ?\|` | 23 | `(?\|(abc)\|(xyz))\1`, `(?\|(abc)\|(xyz))(?1)`, `^(?\|(abc)\|(def))\1`, `^(?\|(abc)\|(def))(?1)`, `(?\|(\k'Pm')\|(?'Pm'))`, `(?\|(aaa)\|(b))\g{1}`, `(?\|(aaa)\|(b))(?1)`, `(?\|(aaa)\|(b))`, `(?\|(?'a'aaa)\|(?'a'b))\k'a'`, `(?\|(?'a'aaa)\|(?'a'b))(?'a'cccc)\k'a'`, … |
 | `error: bad escape \g` | 21 | `^[\g<a>]+`, `^[\ga]+`, `(?<A>tom\|bon)-\g{A}`, `(^(a\|b\g{-1}))`, `^(a.)\g-1Z`, `^(a.)\g{-1}Z`, `(A)(\g{ -2 }B)`, `(a)\g{ 1 }`, `^(?<name>a\|b\g<name>c)`, `^(?<name>a\|b\g'name'c)`, … |
 | `error: bad escape \Z` | 20 | `\Aabc\Z`, `\A(.)*\Z`, `a\Z`, `b\Z`, `\Z`, `ab\Z`, `abc\Z`, `a\d\Z` |
-| `error: possessive quantifier is only supported of a group whose matches have one length` | 19 | `^(?:a\|ab)++c`, `(?=abc)++abc`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, … |
 | `error: unknown Unicode property name: 'L&'` | 19 | `^\p{L&}X`, `^[\p{L&}]X`, `^\p{L&}+X`, `^[\p{L&}]+X`, `^\p{L&}+?X`, `^[\p{L&}]+?X`, `^\P{L&}X`, `^[\P{L&}]X`, `^X\p{L&}+?`, `^X\p{L&}{1,3}?Z`, … |
 | `mismatch: 1 of 1 subjects differ` | 19 | `<(?:[a b])>`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, `^[[:print:]]+$`, … |
 | `error: unknown Unicode property name: 'Xwd'` | 18 | `^\p{Xwd}`, `^\p{Xwd}+`, `^\p{Xwd}+?`, `^\p{Xwd}*`, `^\p{Xwd}{2,9}`, `^\p{Xwd}{2,9}?`, `^[\p{Xwd}]`, `^[\p{Xwd}]+`, `^[\P{Xwd}]+`, `^[\p{^Xwd}]+`, … |
+| `error: possessive quantifier is only supported of a group whose matches have one length` | 17 | `^(?:a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")++\")++`, … |
 | `error: unknown Unicode property name: 'Xan'` | 17 | `^\p{Xan}`, `^\p{Xan}+`, `^\p{Xan}+?`, `^\p{Xan}*`, `^\p{Xan}{2,9}`, `^\p{Xan}{2,9}?`, `^[\p{Xan}]`, `^[\p{Xan}]+`, `^X\p{Xan}+?`, `^X\p{Xan}{1,3}?Z`, … |
 | `error: unknown Unicode property name: 'Xsp'` | 17 | `^>\p{Xsp}`, `^>\p{Xsp}+`, `^>\p{Xsp}+?`, `^>\p{Xsp}*`, `^>\p{Xsp}{2,9}`, `^>\p{Xsp}{2,9}?`, `^>[\p{Xsp}]`, `^>[\p{Xsp}]+`, `^X\p{Xsp}{1,3}?Z`, `^X\P{Xsp}{1,3}?Z`, … |
 | `error: unknown extension ?&` | 17 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<byte>2[0-4]\d\|25[0-5]\|…`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `^(?&t)(?(DEFINE)(?<t>a\Kb))$`, `(?&t)(?#()(?(DEFINE)(?<t>a))`, `^(?&t)*+(?(DEFINE)(?<t>a))\w$`, `^(?&t)*(?(DEFINE)(?<t>a))\w$`, `(?&word)*  (?(DEFINE) (?<word> \w+ ) )  \.`, `(?&word)*  \. (?<word> \w+ )`, `^\W*(?:(?<one>(?<two>.)\W*(?&one)\W*\k<two>\|)\|(?<three>(?<fo…`, … |
