@@ -18,7 +18,7 @@ jobs:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
       - run: ruff check src/ tests/ tools/
-      - run: ty check --python "$(which python)" src/ tests/ tools/
+      - run: ty check src/ tests/ tools/
 
   test:
     runs-on: ubuntu-latest

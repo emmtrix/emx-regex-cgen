@@ -1203,12 +1203,11 @@ class _Parser:
                 return self._possessive(lo, hi, body, pos)
         if op is BRANCH:
             branches = val[1]
-            firsts = []
-            for b in branches:
-                first = self._first_match(b, pos)
-                if first is None:
-                    return None
-                firsts.append(first)
+            # Every branch first: a later one may raise a better error.
+            maybe = [self._first_match(b, pos) for b in branches]
+            firsts = [first for first in maybe if first is not None]
+            if len(firsts) != len(maybe):
+                return None
             if any(_has_start_anchor(b) for b in branches[:-1]):
                 raise self._error(
                     "start anchor or word boundary inside an atomic group is not supported",
