@@ -13,6 +13,25 @@ from functools import cache
 from types import MappingProxyType
 from typing import NamedTuple
 
+from .grapheme import (
+    _PAIRWISE,
+    _grapheme_automaton,
+    _grapheme_repeat_tail,
+    _greedy_grapheme_repeat,
+    _has_grapheme,
+)
+from .intervals import (
+    _MAX_CP,
+    _clip,
+    _complement,
+    _in_intervals,
+    _intersect,
+    _normalize,
+    _remove_surrogates,
+    _set_to_intervals,
+    _utf8_sequences,
+)
+from .minimize import _add_dead_state, _minimize_dfa, _renumber
 from .parser import (
     _ONIG_LATIN1_WORD,
     ANY,
@@ -55,7 +74,6 @@ from .parser import (
     PCRE,
     RANGE,
     REPEAT,
-    REPEATED,
     SEARCH,
     SYMMETRIC,
     UNICODE_CLASSES,
@@ -191,9 +209,8 @@ def _unicode_property_bytes(
     return result
 
 
-# -- code-point interval helpers (UTF-8 mode character classes) -------------
+# -- case folding of code-point intervals ------------------------------------
 
-_MAX_CP = 0x10FFFF
 
 _NOT_CATEGORY = {
     CATEGORY_NOT_DIGIT: CATEGORY_DIGIT,
@@ -216,24 +233,6 @@ def _case_variants(code: int, version: str) -> frozenset[int]:
     return _casefold_table(version).get(fold, frozenset({code}))
 
 
-def _normalize(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Sort and merge overlapping or adjacent intervals."""
-    out: list[tuple[int, int]] = []
-    for lo, hi in sorted(ivs):
-        if lo > hi:
-            continue
-        if out and lo <= out[-1][1] + 1:
-            if hi > out[-1][1]:
-                out[-1] = (out[-1][0], hi)
-        else:
-            out.append((lo, hi))
-    return out
-
-
-def _set_to_intervals(cps) -> list[tuple[int, int]]:
-    return _normalize([(c, c) for c in cps])
-
-
 def _add_same_folds(ivs: list[tuple[int, int]], version: str) -> list[tuple[int, int]]:
     """Add to folded intervals the code points that share a multi-character
     full fold with a member: Oniguruma's (?i) "[ﬅ]" matches "ﬆ" ("st")."""
@@ -247,137 +246,6 @@ def _add_same_folds(ivs: list[tuple[int, int]], version: str) -> list[tuple[int,
     return _fold_intervals(_normalize(ivs + extra), version) if extra else ivs
 
 
-def _in_intervals(ivs: list[tuple[int, int]], code: int) -> bool:
-    """True when *code* lies in the sorted, disjoint intervals *ivs*."""
-    i = bisect_left(ivs, (code + 1,)) - 1
-    return i >= 0 and ivs[i][1] >= code
-
-
-def _clip(ivs: list[tuple[int, int]], lo: int, hi: int) -> list[tuple[int, int]]:
-    return [(max(a, lo), min(b, hi)) for a, b in ivs if b >= lo and a <= hi]
-
-
-def _remove_surrogates(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    return _clip(ivs, 0, 0xD7FF) + _clip(ivs, 0xE000, _MAX_CP)
-
-
-# PCRE2's grapheme break table (pcre2_ucd.c, without GB9c): the Grapheme_
-# Cluster_Break values that may follow one in a cluster.
-_GB_MARKS = frozenset({"Extend", "SpacingMark", "ZWJ"})
-_GB_JOINS: dict[str, frozenset[str]] = {
-    "CR": frozenset({"LF"}),
-    "LF": frozenset(),
-    "Control": frozenset(),
-    "Prepend": _GB_MARKS | {"Prepend", "L", "V", "T", "LV", "LVT", "RI", "Other"},
-    "L": _GB_MARKS | {"L", "V", "LV", "LVT"},
-    "V": _GB_MARKS | {"V", "T"},
-    "LV": _GB_MARKS | {"V", "T"},
-    "T": _GB_MARKS | {"T"},
-    "LVT": _GB_MARKS | {"T"},
-    "RI": frozenset({"RI"}),
-    "ZWJ": _GB_MARKS | {"EP"},
-}
-
-# A state of PCRE's \X after a character: (lgb, after "EP ZWJ", an odd
-# number of regional indicators before the last one).
-_GraphemeState = tuple[str, bool, bool]
-
-
-def _grapheme_join(state: _GraphemeState, rgb: str) -> _GraphemeState | None:
-    """The state after a character of break value *rgb*; ``None`` when PCRE
-    ends the cluster before it (pcre2_extuni)."""
-    lgb, after_zwj, odd = state
-    if rgb not in _GB_JOINS.get(lgb, _GB_MARKS):  # Extend, SpacingMark, Other, EP
-        return None
-    if lgb == "ZWJ" and rgb == "EP" and not after_zwj:
-        return None
-    if lgb == "RI" and odd:
-        return None
-    keep = lgb == "EP" and rgb == "Extend"
-    return (lgb if keep else rgb, lgb == "EP" and rgb == "ZWJ", lgb == "RI")
-
-
-@cache
-def _grapheme_automaton(version: str, pairwise: bool = False) -> tuple[
-    list[tuple[str, bool, int]],
-    list[dict[int, list[tuple[int, int]]]],
-    list[list[tuple[int, int]]],
-]:
-    """PCRE's ``\\X`` as a minimal DFA over Grapheme_Cluster_Break values.
-
-    Returns the first characters as (break value, after an odd number of
-    regional indicators, state); per state its successors with their code
-    points; and per state the code points the last character joins in
-    PCRE's table (with *pairwise*; else empty), which a backtracking ``\\X*``
-    looks at.  Every state may end the cluster.
-    """
-    breaks = {k: _remove_surrogates(list(v)) for k, v in pcre_grapheme_breaks(version).items()}
-    firsts = [(k, False) for k in breaks] + [("RI", True)]
-    states: list[_GraphemeState] = []
-    todo = [(k, False, odd) for k, odd in firsts]
-    while todo:
-        state = todo.pop()
-        if state not in states:
-            states.append(state)
-            todo += filter(None, (_grapheme_join(state, k) for k in breaks))
-    def joins(q: _GraphemeState) -> frozenset[str]:
-        return _GB_JOINS.get(q[0], _GB_MARKS) if pairwise else frozenset()
-
-    # Moore's partition refinement: merge the states that join the same.
-    first: dict[frozenset[str], int] = {}
-    block = {q: first.setdefault(joins(q), len(first)) for q in states}
-    while True:
-        sigs: dict[tuple, int] = {}
-        new = {
-            q: sigs.setdefault(
-                (block[q], *(block.get(_grapheme_join(q, k), -1) for k in breaks)), len(sigs)
-            )
-            for q in states
-        }
-        if len(sigs) == len(set(block.values())):
-            break
-        block = new
-    succ: list[dict[int, list[tuple[int, int]]]] = [{} for _ in sigs]
-    for q in states:
-        for k, ivs in breaks.items():
-            t = _grapheme_join(q, k)
-            if t is not None:
-                succ[block[q]].setdefault(block[t], []).extend(ivs)
-    succ = [{t: _normalize(ivs) for t, ivs in out.items()} for out in succ]
-    pair: list[list[tuple[int, int]]] = [[] for _ in succ]
-    for q in states:
-        pair[block[q]] = _normalize([iv for k in joins(q) for iv in breaks[k]])
-    return [(k, odd, block[(k, False, odd)]) for k, odd in firsts], succ, pair
-
-
-def _intersect(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """The intersection of two sorted, disjoint interval lists."""
-    out: list[tuple[int, int]] = []
-    i = j = 0
-    while i < len(a) and j < len(b):
-        lo, hi = max(a[i][0], b[j][0]), min(a[i][1], b[j][1])
-        if lo <= hi:
-            out.append((lo, hi))
-        if a[i][1] < b[j][1]:
-            i += 1
-        else:
-            j += 1
-    return out
-
-
-def _complement(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Complement normalized *ivs* within all scalar values (no surrogates)."""
-    out: list[tuple[int, int]] = []
-    nxt = 0
-    for lo, hi in ivs:
-        if lo > nxt:
-            out.append((nxt, lo - 1))
-        nxt = max(nxt, hi + 1)
-    if nxt <= _MAX_CP:
-        out.append((nxt, _MAX_CP))
-    return _remove_surrogates(out)
-
-
 def _fold_intervals(ivs: list[tuple[int, int]], version: str) -> list[tuple[int, int]]:
     """Close normalized *ivs* under simple case folding (Unicode *version*)."""
     extra: list[tuple[int, int]] = []
@@ -389,54 +257,6 @@ def _fold_intervals(ivs: list[tuple[int, int]], version: str) -> list[tuple[int,
                 extra.append((alt, alt))
             i += 1
     return _normalize(ivs + extra) if extra else ivs
-
-
-_UTF8_MAX = (0x7F, 0x7FF, 0xFFFF)
-
-
-def _utf8_sequences(lo: int, hi: int) -> list[list[tuple[int, int]]]:
-    """Split code-point interval [lo, hi] into UTF-8 byte-range sequences.
-
-    Each returned sequence is a list of ``(byte_lo, byte_hi)`` ranges such
-    that the concatenation matches exactly the UTF-8 encodings of the code
-    points in the sub-interval (the classic utf8-ranges construction).
-    """
-    out: list[list[tuple[int, int]]] = []
-    todo = [(lo, hi)]
-    while todo:
-        s, e = todo.pop()
-        if s > e:
-            continue
-        split = False
-        for m in _UTF8_MAX:
-            if s <= m < e:
-                todo.append((m + 1, e))
-                todo.append((s, m))
-                split = True
-                break
-        if split:
-            continue
-        n = len(chr(s).encode("utf-8"))
-        for i in range(1, n):
-            mask = (1 << (6 * i)) - 1
-            if s & ~mask != e & ~mask:
-                if s & mask:
-                    todo.append(((s | mask) + 1, e))
-                    todo.append((s, s | mask))
-                    split = True
-                    break
-                if e & mask != mask:
-                    todo.append((e & ~mask, e))
-                    todo.append((s, (e & ~mask) - 1))
-                    split = True
-                    break
-        if split:
-            continue
-        bs = chr(s).encode("utf-8")
-        be = chr(e).encode("utf-8")
-        out.append(list(zip(bs, be)))
-    return out
-
 
 
 # ---------------------------------------------------------------------------
@@ -2127,58 +1947,6 @@ _LONG_LOOKBEHIND_UNSUPPORTED = (
     "look-behind of more than one character, and \\X after what may be a regional "
     "indicator, are only supported in a whole match, outside look-aheads"
 )
-# (GRAPHEME, _PAIRWISE): a \\X that ends only where PCRE's table breaks
-# between its last character and the next one; see _grapheme_repeat_tail().
-_PAIRWISE = "pairwise"
-_ANY_CHAR = (FLAGS, (DOTALL, 0, [(ANY, None)]))
-_AT_END = (LOOKAHEAD, (True, [_ANY_CHAR]))
-
-
-def _greedy_grapheme_repeat(val) -> bool:
-    """Whether REPEAT *val* is a greedy ``\\X{lo,hi}`` of a bare ``\\X``,
-    which backtracks as :func:`_grapheme_repeat_tail` describes; a group's
-    (``(?:\\X)*``) gives back whole clusters, an ordinary repeat."""
-    lo, hi, body, lazy = val
-    return not lazy and hi > lo and body == [(GRAPHEME, REPEATED)]
-
-
-def _grapheme_repeat_tail(most: int | None) -> tuple[list, list[list]]:
-    """What a greedy ``\\X{lo,hi}`` matches after its first *lo* clusters,
-    at most *most* (= hi - lo; ``None``: unbounded) more: the items, and
-    their alternatives that end before a character.
-
-    PCRE matches as many clusters as it can, then backtracks to the
-    positions before it where its table breaks between two characters
-    (pcre2_match, OP_EXTUNI), not to the cluster ends: in a run of
-    regional indicators or before "ZWJ EP" it backs up further.
-    """
-    # In PCRE's order (for a search): the most clusters, then back.  The
-    # repeats of (GRAPHEME, None) are ordinary ones.
-    one = [(GRAPHEME, None)]
-    if most is None:
-        to_end = [[(REPEAT, (1, MAXREPEAT, [_ANY_CHAR], False)), _AT_END]]
-        before = [(REPEAT, (0, MAXREPEAT, one, False))]
-    else:
-        to_end = [[(REPEAT, (most, most, one, False))]]
-        if most > 1:
-            to_end.append([(REPEAT, (1, most - 1, one, False)), _AT_END])
-        before = [(REPEAT, (0, most - 1, one, False))] if most > 1 else []
-    at_break = [*before, (GRAPHEME, _PAIRWISE)]
-    return [(BRANCH, (None, [*to_end, at_break, []]))], [at_break, []]
-
-
-def _has_grapheme(items: list) -> bool:
-    """Whether *items* contain a ``\\X``."""
-    for op, val in items:
-        if op == GRAPHEME:
-            return True
-        if op in (FLAGS, REPEAT) and _has_grapheme(val[2]):
-            return True
-        if op == BRANCH and any(_has_grapheme(branch) for branch in val[1]):
-            return True
-        if op in (LOOKAHEAD, LOOKBEHIND) and _has_grapheme(val[1]):
-            return True
-    return False
 
 
 def _tag_readers(builder: NFABuilder) -> tuple[set[int], set[int]]:
@@ -2419,213 +2187,6 @@ def _nfa_to_dfa(
         "initial": 0,
         "accept": dfa_accept,
         "transitions": dfa_trans,
-    }
-
-
-# ---------------------------------------------------------------------------
-# DFA helpers
-# ---------------------------------------------------------------------------
-
-def _add_dead_state(dfa: dict) -> dict:
-    """Ensure every (state, byte) pair has a transition.
-
-    Missing transitions are redirected to an explicit *dead state* that
-    loops to itself on every byte.
-    """
-    n = dfa["num_states"]
-    trans = dict(dfa["transitions"])
-    dead = n
-    needs_dead = False
-
-    for s in range(n):
-        for b in range(256):
-            if (s, b) not in trans:
-                trans[(s, b)] = dead
-                needs_dead = True
-
-    if not needs_dead:
-        return dfa
-
-    for b in range(256):
-        trans[(dead, b)] = dead
-
-    return {
-        "num_states": dead + 1,
-        "initial": dfa["initial"],
-        "accept": dfa["accept"],
-        "transitions": trans,
-    }
-
-
-def _minimize_dfa(dfa: dict) -> dict:
-    """Hopcroft's DFA minimisation."""
-    n = dfa["num_states"]
-    accept = dfa["accept"]
-    trans = dfa["transitions"]
-    initial = dfa["initial"]
-
-    if n <= 1:
-        return dfa
-
-    accept_s = set(accept)
-    non_accept_s = set(range(n)) - accept_s
-    state_map, num_blocks = _refine_partition(n, trans, [accept_s, non_accept_s])
-
-    new_trans: dict[tuple[int, int], int] = {}
-    new_accept: set[int] = set()
-    for (s, b), t in trans.items():
-        new_trans[(state_map[s], b)] = state_map[t]
-    for s in accept:
-        new_accept.add(state_map[s])
-
-    return {
-        "num_states": num_blocks,
-        "initial": state_map[initial],
-        "accept": new_accept,
-        "transitions": new_trans,
-    }
-
-
-def _refine_partition(
-    n: int, trans: dict[tuple[int, int], int], partition: list[set[int]]
-) -> tuple[list[int], int]:
-    """Hopcroft's partition refinement of a complete DFA.
-
-    Splits the blocks of *partition* until states in one block agree on
-    the block of every successor.  Returns the block of each state, blocks
-    numbered by their smallest state, and the number of blocks.
-    """
-    # Symbols with the same column (the same successor in every state)
-    # split alike: refine on one representative each.  The coarsest
-    # partition is unique, so this changes nothing but the run time.
-    columns: dict[int, list[int | None]] = {}
-    for (s, b), t in trans.items():
-        col = columns.get(b)
-        if col is None:
-            col = columns[b] = [None] * n
-        col[s] = t
-    reps: dict[tuple, int] = {}
-    for b, col in columns.items():
-        reps.setdefault(tuple(col), b)
-
-    # Reverse transitions: target -> [(symbol, source), ...]
-    reverse: list[list[tuple[int, int]]] = [[] for _ in range(n)]
-    for b in reps.values():
-        for s, t in enumerate(columns[b]):
-            if t is not None:
-                reverse[t].append((b, s))
-
-    # Blocks are addressed by id; a split keeps the id for one half and
-    # appends the other, so the worklist can hold ids (O(1) membership).
-    blocks: list[set[int]] = [set(b) for b in partition if b]
-    block_of = [0] * n
-    for i, block in enumerate(blocks):
-        for st in block:
-            block_of[st] = i
-    work = list(range(len(blocks)))
-    in_work = [True] * len(blocks)
-
-    while work:
-        a_id = work.pop()
-        in_work[a_id] = False
-        # X[c] = states that move into the splitter on byte c.
-        X: dict[int, set[int]] = {}
-        for a in blocks[a_id]:
-            for c, src in reverse[a]:
-                X.setdefault(c, set()).add(src)
-        for c in sorted(X):
-            touched: dict[int, set[int]] = {}
-            for st in X[c]:
-                touched.setdefault(block_of[st], set()).add(st)
-            for y_id, inter in touched.items():
-                y = blocks[y_id]
-                if len(inter) == len(y):
-                    continue
-                y -= inter
-                new_id = len(blocks)
-                blocks.append(inter)
-                for st in inter:
-                    block_of[st] = new_id
-                if in_work[y_id]:
-                    work.append(new_id)
-                    in_work.append(True)
-                else:
-                    small = new_id if len(inter) <= len(y) else y_id
-                    work.append(small)
-                    in_work.append(small == new_id)
-                    in_work[y_id] = in_work[y_id] or small == y_id
-
-    # Number the blocks by their smallest state (stable output).
-    P = sorted(blocks, key=min)
-
-    state_map = [0] * n
-    for i, part in enumerate(P):
-        for s in part:
-            state_map[s] = i
-    return state_map, len(P)
-
-
-def _renumber(dfa: dict) -> dict:
-    """Renumber states so that dead-state = 0, initial-state = 1, and all
-    accepting states are grouped at the end (indices >= *first_accept*).
-
-    This ordering allows the generated C matcher to use the efficient test
-    ``return state >= first_accept;`` instead of a boolean lookup table.
-    """
-    n = dfa["num_states"]
-    trans = dfa["transitions"]
-    accept = dfa["accept"]
-    initial = dfa["initial"]
-
-    # Find dead state: non-accepting, all self-loops
-    dead = None
-    for s in range(n):
-        if s in accept:
-            continue
-        if all(trans.get((s, b), s) == s for b in range(256)):
-            dead = s
-            break
-
-    mapping: dict[int, int] = {}
-    nxt = 0
-    # 1. dead state → 0
-    if dead is not None:
-        mapping[dead] = 0
-        nxt = 1
-    # 2. initial state (if non-accepting) → next slot
-    if initial not in mapping and initial not in accept:
-        mapping[initial] = nxt
-        nxt += 1
-    # 3. remaining non-accepting states
-    for s in range(n):
-        if s not in mapping and s not in accept:
-            mapping[s] = nxt
-            nxt += 1
-    # All states with index < first_accept are non-accepting.
-    first_accept = nxt
-    # 4. initial state (if accepting) → first accepting slot
-    if initial not in mapping:
-        mapping[initial] = nxt
-        nxt += 1
-    # 5. remaining accepting states
-    for s in range(n):
-        if s not in mapping:
-            mapping[s] = nxt
-            nxt += 1
-
-    new_trans: dict[tuple[int, int], int] = {}
-    new_accept: set[int] = set()
-    for (s, b), t in trans.items():
-        new_trans[(mapping[s], b)] = mapping[t]
-    for s in accept:
-        new_accept.add(mapping[s])
-
-    return {
-        "num_states": n,
-        "initial": mapping[initial],
-        "accept": new_accept,
-        "first_accept": first_accept,
-        "transitions": new_trans,
     }
 
 
