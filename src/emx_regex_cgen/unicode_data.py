@@ -227,8 +227,52 @@ _PCRE_SPECIALS: dict[str, tuple[tuple[str, ...], tuple[tuple[int, int], ...]]] =
 }
 
 
+# PCRE2's POSIX classes under PCRE2_UCP that are no plain property (the
+# parser names them ``pcre=[:graph:]``; no ``\p{..}`` reaches them).
+# [:graph:] takes the format characters (Cf) but four invisible ones,
+# [:print:] also U+180E and the space separators (Zs).
+_PCRE_GRAPH_HIDDEN = ((0x061C, 0x061C), (0x180E, 0x180E), (0x2066, 0x2069))
+_PCRE_PRINT_HIDDEN = ((0x061C, 0x061C), (0x2066, 0x2069))
+
+
+def _subtract(ranges, holes) -> list[tuple[int, int]]:
+    """*ranges* without the code points of *holes* (both sorted)."""
+    out = []
+    for lo, hi in ranges:
+        for a, b in holes:
+            if a <= hi and lo <= b:
+                if lo < a:
+                    out.append((lo, a - 1))
+                lo = b + 1
+        if lo <= hi:
+            out.append((lo, hi))
+    return out
+
+
+def _pcre_posix(name: str, version: str) -> tuple[tuple[int, int], ...]:
+    def cats(*names: str) -> tuple[tuple[int, int], ...]:
+        return _merge(r for c in names for r in _category_ranges(c, version))
+
+    if name in ("[:lower:]", "[:upper:]"):  # not case folded under (?i)
+        return cats("Ll" if name == "[:lower:]" else "Lu")
+    if name == "[:punct:]":  # P, and the ASCII symbols
+        return _merge([*cats("P"), *(r for r in cats("S") if r[1] <= 0x7F)])
+    if name == "[:xdigit:]":  # also the fullwidth hex digits
+        return ((0x30, 0x39), (0x41, 0x46), (0x61, 0x66),
+                (0xFF10, 0xFF19), (0xFF21, 0xFF26), (0xFF41, 0xFF46))
+    if name == "[:graph:]":
+        visible = _subtract(cats("Cf"), _PCRE_GRAPH_HIDDEN)
+    elif name == "[:print:]":
+        visible = [*_subtract(cats("Cf"), _PCRE_PRINT_HIDDEN), *cats("Zs")]
+    else:
+        raise ValueError(f"unknown Unicode property name: pcre={name!r}")
+    return _merge([*_subtract([(0, 0x10FFFF)], cats("Z", "C")), *visible])
+
+
 @_lru_cache(maxsize=None)
 def _pcre_special(name: str, version: str) -> tuple[tuple[int, int], ...]:
+    if name.startswith("[:"):
+        return _pcre_posix(name, version)
     if name not in _PCRE_SPECIALS:
         raise ValueError(f"unknown Unicode property name: pcre={name!r}")
     cats, extra = _PCRE_SPECIALS[name]

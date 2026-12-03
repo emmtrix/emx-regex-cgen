@@ -47,6 +47,18 @@ PCRE = 128
 # A search (``scan``), not a full match (parser only): PCRE's ``\K``, which
 # moves the reported start of the match, is rejected.
 SEARCH = 256
+# PCRE's "(*UCP)" (PCRE2_UCP; parser only): \d, \s, \w, \b and the POSIX
+# classes take their Unicode meaning, unless one of the ASCII restrictions
+# "(?aD)" (\d), "(?aS)" (\s), "(?aW)" (\w, \b), "(?aP)" (POSIX classes),
+# "(?aT)" ([:digit:], [:xdigit:]) holds ("(?a)": all of them).
+UCP = 512
+ASCII_D = 1024
+ASCII_S = 2048
+ASCII_W = 4096
+ASCII_P = 8192
+ASCII_T = 16384
+_ASCII_ALL = ASCII_D | ASCII_S | ASCII_W | ASCII_P | ASCII_T
+_ASCII_LETTERS = {"D": ASCII_D, "S": ASCII_S, "W": ASCII_W, "P": ASCII_P, "T": ASCII_T}
 
 # ``\h``: a hex digit in Oniguruma.
 _HEX_DIGIT = [(0x30, 0x39), (0x41, 0x46), (0x61, 0x66)]
@@ -81,6 +93,26 @@ _POSIX_CLASSES: dict[str, list[tuple[int, int]]] = {
     "xdigit": [(0x30, 0x39), (0x41, 0x46), (0x61, 0x66)],
 }
 _POSIX_RE = _re.compile(r"\[:(\^?)([A-Za-z]+):\]")
+# The POSIX classes of PCRE2_UCP: a property (``\p{..}`` name), or None
+# for those that stay as they are.
+_UCP_POSIX: dict[str, str | None] = {
+    "alnum": "pcre=Xan",
+    "alpha": "L",
+    "ascii": None,
+    "blank": None,  # \h
+    "cntrl": "Cc",
+    "digit": "Nd",
+    "graph": "pcre=[:graph:]",
+    "lower": "pcre=[:lower:]",
+    "print": "pcre=[:print:]",
+    "punct": "pcre=[:punct:]",
+    "space": "pcre=Xps",
+    "upper": "pcre=[:upper:]",
+    "word": "pcre=Xwd",
+    "xdigit": "pcre=[:xdigit:]",
+}
+# \d, \s and \w of PCRE2_UCP, and the restriction that keeps each ASCII.
+_UCP_ESCAPES = {"d": ("Nd", ASCII_D), "s": ("pcre=Xsp", ASCII_S), "w": ("pcre=Xwd", ASCII_W)}
 
 
 def _is_hex(text: str) -> bool:
@@ -457,7 +489,7 @@ _PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\
 # PCRE's start-of-pattern options that do not change what matches: UTF
 # mode, the default newline (LF) and \R (Unicode), optimizations, limits.
 _PCRE_START_OPTION = _re.compile(
-    r"\(\*(?:UTF8?|LF|BSR_UNICODE|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT"
+    r"\(\*(?:UTF8?|UCP|LF|BSR_UNICODE|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT"
     r"|NO_START_OPT|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=([0-9]+))\)"
 )
 # PCRE's backtracking verbs "(*NAME)" / "(*NAME:arg)" ("(*:arg)" is a mark).
@@ -531,6 +563,8 @@ class _Parser:
                 limit = match.group(1)
                 if limit is not None and int(limit) > _PCRE_LIMIT_MAX:
                     raise self._error("number in (*LIMIT_...) is too big", self.pos)
+                if match.group() == "(*UCP)":
+                    self.flags |= UCP
                 self.pos = match.end()
         result = self._regex()
         if not self._at_end:
@@ -1395,7 +1429,13 @@ class _Parser:
             self._advance()
             saw_any = True
             saw_removed = saw_removed or removing
-            flag = self._flag_bit(ch)
+            if ch == "a":  # PCRE: "(?a)", or one restriction "(?aD)"
+                letter = self._peek()
+                flag = _ASCII_LETTERS.get(letter or "", _ASCII_ALL)
+                if letter in _ASCII_LETTERS:
+                    self._advance()
+            else:
+                flag = self._flag_bit(ch)
             if self._pcre and ch == "x" and self._peek() == "x" and not removing:
                 # "(?xx)" also skips blanks inside character classes
                 # ("(?-xx)" unsets both, as "(?-x)" does here).
@@ -1416,8 +1456,8 @@ class _Parser:
     @property
     def _flag_chars(self) -> str:
         """The inline flag letters: Oniguruma (Ruby) has no ``s`` and ``U``;
-        PCRE also has ``J`` and ``n`` (and ``^`` first)."""
-        return "imx" if self._onig else "imsxUJn" if self._pcre else "imsxU"
+        PCRE also has ``J``, ``n`` and ``a`` (and ``^`` first)."""
+        return "imx" if self._onig else "imsxUJna" if self._pcre else "imsxU"
 
     def _flag_bit(self, ch: str) -> int:
         """Map one inline flag character to its parser/compiler bit."""
@@ -1673,6 +1713,12 @@ class _Parser:
         self._check_ascii_only(f"[:{name}:]", match.start())
         self.pos = match.end()
         items: list = [(NEGATE, None)] if negate else []
+        restrict = ASCII_P | (ASCII_T if name in ("digit", "xdigit") else 0)
+        if self._pcre and self.flags & UCP and not self.flags & restrict:
+            if (prop := _UCP_POSIX[name]) is not None:
+                return (IN, [*items, (UNICODE_PROPERTY, (prop, False))])
+            if name == "blank":
+                ranges = _PCRE_HSPACE
         items.extend((RANGE, r) for r in ranges)
         return (IN, items)
 
@@ -1718,6 +1764,8 @@ class _Parser:
             raise self._error("bad escape (end of pattern)", esc_pos)
         ch = self._advance()
 
+        if (ucp := self._ucp_escape(ch)) is not None:
+            return (UNICODE_PROPERTY, ucp)
         if self._pcre and (cls := _pcre_class(ch, self._unicode_classes)) is not None:
             return cls  # a nested class
         if ch == "d":
@@ -1872,6 +1920,9 @@ class _Parser:
         ch = self._advance()
 
         # Character-class shorthands (wrapped in IN).
+        if (ucp := self._ucp_escape(ch)) is not None:
+            name, negate = ucp
+            return (IN, [*([(NEGATE, None)] if negate else []), (UNICODE_PROPERTY, (name, False))])
         if self._pcre and (cls := _pcre_class(ch, self._unicode_classes)) is not None:
             return cls
         if ch == "d":
@@ -1893,7 +1944,8 @@ class _Parser:
 
         # Anchors / boundaries.
         if ch in "bB":
-            if self._onig:
+            if self._onig or self._pcre and self.flags & UCP and not self.flags & ASCII_W:
+                # Unicode \b: Oniguruma's \w, PCRE2_UCP's \p{Xwd}.
                 return (AT, AT_UNI_BOUNDARY if ch == "b" else AT_UNI_NON_BOUNDARY)
             self._check_ascii_only(f"\\{ch}", esc_pos)
             return (AT, AT_BOUNDARY if ch == "b" else AT_NON_BOUNDARY)
@@ -1990,6 +2042,16 @@ class _Parser:
             return (IN, items)
 
         return self._punct_escape(ch, esc_pos)
+
+    def _ucp_escape(self, ch: str) -> tuple[str, bool] | None:
+        """``\\d``, ``\\s``, ``\\w`` (*ch* lower case) or their complements
+        under PCRE2_UCP as ``(property, negate)``, else ``None``."""
+        if not (self._pcre and self.flags & UCP):
+            return None
+        entry = _UCP_ESCAPES.get(ch.lower()) if ch.isalpha() else None
+        if entry is None or self.flags & entry[1]:
+            return None
+        return entry[0], ch.isupper()
 
     def _check_ascii_only(self, what: str, pos: int) -> None:
         """Reject an ASCII-only construct under :data:`UNICODE_CLASSES`."""

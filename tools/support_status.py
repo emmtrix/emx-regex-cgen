@@ -120,11 +120,19 @@ def _gcc(srcs: list[Path], exe: Path) -> str | None:
     return None
 
 
+def _pattern(case: dict) -> str:
+    """The pattern of a full-match *case* as generated: PCRE2's option
+    ``ucp`` (PCRE2_UCP) is the start-of-pattern option ``(*UCP)``."""
+    if "ucp" in case.get("pcre2_options", ()):
+        return "(*UCP)" + case["pattern"]
+    return case["pattern"]
+
+
 def _check_engine(case: dict, options: dict, engine: str, unit: str, tmp: Path) -> str | None:
     """The problem of one engine on a full-match *case*, or ``None``."""
     flags = "".join(c for c in case.get("flags", "") if c in "imsx")
     try:
-        code = generate(case["pattern"], flags=flags, engine=engine, unit=unit, **options)
+        code = generate(_pattern(case), flags=flags, engine=engine, unit=unit, **options)
     except Exception as exc:  # noqa: BLE001 - every failure is a status
         if unit == "codepoint" and "well-formed UTF-8" in str(exc):
             return None  # \C: the codepoint unit does not apply
@@ -202,7 +210,7 @@ def check_fullmatch(job: tuple[list[dict], dict]) -> list[str]:
         for label, unit, engine in ENGINES:
             try:
                 code = generate(
-                    case["pattern"], flags=flags, engine=engine, unit=unit,
+                    _pattern(case), flags=flags, engine=engine, unit=unit,
                     prefix=f"m{len(entries)}", **options,
                 )
             except Exception as exc:  # noqa: BLE001 - every failure is a status

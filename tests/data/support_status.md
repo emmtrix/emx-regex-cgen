@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2163 | 3457 | 62.5 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2216 | 3457 | 64.1 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1294)
+### Not supported (1241)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -50,23 +50,19 @@ lists each one.
 | `error: verb (*PRUNE) is not supported` | 34 | `a+b?(*PRUNE)c+(*FAIL)`, `^(?=a(*PRUNE)b)`, `^(A(*PRUNE:A)B\|C(*PRUNE:B)D)`, `(?<=a(*PRUNE)b)c`, `(*MARK:A)(*PRUNE:B)(C\|X)`, `^(A(*PRUNE:)B\|C(*PRUNE:B)D)`, `A(*PRUNE:A)B`, `(?=a(*PRUNE:A)b)..x`, `(?=a(*PRUNE:A)b)..(*:Y)x`, `(?:(a(*PRUNE)b)){0}(?:(?1)\|ac)`, … |
 | `error: unknown extension ?R` | 32 | `\w(?R)*\w`, `(?!\w)(?R)`, `(?=\w)(?R)`, `(?<=\w)(?R)`, `(a+\|(?R)b)`, `\(  ( (?>[^()]+) \| (?R) )* \) `, `\(  (?: (?>[^()]+) \| (?R) ) \) `, `\(  (?: (?>[^()]+) \| (?R) )? \) `, `\( ( ( (?>[^()]+) \| (?R) )* ) \) `, `\( (123)? ( ( (?>[^()]+) \| (?R) )* ) \) `, … |
 | `error: bad escape \g` | 23 | `^[\g<a>]+`, `^[\ga]+`, `(?<A>tom\|bon)-\g{A}`, `(^(a\|b\g{-1}))`, `(?'abc'\w+):\g{abc}{2}`, `^(a.)\g-1Z`, `^(a.)\g{-1}Z`, `(?\|(aaa)\|(b))\g{1}`, `(A)(\g{ -2 }B)`, `(a)\g{ 1 }`, … |
-| `mismatch: 1 of 1 subjects differ` | 22 | `<(?:[a b])>`, `^a\x1z`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, … |
 | `error: unknown extension ?&` | 21 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<byte>2[0-4]\d\|25[0-5]\|…`, `(?<X>a)(?<=b(?&X))`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `^(?&t)(?(DEFINE)(?<t>a\Kb))$`, `(?&t)(?#()(?(DEFINE)(?<t>a))`, `^(?&t)*+(?(DEFINE)(?<t>a))\w$`, `^(?&t)*(?(DEFINE)(?<t>a))\w$`, `(?>(?&t)c\|(?&t))(?(DEFINE)(?<t>a\|b(*PRUNE)c))`, `(*:m(m)(?&y)(?(DEFINE)(?<y>b))`, … |
 | `error: possessive quantifier is only supported of a group whose matches have one length` | 19 | `^(?:a\|ab)++c`, `^(?>a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, … |
 | `error: group (*sr:...) is not supported` | 18 | `^(*sr:.{4}\|..)`, `^(?>(*sr:.*))`, `^(*sr:.*)`, `^(*sr:\x{2e80}*)`, `^(*sr:\x{2e80}*)\x{2e80}`, `^(*sr:.*)Test`, `^(*sr:(.{2})){2}`, `^(*sr:\S*)`, `(?<=abc(?=X(*sr:BCY)Z)XBCYZ).`, `(?<=abc(?=X(*sr:BXY)CCC)XBXYCCC).`, … |
-| `error: unknown extension ?a` | 16 | `\d(?aD)\d(?-aD)\d`, `\d(?a)\d(?-a)\d`, `>\s(?aS)\s(?-aS)\s<`, `>\s(?a)\s(?-a)\s<`, `\w(?aW)\w(?-aW)\w`, `\w(?a)\w(?-a)\w`, `(?aP)[[:alnum:]]+`, `(?aP)[[:alnum:]\d]+` |
 | `error: atomic group is only supported of matches of one length, of a repeat of one length or of alternatives of these` | 15 | `(?>.*\/)foo`, `(?>(\.\d\d[1-9]?))\d+`, `(?>a(?i)b+)+c`, `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword`, `word (?>[a-zA-Z0-9]+ ){0,30}otherword`, `((?>(a+)b)+(aabab))`, `(?>.*?a)(?<=ba)`, `(?>.*?a)b`, `^A(?>\R+)`, `(?>a+b)` |
 | `error: bad escape \k` | 15 | `(?'abc'\w+):\k<abc>{2}`, `(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?<n>A)(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?\|(\k'Pm')\|(?'Pm'))`, `(?\|(?'a'aaa)\|(?'a'b))\k'a'`, `(?\|(?'a'aaa)\|(?'a'b))(?'a'cccc)\k'a'`, `(?'name'ab)\k{ name }(?P=name)`, `(?=(?'abc'\w+))\k<abc>:`, `(?'abc'a\|b)(?<abc>d\|e)\k<abc>{2}`, `(?<A>tom\|bon)-\k{A}`, … |
 | `error: start anchor or word boundary inside look-ahead is not supported` | 15 | `(?!^)abc`, `(?=^)abc`, `(?!\A)x`, `(?!^)x`, `(?(?=^.*b)b\|^)`, `(?(?=^))b`, `(?(?=^)\|)b`, `(?(?=^)\|^)b`, `\A(*pla:.*\b(\w++))(?>.*?\b\1\b){3}` |
+| `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 13 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x…`, `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(       …`, `(\|]+){2,2452}`, `\b.+?\b`, `caf\B.+?\B`, `\b...\B` |
 | `error: unterminated character set` | 13 | `cat[]`, `a[]b`, `a[]+b`, `a[]*+b`, `a[^]b`, `a[^]+b` |
 | `error: bad escape \3` | 8 | `^(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11*(\3\4)\1(?#)2$`, `((\3\|b)\2(a)x)+`, `((\3\|b)\2(a)){2,}`, `(\3)(\1)(a)` |
 | `error: bad escape \2` | 7 | `(([a-c])b*?\2)*`, `(([a-c])b*?\2){3}`, `(\2\|a)(\1)`, `(Z)(a)\2{1,2}?(?-i)\1X`, `(a)(b)(c)\2`, `(a)bc\|(a)(b)\2` |
 | `error: group (*napla:...) is not supported` | 7 | `\A(*napla:.*\b(\w++))(?>.*?\b\1\b){3}`, `(*napla:a\|(.)(*ACCEPT)zz)\1..`, `(*napla:a(*ACCEPT)zz\|(.))\1..`, `(*napla:a\|(*COMMIT)(.))\1\1`, `(*napla:a\|(.))\1\1`, `^(?\|(\*)(*napla:\S*_(\2?+.+))\|(\w)(?=\S*_(\2?+\1)))+_\2$`, `^(?\|(\*)(*napla:\S*_(\3?+.+))\|(\w)(?=\S*_((\2?+\1))))+_\2$` |
-| `mismatch: 2 of 2 subjects differ` | 7 | `^A\s+Z`, `^A[\s]+Z`, `>[[:space:]]+<` |
 | `error: unknown extension ?P=` | 6 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<…`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
 | `error: verb (*NUL) is not supported` | 6 | `(*NUL)^.*`, `(*NUL)^X\NY` |
-| `mismatch: 1 of 2 subjects differ` | 6 | `>\s+<`, `>[\s]+<`, `^[[:digit:]]+$` |
-| `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 5 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x…`, `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(       …`, `(\|]+){2,2452}` |
 | `error: bad escape \u` | 5 | `^a\u0041z`, `^a[m\u0041]z`, `^a\u041z`, `^\u{7a}`, `\u` |
 | `error: unknown extension ?2` | 5 | `(foo ( \( ((?:(?> [^()]+ )\|(?2))*) \) ) )`, `(a)(?2){2}(.)`, `(?2)[]a()b](abc)(xyz)`, `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b))`, `^(a(?2))(b)(?1)` |
 | `error: unknown extension ?P>` | 5 | `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(?P=two)\|)\|(?P<three>…`, `^(?P>abc)(?<abc>x\|y)`, `^(?P>abc)(?P<abc>x\|y)` |
@@ -80,7 +76,6 @@ lists each one.
 | `error: group (*scan_substring:...) is not supported` | 3 | `(?<XX>[a-z]++)##(*scan_substring:('XX').*(..)$)\2`, `(?:(?<YYY>[a-z]++)\|(?<YYY>[0-9]++)\|$)(*scan_substring:('YYY'…`, `(?<AA>a)(*scan_substring:(1,'AA',1,<AA>)a)b` |
 | `error: unbalanced parenthesis` | 3 | `(*:ab\t(d\)c)xxx`, `(*:A\Qxx)x\EB)x`, `(*:a\x{12345}b\t(d\)c)xxx` |
 | `error: unknown extension ?7` | 3 | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b)\|(q)(r)(s))(c)(d)(Y)` |
-| `mismatch: 2 of 5 subjects differ` | 3 | `^[[:punct:]]+$`, `^[[:^punct:]]+$`, `^[[:xdigit:]]+$` |
 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | 2 | ``\A\s*(a\|(?:[^`]{28500}){4})``, ``\A\s*((?:[^`]{28500}){4}\|a)`` |
 | `error: bad repetition operator` | 2 | `x(?U)a++b`, `(?U)xa++b` |
 | `error: group (*naplb:...) is not supported` | 2 | `(*naplb:(.)..\|(.)...)(\1\|\2)`, `(*naplb:ab?c\|PQ)...` |
@@ -88,7 +83,7 @@ lists each one.
 | `error: unknown extension ?+` | 2 | `xy(?+1)(abc)`, `^(?+1)(?<a>x\|y){0}z` |
 | `error: verb (*NOTEMPTY) is not supported` | 2 | `(*NOTEMPTY)a*?b*?` |
 | `error: verb (*NOTEMPTY_ATSTART) is not supported` | 2 | `(*NOTEMPTY_ATSTART)a*?b*?` |
-| `error: verb (*UCP) is not supported` | 2 | `(*UCP)(*UTF)[[:alnum:]](?aP:[[:alnum:]])[[:alnum:]]` |
+| `mismatch: 1 of 1 subjects differ` | 2 | `<(?:[a b])>`, `^a\x1z` |
 | `error: bad character class range` | 1 | `[\d-   ]` |
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
 | `error: bad escape \U` | 1 | `^a\U0041z` |
@@ -115,14 +110,7 @@ lists each one.
 | `error: verb (*ANYCRLF) is not supported` | 1 | `(*ANYCRLF).*` |
 | `error: verb (*CR) is not supported` | 1 | `(*CR)a.b` |
 | `error: verb (*TURKISH_CASING) is not supported` | 1 | `(*TURKISH_CASING)(.) \1` |
-| `mismatch: 1 of 3 subjects differ` | 1 | `[^\d]+` |
 | `mismatch: 1 of 4 subjects differ` | 1 | `[[:digit:]-   ]` |
-| `mismatch: 10 of 19 subjects differ` | 1 | `^[[:^graph:]]+$` |
-| `mismatch: 15 of 24 subjects differ` | 1 | `^[[:^print:]]+$` |
-| `mismatch: 15 of 31 subjects differ` | 1 | `^[[:graph:]]+$` |
-| `mismatch: 2 of 4 subjects differ` | 1 | `[^[:ascii:]\W]` |
-| `mismatch: 2 of 6 subjects differ` | 1 | `[^[:ascii:]\W]` |
-| `mismatch: 21 of 31 subjects differ` | 1 | `^[[:print:]]+$` |
 
 ## HF full match
 
