@@ -1231,7 +1231,7 @@ class NFABuilder:
         items (``\\P{..}``, ``\\D``, ``\\W``, ``\\S``) and the class itself are
         complemented after folding.  Oniguruma (:attr:`onig_fold`) complements
         a negated item before folding it.  Surrogates are never included.
-        PCRE (:attr:`pcre_props`, and *ascii_fold* for its POSIX classes) folds
+        PCRE (:attr:`pcre_props`, and *ascii_fold* for its nested classes) folds
         ``\\d`` / ``\\s`` / ``\\w`` within ASCII only: ``(?i)\\w`` does not
         match U+212A (Kelvin sign) or U+017F (long s).
         """
@@ -1264,7 +1264,9 @@ class NFABuilder:
                 ivs = list(_resolve_property(prop_name, self.unicode_version))
             elif op == IN:
                 if not self.onig_fold:
-                    # Nested class (POSIX [:name:]); folds and negates itself.
+                    # Nested class (POSIX [:name:], PCRE's \s / \h / \v); folds
+                    # and negates itself.  PCRE folds these within ASCII; a
+                    # nested class of literals would need the full fold.
                     acc.extend(self._class_intervals(value, ascii_fold=self.pcre_props))
                     continue
                 # Oniguruma folds the whole class once: a nested class

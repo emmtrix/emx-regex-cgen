@@ -361,6 +361,10 @@ CASES = [
     ("(?i)[[:lower:]]", "", "A", True),
     ("(?i)[a-z]", "", "\u212a", True),
     ("(*UCP)(?i)\\w", "", "\u212a", True),
+    ("(*UCP)(?i)[[:ascii:]]", "", "\u212a", False),
+    ("(*UCP)(?i)(?aW)\\w", "", "\u212a", False),
+    ("(?i).(?<=\\w)x", "", "\u212ax", False),
+    ("(?i).(?<=\\w)x", "", "kx", True),
 ]
 
 
