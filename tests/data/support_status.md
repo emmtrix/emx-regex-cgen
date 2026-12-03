@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2073 | 3457 | 59.9 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2104 | 3457 | 60.8 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,14 +32,14 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1384)
+### Not supported (1353)
 
 | Reason | Count | Patterns |
 |---|---:|---|
-| `error: unknown extension ?(` | 197 | `(?:(a)\|b)(?(1)A\|B)`, `^(a)?(?(1)a\|b)+$`, `^(?(?=abc)\w{3}:\|\d\d)`, `^(?(?!abc)\d\d\|\w{3}:)$`, `(?(?<=foo)bar\|cat)`, `(?(?<!foo)cat\|bar)`, `( \( )? [^()]+ (?(1) \) \|) `, `( \( )? [^()]+ (?(1) \) ) `, `^(?(2)a\|(1)(2))+$`, `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}  \|  \d{2}-\d{2}-\d{…`, … |
+| `error: unknown extension ?(` | 198 | `(?:(a)\|b)(?(1)A\|B)`, `^(a)?(?(1)a\|b)+$`, `^(?(?=abc)\w{3}:\|\d\d)`, `^(?(?!abc)\d\d\|\w{3}:)$`, `(?(?<=foo)bar\|cat)`, `(?(?<!foo)cat\|bar)`, `( \( )? [^()]+ (?(1) \) \|) `, `( \( )? [^()]+ (?(1) \) ) `, `^(?(2)a\|(1)(2))+$`, `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}  \|  \d{2}-\d{2}-\d{…`, … |
 | `error: look-behind is only supported of one character or anchor` | 138 | `(?<!bar)foo`, `\w{3}(?<!bar)foo`, `(?<=(foo)a)bar`, `(?<=a(?i)b)(\w\w)c`, `(?<=(foo))bar\1`, `(?<=foo\n)^bar`, `(?<=(?<!foo)bar)baz`, `(?<!cd)[ab]`, `$(?<=^(a))`, `(?>.*)(?<=(abcd\|wxyz))`, … |
 | `error: bad escape \1` | 122 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
-| `error: unknown extension ?1` | 90 | `^(?=(?1))?[az]([abc])d`, `(?\|(abc)\|(xyz))(?1)`, `(a(b)\|(c))(?1)`, `(?1)(a(b)\|(c))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(?:((.)(?1)\2\|)\|((.)(?3)\4\|.))$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `^\W*+(?:((.)\W*+(?1)\W*+\2\|)\|((.)\W*+(?3)\W*+\4\|\W*+.\W*+))\…`, … |
+| `error: unknown extension ?1` | 91 | `^(?=(?1))?[az]([abc])d`, `(?\|(abc)\|(xyz))(?1)`, `(a(b)\|(c))(?1)`, `(?1)(a(b)\|(c))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(?:((.)(?1)\2\|)\|((.)(?3)\4\|.))$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `^\W*+(?:((.)\W*+(?1)\W*+\2\|)\|((.)\W*+(?3)\W*+\4\|\W*+.\W*+))\…`, … |
 | `error: verb (*THEN) is not supported` | 77 | `^(?:aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `^(aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `a+b?(*THEN)c+(*FAIL)`, `^(A(*THEN:A)B\|C(*THEN:B)D)`, `^(?:A(*THEN:A)B\|C(*THEN:B)D)`, `^(?>A(*THEN:A)B\|C(*THEN:B)D)`, `^.*? (a(*THEN)b) c`, `^.*? (a(*THEN)b\|(*F)) c`, `^.*? ( (a(*THEN)b) \| (*F) ) c`, `^.*? ( (a(*THEN)b) ) c`, … |
 | `error: unknown extension ?[` | 72 | `(?[\n])`, `^(?[\x61])b`, `^(?[\x61])+b`, `(?[ [[:graph:]] ])`, `(?[ [:graph:] ])`, `(?[ [[:graph:]\x02] ])`, `(?[\E\n])`, `(?[\n \Q\E])`, `(?[ ( \x02 + [:graph:] ) \| [ \x02 [:graph:] ] ])`, `(?[ \d ])`, … |
 | `error: bad escape \X` | 71 | `\X\X`, `\X{0,3}+`, `\X{1,3}+`, `\X*`, `\X+`, `\X{2,}+`, `\X?+`, `\X++`, `^(\X*)C`, `^(\X*?)C`, … |
@@ -47,7 +47,6 @@ lists each one.
 | `error: group (*scs:...) is not supported` | 52 | `(..)(*scs:(1)ab\z)`, `(..)(*scs:(1)ab\Z)`, `(..)(*scs:(1)ab$)`, `(?=.{10}(.))(*scs:(1)(?2))x(\K){0}`, `([a-z]++)(*scs:(1)(stx)\|(ne))(.)`, `([a-z])([a-z]++)(#+)(*scs:(2)(ab.))`, `([a-zA-Z]+)(*scs:(1).*?(?<ABC>[A-Z]+)(*scan_substring:('ABC'…`, `([a-zA-Z]+)(*scs:(1)(xy\|ab(*ACCEPT)cd))`, `(?<AA>[a-zA-Z]+)(*scs:('AA')(ab(*ACCEPT)cd\|xy))`, `([a-z]++)##(*scs:(1)(abc))?!`, … |
 | `error: verb (*COMMIT) is not supported` | 41 | `a+b?(*COMMIT)c+(*FAIL)`, `A(*COMMIT)(B\|D)`, `(*COMMIT)(A\|P)(B\|P)(C\|P)`, `(\w+)(?>b(*COMMIT))\w{2}`, `(\w+)b(*COMMIT)\w{2}`, `(?>(*COMMIT)(?>yes\|no)(*THEN)(*F))?`, `(?>(*COMMIT)(yes\|no)(*THEN)(*F))?`, `(?<=(a(*COMMIT)b))c`, `(*COMMIT)ABC`, `(a(*COMMIT)b){0}a(?1)\|aac`, … |
 | `error: verb (*ACCEPT) is not supported` | 37 | `(A (A\|B(*ACCEPT)\|C) D)(E)`, `^(?=a(*ACCEPT)b)`, `(?<=a(*ACCEPT)b)c`, `(?<=(a(*ACCEPT)b))c`, `(?:((abcd))\|(((?:(?:(?:(?:abc\|(?:abcdef))))b)abcdefghi)abc)\|…`, `((?<=((*ACCEPT)) )\1?\b) `, `((?<=((*ACCEPT))X)\1?Y)\1`, `((?<=((*ACCEPT))X)\1?Y(*ACCEPT))\1`, `a(*ACCEPT:X)b`, `(?=a(*ACCEPT:QQ)bc)axyz`, … |
-| `error: bad escape \K` | 34 | `(foo)\Kbar`, `(foo)(\Kbar\|baz)`, `(foo\Kbar)baz`, `abc\K\|def\K`, `ab\Kc\|de\Kf`, `^abc\K`, `(?>a\Kb)`, `((?>a\Kb))`, `(a\Kb)`, `^a\Kcz\|ac`, … |
 | `error: verb (*PRUNE) is not supported` | 33 | `a+b?(*PRUNE)c+(*FAIL)`, `^(?=a(*PRUNE)b)`, `^(A(*PRUNE:A)B\|C(*PRUNE:B)D)`, `(?<=a(*PRUNE)b)c`, `(*MARK:A)(*PRUNE:B)(C\|X)`, `^(A(*PRUNE:)B\|C(*PRUNE:B)D)`, `A(*PRUNE:A)B`, `(?=a(*PRUNE:A)b)..x`, `(?=a(*PRUNE:A)b)..(*:Y)x`, `(?:(a(*PRUNE)b)){0}(?:(?1)\|ac)`, … |
 | `error: unknown extension ?R` | 31 | `\w(?R)*\w`, `(?!\w)(?R)`, `(?=\w)(?R)`, `(?<=\w)(?R)`, `(a+\|(?R)b)`, `\(  ( (?>[^()]+) \| (?R) )* \) `, `\(  (?: (?>[^()]+) \| (?R) ) \) `, `\(  (?: (?>[^()]+) \| (?R) )? \) `, `\( ( ( (?>[^()]+) \| (?R) )* ) \) `, `\( (123)? ( ( (?>[^()]+) \| (?R) )* ) \) `, … |
 | `error: bad escape \g` | 23 | `^[\g<a>]+`, `^[\ga]+`, `(?<A>tom\|bon)-\g{A}`, `(^(a\|b\g{-1}))`, `(?'abc'\w+):\g{abc}{2}`, `^(a.)\g-1Z`, `^(a.)\g{-1}Z`, `(?\|(aaa)\|(b))\g{1}`, `(A)(\g{ -2 }B)`, `(a)\g{ 1 }`, … |
@@ -74,12 +73,12 @@ lists each one.
 | `error: unknown extension ?r` | 5 | `[sk](?r:[sk])[sk]`, `s(?r)s(?-r)s(?r:s)s`, `(.) (?r:\1)` |
 | `error: verb (*CRLF) is not supported` | 5 | `(*CRLF)a.b`, `(*CRLF).*`, `(*CRLF)(*BSR_UNICODE)a\Rb`, `(*CRLF)^X.+?Z` |
 | `error: missing flag` | 4 | `(A)(?-1)(?+1)(B)`, `(A)((?-2)B)`, `(?<=(a)(?-1))x`, `(ab\|c)(?-1)` |
+| `error: unknown extension ?0` | 4 | `a\K.(?0)*`, `(?:b(?0)a\|a+)`, `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)`, `(?:\|(?0).)(?(R)\|\z)` |
 | `error: verb (*BSR_ANYCRLF) is not supported` | 4 | `(*BSR_ANYCRLF)a\Rb`, `(*BSR_ANYCRLF)(*CRLF)a\Rb`, `(*BSR_ANYCRLF)^X\R+?Z` |
 | `error: bad escape \8` | 3 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `A((((((((a))))))))\8B`, `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…` |
 | `error: group (*scan_substring:...) is not supported` | 3 | `(?<XX>[a-z]++)##(*scan_substring:('XX').*(..)$)\2`, `(?:(?<YYY>[a-z]++)\|(?<YYY>[0-9]++)\|$)(*scan_substring:('YYY'…`, `(?<AA>a)(*scan_substring:(1,'AA',1,<AA>)a)b` |
 | `error: unbalanced parenthesis` | 3 | `(*:ab\t(d\)c)xxx`, `(*:A\Qxx)x\EB)x`, `(*:a\x{12345}b\t(d\)c)xxx` |
 | `error: unknown extension ?( at position 113 (line 3, column 3)` | 3 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …`, `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
-| `error: unknown extension ?0` | 3 | `(?:b(?0)a\|a+)`, `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)`, `(?:\|(?0).)(?(R)\|\z)` |
 | `error: unknown extension ?7` | 3 | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b)\|(q)(r)(s))(c)(d)(Y)` |
 | `mismatch: 2 of 5 subjects differ` | 3 | `^[[:punct:]]+$`, `^[[:^punct:]]+$`, `^[[:xdigit:]]+$` |
 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | 2 | ``\A\s*(a\|(?:[^`]{28500}){4})``, ``\A\s*((?:[^`]{28500}){4}\|a)`` |

@@ -44,6 +44,9 @@ UNGREEDY = 32
 ONIGURUMA = 64
 # PCRE2 syntax (parser only; ``syntax="pcre"``).  See :func:`parse`.
 PCRE = 128
+# A search (``scan``), not a full match (parser only): PCRE's ``\K``, which
+# moves the reported start of the match, is rejected.
+SEARCH = 256
 
 # ``\h``: a hex digit in Oniguruma.
 _HEX_DIGIT = [(0x30, 0x39), (0x41, 0x46), (0x61, 0x66)]
@@ -191,6 +194,11 @@ class _Quoted(list):
     """The literals of a ``\\Q...\\E`` run of two or more characters (or
     none); only lives inside the parser.  A quantifier after it repeats the
     last character only, as in re2."""
+
+
+class _Keep(_Quoted):
+    r"""PCRE's ``\K``: in a full match it changes nothing (only the start
+    of the match that a search reports); it cannot be repeated."""
 
 
 class _RawByte(int):
@@ -487,6 +495,7 @@ class _Parser:
         self._first_nodes: dict[int, tuple] = {}
         self._cc_quoted = False  # PCRE: inside "\Q...\E" in a class
         self._group_numbers: dict[int, str] = {}  # PCRE: number -> name
+        self._lookaround = 0  # PCRE: depth of look-around bodies (for \K)
 
     # -- helpers -------------------------------------------------------------
 
@@ -674,6 +683,11 @@ class _Parser:
             pos = self.pos
             if self._quantifier() is not None:
                 raise self._error("nothing to repeat", pos)
+            return atom_result
+        if isinstance(atom_result, _Keep):
+            pos = self.pos
+            if self._quantifier() is not None:
+                raise self._error("quantifier does not follow a repeatable item", pos)
             return atom_result
         if isinstance(atom_result, _Quoted) and not atom_result:
             # An empty "\Q\E" is no atom: "\Q\E*" has nothing to repeat.
@@ -930,7 +944,9 @@ class _Parser:
 
     def _lookahead(self, negate: bool, start_pos: int):
         """Parse the body of ``(?=...)`` / ``(?!...)``."""
+        self._lookaround += 1
         items = self._regex()
+        self._lookaround -= 1
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
@@ -1079,7 +1095,9 @@ class _Parser:
         *X* (``$``, ``\\Z``, multi-line ``^``) is *X*, ``(?<!X)`` is
         ``(?!X)``.
         """
+        self._lookaround += 1
         items = self._regex()
+        self._lookaround -= 1
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
@@ -1803,6 +1821,15 @@ class _Parser:
                 return _Quoted([])
             if ch == "G":
                 return (AT, AT_SEARCH_START)
+            if ch == "K":
+                if self._lookaround:
+                    raise self._error("\\K is not allowed in a look-around assertion", esc_pos)
+                if self.flags & SEARCH:
+                    raise self._error(
+                        "\\K is not supported in a search (it moves the start of the match)",
+                        esc_pos,
+                    )
+                return _Keep()
             if ch == "Z":
                 return _pcre_end()
             if ch == "N" and not _PCRE_CODE_POINT.match(self.source, self.pos):
