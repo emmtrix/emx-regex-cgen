@@ -539,9 +539,18 @@ starts from the re2 syntax and differs in:
   no character.  An empty `(?<=)` always holds, `(?<!)` never.  Of
   another assertion *X* (`$`, `\Z`, multi-line `^`), `(?<=X)` is *X*
   and `(?<!X)` is `(?!X)` (not of a start anchor: `(?m)(?<!^)` raises
-  `PatternError`, as in a look-ahead).  Longer bodies (`(?<=ab)`,
-  `(?<=a|bc)`) raise `PatternError`
+  `PatternError`, as in a look-ahead)
   ([syntax\_pcre\_lookbehind.c](tests/golden/syntax_pcre_lookbehind.c)).
+  In a whole match outside look-aheads, *X* may also be alternatives of
+  fixed strings of characters and classes, up to 512 strings of up to
+  255 characters, each maybe led by a start anchor: `(?<=ab)`,
+  `(?<!bar|cattle)`, `(?<=\d{2,3})`, `(?<=a(b?c|d)e)`, `(?<=^ab)`.  The
+  NFA follows a trie of the strings, read backwards from their start,
+  through the characters before
+  ([syntax\_pcre\_lookbehind\_multi.c](tests/golden/syntax_pcre_lookbehind_multi.c)).
+  Other bodies (`(?<=a+)`, `(?<=a(?=b))`, `(?<=a$)`) raise
+  `PatternError`; a search (`scan=True`) or a look-ahead with such a
+  look-behind raises `ValueError`.
 - **Verbs** — `(*FAIL)` / `(*F)` never match, `(*MARK:name)` / `(*:name)`
   match the empty string; neither can be repeated.  At the start, the
   options that do not change what matches are skipped: `(*UTF)`,
