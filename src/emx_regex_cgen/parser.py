@@ -914,7 +914,8 @@ class _Parser:
                 elif name.startswith("NOTEMPTY"):
                     if self.flags & SEARCH:
                         raise self._error(f"(*{name}) is not supported in a search")
-                    self._not_empty = name
+                    if self._not_empty != "NOTEMPTY":  # the stricter one stays
+                        self._not_empty = name
                 self.pos = match.end()
             if self.flags & SEARCH and self._newline in ("CRLF", "ANYCRLF", "ANY"):
                 # A search does not start a match between "\r" and "\n"

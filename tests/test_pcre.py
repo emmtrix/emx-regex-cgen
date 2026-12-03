@@ -785,6 +785,9 @@ def test_keep_with_not_empty() -> None:
     """With (*NOTEMPTY) the part after the last ``\\K`` must not be empty."""
     with pytest.raises(PatternError, match="\\\\K is not supported with \\(\\*NOTEMPTY\\)"):
         generate("(*NOTEMPTY)a\\K", syntax="pcre")
+    for pattern in ("(*NOTEMPTY)(*NOTEMPTY_ATSTART)a\\K", "(*NOTEMPTY_ATSTART)(*NOTEMPTY)a\\K"):
+        with pytest.raises(PatternError, match="is not supported with"):
+            generate(pattern, syntax="pcre")
 
 
 def test_group_condition_after_reordered_repeat_in_search() -> None:
