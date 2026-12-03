@@ -115,7 +115,8 @@ def _build(pattern: str, tmp_path: Path, name: str = "scan", **kwargs) -> Path:
 
 def _matches(exe: Path, data: bytes) -> list[tuple[int, int]]:
     out = subprocess.run([str(exe), data], capture_output=True, check=True).stdout
-    return [tuple(map(int, line.split())) for line in out.decode().splitlines()]
+    pairs = (line.split() for line in out.decode().splitlines())
+    return [(int(start), int(end)) for start, end in pairs]
 
 
 def _pieces(matches: list[tuple[int, int]], length: int) -> list[tuple[int, int]]:

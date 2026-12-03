@@ -4,6 +4,7 @@ UTF-8 byte-range sequences."""
 from __future__ import annotations
 
 from bisect import bisect_left
+from collections.abc import Sequence
 
 _MAX_CP = 0x10FFFF
 
@@ -26,7 +27,7 @@ def _set_to_intervals(cps) -> list[tuple[int, int]]:
     return _normalize([(c, c) for c in cps])
 
 
-def _in_intervals(ivs: list[tuple[int, int]], code: int) -> bool:
+def _in_intervals(ivs: Sequence[tuple[int, int]], code: int) -> bool:
     """True when *code* lies in the sorted, disjoint intervals *ivs*."""
     i = bisect_left(ivs, (code + 1,)) - 1
     return i >= 0 and ivs[i][1] >= code

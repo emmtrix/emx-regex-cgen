@@ -1047,8 +1047,9 @@ them in pull requests and fails on `main` when they are stale):
 # Run all tests (parallel)
 pytest -n auto -q
 
-# Run linter
+# Run linter and type checker
 ruff check src/ tests/ tools/
+ty check src/ tests/ tools/
 
 # Regenerate the support report
 python tools/support_status.py
@@ -1077,8 +1078,9 @@ pip install -e ".[dev]"
 # Test
 pytest -n auto -q
 
-# Lint
-ruff check src/ tests/
+# Lint and type check
+ruff check src/ tests/ tools/
+ty check src/ tests/ tools/
 ```
 
 ## License

@@ -80,7 +80,11 @@ def categories(text: str) -> list[tuple[int, str]]:
         if name.endswith(", First>"):
             first = cp
             continue
-        lo = first if name.endswith(", Last>") else cp
+        if name.endswith(", Last>"):
+            assert first is not None  # the range's "First>" line came before
+            lo = first
+        else:
+            lo = cp
         first = None
         for c in range(lo, cp + 1):
             cat[c] = gc

@@ -13,7 +13,14 @@ from .c_util import (
     uint_type,
 )
 from .codegen import _Tables, _transition_tables
-from .codepoint import MAX_CP, SURROGATES, ClassMap, CodepointDFA
+from .codepoint import (
+    MAX_CP,
+    SURROGATES,
+    ClassMap,
+    ClassRuns,
+    CodepointDFA,
+    CodepointScanDFA,
+)
 from .result import GeneratedCode
 
 
@@ -21,7 +28,7 @@ def _cp_text(cp: int) -> str:
     return byte_literal(cp) if cp < 0x7F else f"U+{cp:04X}"
 
 
-def _class_legend(cdfa: CodepointDFA) -> list[str]:
+def _class_legend(cdfa: CodepointDFA | CodepointScanDFA | ClassRuns) -> list[str]:
     """A comment naming the code points of each class (at most four ranges;
     surrogates are left out, they never match)."""
     ranges: list[list[tuple[int, int]]] = [[] for _ in range(cdfa.num_classes)]
@@ -117,7 +124,7 @@ def decode_lines(indent: str, ptr: str, end: str, fail: str) -> list[str]:
 
 
 def codepoint_tables(
-    cdfa: CodepointDFA,
+    cdfa: CodepointDFA | CodepointScanDFA,
     cmap: ClassMap,
     *,
     prefix: str,

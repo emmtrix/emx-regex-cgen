@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from .c_util import (
     LINKAGES,
@@ -107,7 +107,7 @@ class _Tables(NamedTuple):
     def next_state(self, prefix: str, byte: str) -> str:
         """C expression for the successor of ``state`` on *byte*."""
         col = f"{prefix}_alphabet[{byte}]" if self.alphabet else byte
-        if self.comb:
+        if self.comb_default is not None:  # self.comb
             idx = f"{prefix}_comb_base[state] + {col}"
             default = (
                 f"{prefix}_comb_default[state]" if self.comb_default < 0 else str(self.comb_default)
@@ -544,7 +544,7 @@ def generate(
             raise ValueError("early_exit does not apply to scan (it always stops early)")
         from .scan import compile_scan
 
-        scan_options = dict(
+        scan_options: dict[str, Any] = dict(
             prefix=prefix,
             emit_main=emit_main,
             row_dedup=row_dedup,
@@ -558,7 +558,7 @@ def generate(
             syntax=syntax,
             linkage=linkage,
         )
-        scan_args = dict(
+        scan_args: dict[str, Any] = dict(
             unicode_classes=unicode_classes, max_dfa_states=max_dfa_states, syntax=syntax
         )
         try:
@@ -581,7 +581,7 @@ def generate(
         from .codegen_bitnfa import generate_bitnfa_c_code, table_bytes
         from .codepoint import atoms_bitnfa
 
-        nfa_args = dict(
+        nfa_args: dict[str, Any] = dict(
             encoding=encoding,
             unicode_classes=unicode_classes,
             max_dfa_states=max_dfa_states,
@@ -605,10 +605,12 @@ def generate(
                 if nfa is None:
                     if unit == "codepoint":
                         raise
+                    assert limit is not None  # the byte construction ran and failed
                     raise limit from err  # the byte construction's limit
             else:
                 if nfa is None or table_bytes(cnfa) < table_bytes(nfa):
                     nfa = cnfa
+        assert nfa is not None  # "codepoint" builds over classes (by_classes)
         return generate_bitnfa_c_code(
             nfa,
             prefix=prefix,
@@ -623,7 +625,7 @@ def generate(
 
     if engine == "bitnfa":
         return bitnfa()
-    options = dict(
+    options: dict[str, Any] = dict(
         prefix=prefix,
         emit_main=emit_main,
         row_dedup=row_dedup,
@@ -637,7 +639,7 @@ def generate(
         syntax=syntax,
         linkage=linkage,
     )
-    regex_args = dict(
+    regex_args: dict[str, Any] = dict(
         encoding=encoding,
         unicode_classes=unicode_classes,
         max_dfa_states=max_dfa_states,

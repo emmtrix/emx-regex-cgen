@@ -57,7 +57,7 @@ _MATCH_PATTERNS = FUZZ_PATTERNS + [
 _EXTRA = [b"foobar12", b"quxbazz12345", b"abcx", "ééß".encode(), b"foo1"]
 
 
-def _differential(tmp_path: Path, harness: str, inputs: list[bytes]) -> list[str]:
+def _differential(tmp_path: Path, harness: str, inputs: list[bytes]) -> str:
     (tmp_path / "main.c").write_text(harness, encoding="utf-8")
     exe = tmp_path / "fuzz"
     subprocess.run(

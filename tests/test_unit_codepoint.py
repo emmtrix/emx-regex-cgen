@@ -255,6 +255,7 @@ def test_scan_dfa_mid_character_event() -> None:
     r"""``a(?![a-z])`` is decided by the lead byte of "é": the match event
     of a code-point state counts back from the start of the character."""
     cdfa = codepoint_scan_dfa(compile_scan(r"a(?![a-z])"))
+    assert cdfa is not None
     state = cdfa.transitions[cdfa.initial[0]][cdfa.class_of()[ord("a")]]
     state = cdfa.transitions[state][cdfa.class_of()[0xE9]]
     assert cdfa.match_back[state] == 1  # "a" ends where "é" starts
@@ -288,6 +289,7 @@ def _lookup(cmap, cp: int) -> int:
 )
 def test_class_map_lookup(pattern: str) -> None:
     cdfa = codepoint_dfa(compile_regex(pattern))
+    assert cdfa is not None
     cmap = class_map(cdfa)
     classes = cdfa.class_of()
     surrogates = range(0xD800, 0xE000)
@@ -303,6 +305,7 @@ def test_more_than_256_classes(tmp_path: Path) -> None:
     branches = [f"\\x{{{0x400 + i:x}}}{pair}" for i, pair in enumerate(pairs)]
     pattern = "|".join(branches)
     cdfa = codepoint_dfa(compile_regex(pattern))
+    assert cdfa is not None
     assert cdfa.num_classes > 256
     code = generate(pattern, unit="codepoint").render()
     assert "static const uint16_t regex_cp_class" in code

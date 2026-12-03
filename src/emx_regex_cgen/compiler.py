@@ -11,7 +11,7 @@ from bisect import bisect_left, bisect_right
 from collections import deque
 from functools import cache
 from types import MappingProxyType
-from typing import NamedTuple
+from typing import Any, NamedTuple, cast
 
 from .ast_nodes import (
     _ONIG_LATIN1_WORD,
@@ -1683,8 +1683,8 @@ class _CodepointNFABuilder(NFABuilder):
         raise ValueError("\\C needs the byte construction")
 
     def _add_lookahead(self, negate: bool, sub: NFABuilder, start: int, accept: int) -> int:
-        if self.atoms is None:  # collecting the sets
-            self.lookaheads.append(None)
+        if self.atoms is None:  # collecting the sets: only the index counts
+            self.lookaheads.append(cast(_Lookahead, None))
             return len(self.lookaheads) - 1
         return super()._add_lookahead(negate, sub, start, accept)
 
@@ -1942,6 +1942,7 @@ def _tag_prev(
         ):
             raise ValueError("look-behind or word boundary after an unknown character")
         for t, cls, negate in builder.lookbehind_epsilon.get(q, ()):
+            assert mask is not None  # else raised above
             if bool(mask >> cls & 1) != negate:
                 out._eps(src, state(t, mask, reached))
         for t, lb, negate in builder.multi_lb_epsilon.get(q, ()):
@@ -1951,6 +1952,7 @@ def _tag_prev(
             if kind in _WORD_KINDS:
                 # \b: the next character is a word character iff this one
                 # is not; \B: iff it is.
+                assert mask is not None  # else raised above
                 word = bool(mask >> word_bit & 1)
                 idx = builder.lookahead_index((kind == "bu") == word, [(IN, builder.word_items)])
                 out.lookahead_epsilon.setdefault(src, []).append((state(t, mask, reached), idx))
@@ -1958,6 +1960,7 @@ def _tag_prev(
                 out._assertion_eps(src, state(t, mask, reached), kind)
         for t, idx in builder.lookahead_epsilon.get(q, ()):
             if idx in builder.la_variants:
+                assert mask is not None  # else raised above
                 idx = builder.lookahead_variant(idx, mask)
             out.lookahead_epsilon.setdefault(src, []).append((state(t, mask, reached), idx))
         for b in sorted(state_bytes.get(q, ())):
@@ -2300,7 +2303,7 @@ def parse_to_nfa(
 
     parsed = _parse_regex(pattern, re_flags)
 
-    options = dict(
+    options: dict[str, Any] = dict(
         case_insensitive=ci,
         dot_all=da,
         bytes_mode=(encoding == "bytes"),
