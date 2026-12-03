@@ -420,6 +420,42 @@ CASES = [
     ("(?(DEFINE)(?<a>a)(?<b>(?&a)(?&a)))(?&b)", "", "aa", True),
     ("(?(DEFINE)(?<a>a(?&a)))x", "", "x", True),
     ("(?(DEFINE)(?x)(?<A> a ))(?&A) b", "", "a b", True),
+    # \X: one extended grapheme cluster as PCRE2 splits it (no GB9c), never
+    # less; regional indicators pair from the start of a run of them.
+    ("\\X", "", "e\u0301", True),
+    ("\\X", "", "e\u0301x", False),
+    ("\\X", "", "\r\n", True),
+    ("\\X\\X", "", "\n\r", True),
+    ("\\X", "", "\u0915\u093f", True),
+    ("\\X", "", "\u1100\u1161\u11a8", True),
+    ("\\X", "", "\u0600a", True),
+    ("\\X", "", "\U0001f1e9\U0001f1ea", True),
+    ("\\X", "", "\U0001f1e9\U0001f1ea\U0001f1e9", False),
+    ("\\X\\X", "", "\U0001f1e9\U0001f1ea\U0001f1e9", True),
+    ("\\X", "", "\U0001f468\u0308\u200d\U0001f469", True),
+    ("\\X", "", "a\u200d\U0001f469", False),
+    ("(?i)\\X", "", "a\u0301", True),
+    ("\\X", "", "", False),
+    # A greedy \X repeat backs up to where PCRE's table breaks between two
+    # characters, not to the cluster ends: over a run of regional indicators.
+    ("\\X*(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", False),
+    # A group gives back whole clusters.
+    ("(\\X)*(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", True),
+    ("(?:\\X)*(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", True),
+    ("\\X*?(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", True),
+    ("\\X+(.)", "", "a\u200d\U0001f469", True),
+    ("\\X{2}(.)", "", "a\u0301bc", True),
+    ("\\X++", "", "ab", True),
+    ("\\X*+.", "", "ab", False),
+    ("(?>\\X{2})c", "", "a\u0301bc", True),
+]
+
+# \X after a character that may be a regional indicator: the byte
+# construction counts the regional indicators before it (no bitnfa).
+GRAPHEME_LOOKBEHIND_CASES = [
+    (".\\X", "\U0001f1e9\U0001f1ea\U0001f1e9", False),
+    (".\\X\\X", "\U0001f1e9\U0001f1ea\U0001f1e9\U0001f1ea", True),
+    (".\\X", "a\U0001f1e9\U0001f1ea", True),
 ]
 
 
@@ -432,6 +468,14 @@ def test_full_match(
     assert run_matcher(exe, subject, tmp_path) is expected
 
 
+@pytest.mark.parametrize(("pattern", "subject", "expected"), GRAPHEME_LOOKBEHIND_CASES)
+def test_grapheme_after_regional_indicator(
+    pattern: str, subject: str, expected: bool, tmp_path
+) -> None:
+    exe = build_matcher(pattern, tmp_path, syntax="pcre")
+    assert run_matcher(exe, subject, tmp_path) is expected
+
+
 # Searches: PCRE2's matches (byte offsets), the next one starting at the
 # end of the last.
 SCAN_CASES = [
@@ -441,6 +485,12 @@ SCAN_CASES = [
     ("\\n^", "m", "\n\n", [(0, 1)]),
     ("\\h+|\\v", "", "a \t\n\xa0b", [(1, 3), (3, 4), (4, 6)]),
     ("\\s+$", "", "a  \n", [(1, 4)]),
+    ("a\\X", "", "ab", [(0, 2)]),
+    ("a\\X*", "", "abc", [(0, 3)]),
+    ("a\\X?", "", "abc", [(0, 2)]),
+    ("a\\X*b", "", "abab", [(0, 4)]),
+    ("a\\X*?b", "", "a\u0301bab", [(0, 4), (4, 6)]),
+    ("a(?:\\X)*b", "", "abab", [(0, 4)]),
 ]
 
 
@@ -567,7 +617,10 @@ def test_pattern_errors(pattern: str, message: str) -> None:
         generate(pattern, syntax="pcre")
 
 
-@pytest.mark.parametrize(("pattern", "scan"), [("(?<=ab)c", True), ("(?=x(?<=ab))x", False)])
+@pytest.mark.parametrize(
+    ("pattern", "scan"),
+    [("(?<=ab)c", True), ("(?=x(?<=ab))x", False), ("\\X", True), ("(?=.\\X)..", False)],
+)
 def test_long_lookbehind_needs_whole_match(pattern: str, scan: bool) -> None:
     with pytest.raises(ValueError, match="only supported in a whole match, outside look-aheads"):
         generate(pattern, syntax="pcre", scan=scan)

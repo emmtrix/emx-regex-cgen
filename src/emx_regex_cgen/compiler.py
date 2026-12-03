@@ -41,6 +41,7 @@ from .parser import (
     DOTALL,
     FLAGS,
     FOLD_SEQUENCES,
+    GRAPHEME,
     IGNORECASE,
     IN,
     LITERAL,
@@ -53,6 +54,7 @@ from .parser import (
     PCRE,
     RANGE,
     REPEAT,
+    REPEATED,
     SEARCH,
     UNICODE_CLASSES,
     UNICODE_PROPERTY,
@@ -61,7 +63,13 @@ from .parser import (
 from .parser import (
     parse as _parse_regex,
 )
-from .unicode_data import DEFAULT_VERSION, UNICODE_VERSIONS, full_folds, simple_folds
+from .unicode_data import (
+    DEFAULT_VERSION,
+    UNICODE_VERSIONS,
+    full_folds,
+    pcre_grapheme_breaks,
+    simple_folds,
+)
 from .unicode_data import WHITE_SPACE as _WHITE_SPACE
 from .unicode_data import onig_word as _onig_word
 from .unicode_data import resolve_property as _resolve_property
@@ -249,6 +257,95 @@ def _clip(ivs: list[tuple[int, int]], lo: int, hi: int) -> list[tuple[int, int]]
 
 def _remove_surrogates(ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return _clip(ivs, 0, 0xD7FF) + _clip(ivs, 0xE000, _MAX_CP)
+
+
+# PCRE2's grapheme break table (pcre2_ucd.c, without GB9c): the Grapheme_
+# Cluster_Break values that may follow one in a cluster.
+_GB_MARKS = frozenset({"Extend", "SpacingMark", "ZWJ"})
+_GB_JOINS: dict[str, frozenset[str]] = {
+    "CR": frozenset({"LF"}),
+    "LF": frozenset(),
+    "Control": frozenset(),
+    "Prepend": _GB_MARKS | {"Prepend", "L", "V", "T", "LV", "LVT", "RI", "Other"},
+    "L": _GB_MARKS | {"L", "V", "LV", "LVT"},
+    "V": _GB_MARKS | {"V", "T"},
+    "LV": _GB_MARKS | {"V", "T"},
+    "T": _GB_MARKS | {"T"},
+    "LVT": _GB_MARKS | {"T"},
+    "RI": frozenset({"RI"}),
+    "ZWJ": _GB_MARKS | {"EP"},
+}
+
+# A state of PCRE's \X after a character: (lgb, after "EP ZWJ", an odd
+# number of regional indicators before the last one).
+_GraphemeState = tuple[str, bool, bool]
+
+
+def _grapheme_join(state: _GraphemeState, rgb: str) -> _GraphemeState | None:
+    """The state after a character of break value *rgb*; ``None`` when PCRE
+    ends the cluster before it (pcre2_extuni)."""
+    lgb, after_zwj, odd = state
+    if rgb not in _GB_JOINS.get(lgb, _GB_MARKS):  # Extend, SpacingMark, Other, EP
+        return None
+    if lgb == "ZWJ" and rgb == "EP" and not after_zwj:
+        return None
+    if lgb == "RI" and odd:
+        return None
+    keep = lgb == "EP" and rgb == "Extend"
+    return (lgb if keep else rgb, lgb == "EP" and rgb == "ZWJ", lgb == "RI")
+
+
+@cache
+def _grapheme_automaton(version: str, pairwise: bool = False) -> tuple[
+    list[tuple[str, bool, int]],
+    list[dict[int, list[tuple[int, int]]]],
+    list[list[tuple[int, int]]],
+]:
+    """PCRE's ``\\X`` as a minimal DFA over Grapheme_Cluster_Break values.
+
+    Returns the first characters as (break value, after an odd number of
+    regional indicators, state); per state its successors with their code
+    points; and per state the code points the last character joins in
+    PCRE's table (with *pairwise*; else empty), which a backtracking ``\\X*``
+    looks at.  Every state may end the cluster.
+    """
+    breaks = {k: _remove_surrogates(list(v)) for k, v in pcre_grapheme_breaks(version).items()}
+    firsts = [(k, False) for k in breaks] + [("RI", True)]
+    states: list[_GraphemeState] = []
+    todo = [(k, False, odd) for k, odd in firsts]
+    while todo:
+        state = todo.pop()
+        if state not in states:
+            states.append(state)
+            todo += filter(None, (_grapheme_join(state, k) for k in breaks))
+    def joins(q: _GraphemeState) -> frozenset[str]:
+        return _GB_JOINS.get(q[0], _GB_MARKS) if pairwise else frozenset()
+
+    # Moore's partition refinement: merge the states that join the same.
+    first: dict[frozenset[str], int] = {}
+    block = {q: first.setdefault(joins(q), len(first)) for q in states}
+    while True:
+        sigs: dict[tuple, int] = {}
+        new = {
+            q: sigs.setdefault(
+                (block[q], *(block.get(_grapheme_join(q, k), -1) for k in breaks)), len(sigs)
+            )
+            for q in states
+        }
+        if len(sigs) == len(set(block.values())):
+            break
+        block = new
+    succ: list[dict[int, list[tuple[int, int]]]] = [{} for _ in sigs]
+    for q in states:
+        for k, ivs in breaks.items():
+            t = _grapheme_join(q, k)
+            if t is not None:
+                succ[block[q]].setdefault(block[t], []).extend(ivs)
+    succ = [{t: _normalize(ivs) for t, ivs in out.items()} for out in succ]
+    pair: list[list[tuple[int, int]]] = [[] for _ in succ]
+    for q in states:
+        pair[block[q]] = _normalize([iv for k in joins(q) for iv in breaks[k]])
+    return [(k, odd, block[(k, False, odd)]) for k, odd in firsts], succ, pair
 
 
 def _intersect(a: list[tuple[int, int]], b: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -549,6 +646,11 @@ class NFABuilder:
         self.lb_float_roots: set[int] = set()
         self.lb_anchored_roots: set[int] = set()
         self.lb_terminal: list[frozenset[int]] = []
+        self._ri_lb: int | None = None  # see _ri_parity()
+        # The states that read k continuation bytes, then are at a state.
+        self._utf8_tails: dict[int, list[int]] = {}
+        # (dst, intervals) -> the first-byte edges of their UTF-8 trie.
+        self._utf8_tries: dict[tuple[int, tuple], list[tuple[int, int]]] = {}
         # A look-ahead whose DFA depends on the character before it has one
         # per mask of that character, built on demand by
         # :meth:`lookahead_variant`: idx -> {mask: idx}.
@@ -656,6 +758,10 @@ class NFABuilder:
                     for node in seq:
                         if node[0] != AT:
                             self._watch(self._lookbehind_intervals([node]))
+            elif op == GRAPHEME and not (isinstance(val, tuple) and val[1]):
+                ri = self._ri_intervals()
+                self._watch(ri)
+                self._watch(_complement(ri))
             elif op == LOOKBEHIND and val[1][0][0] != AT:
                 self._watch(self._lookbehind_intervals(val[1]))
             elif op == AT and val in (AT_UNI_BOUNDARY, AT_UNI_NON_BOUNDARY):
@@ -851,9 +957,25 @@ class NFABuilder:
         self._add_utf8_trie(src, dst, intervals)
 
     def _add_utf8_trie(self, src: int, dst: int, intervals: list[tuple[int, int]]) -> None:
-        """:meth:`_add_utf8_intervals` for one target state."""
-        tails: list[int] = [dst]
+        """:meth:`_add_utf8_intervals` for one target state.
+
+        Calls with the same *dst* and *intervals* share the trie below the
+        first byte: the subsets of states that equal sources reach are equal.
+        """
+        key = (dst, tuple(intervals))
+        edges = self._utf8_tries.get(key)
+        if edges is None:
+            edges = self._utf8_tries[key] = self._utf8_trie_edges(dst, intervals)
+        for b, t in edges:
+            self._tr(src, b, t)
+
+    def _utf8_trie_edges(self, dst: int, intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
+        """Build the trie of the UTF-8 sequences of *intervals* that ends at
+        *dst*; return its first-byte edges (byte, state)."""
+        # Shared by all tries for dst: subsets of equal tails are equal.
+        tails = self._utf8_tails.setdefault(dst, [dst])
         trie: dict[tuple[int, int, int], int] = {}
+        edges: list[tuple[int, int]] = []
 
         def tail(k: int) -> int:
             # State that consumes exactly k continuation bytes, then is at dst.
@@ -864,28 +986,34 @@ class NFABuilder:
                 tails.append(s)
             return tails[k]
 
+        def edge(cur: int | None, b: int, nxt: int) -> None:
+            if cur is None:
+                edges.append((b, nxt))
+            else:
+                self._tr(cur, b, nxt)
+
         for lo, hi in intervals:
             for seq in _utf8_sequences(lo, hi):
                 k = 0
                 while k < len(seq) - 1 and seq[-1 - k] == (0x80, 0xBF):
                     k += 1
                 head = seq[: len(seq) - k]
-                cur = src
+                cur: int | None = None  # the source
                 for i, (blo, bhi) in enumerate(head):
                     if i == len(head) - 1:
                         nxt = tail(k)
                         for b in range(blo, bhi + 1):
-                            self._tr(cur, b, nxt)
+                            edge(cur, b, nxt)
                     else:
-                        key = (cur, blo, bhi)
+                        key = (-1 if cur is None else cur, blo, bhi)
                         nxt = trie.get(key)
                         if nxt is None:
                             nxt = self._new()
                             trie[key] = nxt
                             for b in range(blo, bhi + 1):
-                                self._tr(cur, b, nxt)
+                                edge(cur, b, nxt)
                         cur = nxt
-
+        return edges
 
     def _char_set(self, items: list) -> set[int]:
         """Resolve a bytes-mode ``IN`` item list to a set of byte values.
@@ -940,8 +1068,72 @@ class NFABuilder:
         items = list(parsed)
         if full_match:
             items = _strip_edge_anchors(items, True, True)
+        if not self.bytes_mode and _has_grapheme(items):
+            # A whole match has no characters before it.
+            items, _ = self._mark_graphemes(items, full_match)
         self._watch_classes(items)
         return self._seq(items)
+
+    def _mark_graphemes(self, items: list, even: bool) -> tuple[list, bool]:
+        """Mark each ``\\X`` in *items* (``(GRAPHEME, even)``) with whether
+        an even number of regional indicators surely ends right before it
+        (*even*: before *items*); also return that for the end of *items*.
+
+        Where it holds, \\X needs no look-behind: a regional indicator it
+        starts with pairs with the next one.  After a \\X it holds when a
+        regional indicator follows.
+        """
+        ri = self._ri_intervals()
+        out = []
+        for op, val in items:
+            if op == GRAPHEME:
+                pairwise = val[0] if isinstance(val, tuple) else val == _PAIRWISE
+                out.append((op, (pairwise, even)))
+                even = True
+            elif op == REPEAT and _greedy_grapheme_repeat(val):
+                lo, hi, _, _ = val
+                if lo:
+                    body, even = self._mark_graphemes([(REPEAT, (lo, lo, val[2], False))], even)
+                    out += body
+                tail, ends = _grapheme_repeat_tail(hi - lo if hi != MAXREPEAT else None)
+                body, _ = self._mark_graphemes(tail, even)
+                out += body
+                even = even and all(self._mark_graphemes(alt, even)[1] for alt in ends)
+            elif op == LITERAL:
+                out.append((op, val))
+                even = not _in_intervals(ri, val)
+            elif op == IN:
+                out.append((op, val))
+                even = not _intersect(self._class_intervals(val), ri)
+            elif op in (AT, LOOKBEHIND):
+                out.append((op, val))
+            elif op == LOOKAHEAD:
+                out.append((op, (val[0], self._mark_graphemes(val[1], even)[0])))
+            elif op == FLAGS:
+                saved = self._push_runtime_flags(val[0], val[1])
+                try:
+                    body, even = self._mark_graphemes(val[2], even)
+                finally:
+                    self._pop_runtime_flags(saved)
+                out.append((op, (val[0], val[1], body)))
+            elif op == BRANCH:
+                marked = [self._mark_graphemes(branch, even) for branch in val[1]]
+                out.append((op, (val[0], [body for body, _ in marked])))
+                even = all(after for _, after in marked)
+            elif op == REPEAT:
+                lo, hi, body, lazy = val
+                if hi == 0:
+                    out.append((op, (lo, hi, self._mark_graphemes(body, even)[0], lazy)))
+                    continue
+                # Every iteration starts where the one before ended.
+                entry = even and (hi == 1 or self._mark_graphemes(body, even)[1])
+                body, after = self._mark_graphemes(body, entry)
+                out.append((op, (lo, hi, body, lazy)))
+                even = after and (lo > 0 or even)
+            else:  # ANY, BYTE
+                out.append((op, val))
+                even = False
+        return out, even
 
     def _epsilon_fragment(self) -> tuple[int, int]:
         s0, s1 = self._new(), self._new()
@@ -1064,6 +1256,9 @@ class NFABuilder:
             return self._lookahead(*val)
         if op == LOOKBEHIND:
             return self._lookbehind(*val)
+        if op == GRAPHEME:
+            pairwise, even = val if isinstance(val, tuple) else (val == _PAIRWISE, False)
+            return self._grapheme(pairwise, even)
         raise ValueError(f"Unsupported regex op: {op}")
 
     def _lookbehind(self, negate: bool, items: list) -> tuple[int, int]:
@@ -1084,6 +1279,76 @@ class NFABuilder:
         cls = self.watched.index(tuple(self._lookbehind_intervals(items)))
         self.lookbehind_epsilon.setdefault(s0, []).append((s1, cls, negate))
         return s0, s1
+
+    def _grapheme(self, pairwise: bool, even: bool) -> tuple[int, int]:
+        """PCRE's ``\\X``: one extended grapheme cluster as PCRE2 splits it,
+        never a shorter one (\\X does not backtrack).  With *even*, an even
+        number of regional indicators surely ends before it
+        (:meth:`_mark_graphemes`).  With *pairwise*, the cluster ends only
+        where PCRE's table breaks between its last character and the next
+        one (:meth:`_grapheme_repeat`)."""
+        if self.bytes_mode:
+            raise ValueError("\\X requires UTF-8")
+        firsts, succ, pair = _grapheme_automaton(self.unicode_version, pairwise)
+        s0, s1 = self._new(), self._new()
+        ids = [self._new() for _ in succ]
+        breaks = pcre_grapheme_breaks(self.unicode_version)
+        starts: dict[tuple[bool | None, int], list[tuple[int, int]]] = {}
+        for value, odd, state in firsts:
+            # A regional indicator pairs with the next one after an even
+            # number of them.
+            if value == "RI" and even and odd:
+                continue
+            ri = value == "RI" and not even
+            starts.setdefault((odd if ri else None, state), []).extend(breaks[value])
+        for (odd, state), ivs in starts.items():
+            src = s0
+            if odd is not None:
+                src = self._new()
+                self.multi_lb_epsilon.setdefault(s0, []).append((src, self._ri_parity(), odd))
+            self._add_intervals(src, ids[state], _remove_surrogates(_normalize(ivs)))
+        for state, nxt in enumerate(succ):
+            for t, ivs in nxt.items():
+                self._add_intervals(ids[state], ids[t], ivs)
+            if pairwise:
+                # A next character that the last one does not join.
+                breaks_after = _complement(pair[state])
+                if breaks_after:
+                    la0, la1 = self._lookahead(False, [
+                        (FLAGS, (0, IGNORECASE, [(IN, [(RANGE, iv) for iv in breaks_after])]))
+                    ])
+                    self._eps(ids[state], la0)
+                    self._eps(la1, s1)
+                continue
+            follow = _normalize([iv for ivs in nxt.values() for iv in ivs])
+            if not follow:
+                self._eps(ids[state], s1)
+                continue
+            # Ends where the next character does not join (also under (?i)).
+            la0, la1 = self._lookahead(
+                True, [(FLAGS, (0, IGNORECASE, [(IN, [(RANGE, iv) for iv in follow])]))]
+            )
+            self._eps(ids[state], la0)
+            self._eps(la1, s1)
+        return s0, s1
+
+    def _ri_parity(self) -> int:
+        """The look-behind (in :attr:`lb_terminal`) that holds after an even
+        number of regional indicators (none at the start of the input)."""
+        if self._ri_lb is None:
+            ri = self._ri_intervals()
+            other = self.watched.index(tuple(_complement(ri)))
+            ri_cls = self.watched.index(tuple(ri))
+            floating, even, odd = (len(self.lb_children) + i for i in range(3))
+            self.lb_children += [{other: even}, {ri_cls: odd}, {ri_cls: even}]
+            self.lb_float_roots.add(floating)
+            self.lb_anchored_roots.add(even)
+            self.lb_terminal.append(frozenset({even}))
+            self._ri_lb = len(self.lb_terminal) - 1
+        return self._ri_lb
+
+    def _ri_intervals(self) -> list[tuple[int, int]]:
+        return list(pcre_grapheme_breaks(self.unicode_version)["RI"])
 
     def _lookbehind_trie(self, sequences: list[list]) -> int:
         """Add the trie of a look-behind's alternatives *sequences* (of one
@@ -1150,10 +1415,7 @@ class NFABuilder:
         sub = self._sub_builder()
         start, accept = sub._seq(items)
         if sub.multi_lb_epsilon:
-            raise ValueError(
-                "look-behind of more than one character is only supported in a whole match, "
-                "outside look-aheads"
-            )
+            raise ValueError(_LONG_LOOKBEHIND_UNSUPPORTED)
         # R·Σ*: a match of the DFA ends at the end of the input, so a
         # nested look-ahead or an end anchor in R that is still open
         # where R ends is decided by the bytes after it.
@@ -1770,7 +2032,14 @@ def _tag_prev(
             if mask >> cls & 1
         )
 
+    reads_mask, reads_reached = _tag_readers(builder)
+
     def state(q: int, mask: int | None, reached: frozenset[int]) -> int:
+        # Forget what nothing after q looks at: fewer states to determinize.
+        if mask is not None and q not in reads_mask:
+            mask = 0
+        if q not in reads_reached:
+            reached = frozenset()
         key = (q, mask, reached)
         if key not in ids:
             ids[key] = out._new()
@@ -1779,10 +2048,7 @@ def _tag_prev(
 
     if builder.multi_lb_epsilon and start_mask != 0:
         # The characters before a search start or a look-ahead are unknown.
-        raise ValueError(
-            "look-behind of more than one character is only supported in a whole match, "
-            "outside look-aheads"
-        )
+        raise ValueError(_LONG_LOOKBEHIND_UNSUPPORTED)
     start_reached = frozenset(builder.lb_anchored_roots)
     new_accept = out._new()
     if start_mask is None:
@@ -1849,6 +2115,116 @@ def _tag_prev(
                 after = reached if tag is None or not children else step(reached, tag)
                 out._tr(src, b, state(t, tag, after))
     return out, new_start, new_accept
+
+
+_LONG_LOOKBEHIND_UNSUPPORTED = (
+    "look-behind of more than one character, and \\X after what may be a regional "
+    "indicator, are only supported in a whole match, outside look-aheads"
+)
+# (GRAPHEME, _PAIRWISE): a \\X that ends only where PCRE's table breaks
+# between its last character and the next one; see _grapheme_repeat_tail().
+_PAIRWISE = "pairwise"
+_ANY_CHAR = (FLAGS, (DOTALL, 0, [(ANY, None)]))
+_AT_END = (LOOKAHEAD, (True, [_ANY_CHAR]))
+
+
+def _greedy_grapheme_repeat(val) -> bool:
+    """Whether REPEAT *val* is a greedy ``\\X{lo,hi}`` of a bare ``\\X``,
+    which backtracks as :func:`_grapheme_repeat_tail` describes; a group's
+    (``(?:\\X)*``) gives back whole clusters, an ordinary repeat."""
+    lo, hi, body, lazy = val
+    return not lazy and hi > lo and body == [(GRAPHEME, REPEATED)]
+
+
+def _grapheme_repeat_tail(most: int | None) -> tuple[list, list[list]]:
+    """What a greedy ``\\X{lo,hi}`` matches after its first *lo* clusters,
+    at most *most* (= hi - lo; ``None``: unbounded) more: the items, and
+    their alternatives that end before a character.
+
+    PCRE matches as many clusters as it can, then backtracks to the
+    positions before it where its table breaks between two characters
+    (pcre2_match, OP_EXTUNI), not to the cluster ends: in a run of
+    regional indicators or before "ZWJ EP" it backs up further.
+    """
+    # In PCRE's order (for a search): the most clusters, then back.  The
+    # repeats of (GRAPHEME, None) are ordinary ones.
+    one = [(GRAPHEME, None)]
+    if most is None:
+        to_end = [[(REPEAT, (1, MAXREPEAT, [_ANY_CHAR], False)), _AT_END]]
+        before = [(REPEAT, (0, MAXREPEAT, one, False))]
+    else:
+        to_end = [[(REPEAT, (most, most, one, False))]]
+        if most > 1:
+            to_end.append([(REPEAT, (1, most - 1, one, False)), _AT_END])
+        before = [(REPEAT, (0, most - 1, one, False))] if most > 1 else []
+    at_break = [*before, (GRAPHEME, _PAIRWISE)]
+    return [(BRANCH, (None, [*to_end, at_break, []]))], [at_break, []]
+
+
+def _has_grapheme(items: list) -> bool:
+    """Whether *items* contain a ``\\X``."""
+    for op, val in items:
+        if op == GRAPHEME:
+            return True
+        if op in (FLAGS, REPEAT) and _has_grapheme(val[2]):
+            return True
+        if op == BRANCH and any(_has_grapheme(branch) for branch in val[1]):
+            return True
+        if op in (LOOKAHEAD, LOOKBEHIND) and _has_grapheme(val[1]):
+            return True
+    return False
+
+
+def _tag_readers(builder: NFABuilder) -> tuple[set[int], set[int]]:
+    """The NFA states from which :func:`_tag_prev` looks at the class mask
+    of the character before (without reading one), and those from which
+    it looks at the reached look-behind trie nodes (at any later point)."""
+    eps: dict[int, list[int]] = {}
+    chars: dict[int, list[int]] = {}
+    for src, ts in builder.epsilon.items():
+        eps.setdefault(src, []).extend(ts)
+    for src, (_, t) in builder.loop_ends.items():
+        eps.setdefault(src, []).append(t)
+    for table in (
+        builder.lookbehind_epsilon,
+        builder.multi_lb_epsilon,
+        builder.assertion_epsilon,
+        builder.lookahead_epsilon,
+    ):
+        for src, entries in table.items():
+            eps.setdefault(src, []).extend(entry[0] for entry in entries)
+    for (src, _), ts in builder.transitions.items():
+        chars.setdefault(src, []).extend(ts)
+    mask_users = set(builder.lookbehind_epsilon)
+    mask_users.update(
+        q for q, entries in builder.assertion_epsilon.items()
+        if any(kind in _WORD_KINDS for _, kind in entries)
+    )
+    mask_users.update(
+        q for q, entries in builder.lookahead_epsilon.items()
+        if any(idx in builder.la_variants for _, idx in entries)
+    )
+    return (
+        _backward_reach(mask_users, [eps]),
+        _backward_reach(set(builder.multi_lb_epsilon), [eps, chars]),
+    )
+
+
+def _backward_reach(targets: set[int], graphs: list[dict[int, list[int]]]) -> set[int]:
+    """The states from which an edge path of *graphs* reaches *targets*."""
+    preds: dict[int, list[int]] = {}
+    for graph in graphs:
+        for src, ts in graph.items():
+            for t in ts:
+                preds.setdefault(t, []).append(src)
+    seen = set(targets)
+    todo = list(targets)
+    while todo:
+        for src in preds.get(todo.pop(), ()):
+            if src not in seen:
+                seen.add(src)
+                todo.append(src)
+    return seen
 
 
 def _resolve_search_start(

@@ -338,6 +338,25 @@ def onig_word(version: str) -> tuple[tuple[int, int], ...]:
     return tuple(merged)
 
 
+@_lru_cache(maxsize=None)
+def pcre_grapheme_breaks(version: str) -> MappingProxyType[str, tuple[tuple[int, int], ...]]:
+    """PCRE2's Grapheme_Cluster_Break values in Unicode *version* → their
+    sorted ranges, without surrogates: those of ``GraphemeBreakProperty.txt``
+    (``Regional_Indicator`` as ``RI``), ``EP`` for Extended_Pictographic and
+    ``Other`` for the rest.  Only in the version with the binary tables."""
+    table = _table(version).get("grapheme_breaks")
+    if table is None:
+        raise ValueError(f"no grapheme break data for Unicode {version}")
+    out = {
+        "RI" if value == "Regional_Indicator" else value: _parse_ranges(text)
+        for value, text in table.items()
+    }
+    out["EP"] = _binary_property("bin", "Extended_Pictographic", version)
+    taken = _merge([r for ranges in out.values() for r in ranges])
+    out["Other"] = tuple(_subtract([(0, 0xD7FF), (0xE000, 0x10FFFF)], taken))
+    return MappingProxyType(out)
+
+
 def resolve_property(name: str, version: str = DEFAULT_VERSION) -> tuple[tuple[int, int], ...]:
     """Return the sorted ``(lo, hi)`` code-point ranges of property *name*
     in Unicode *version*.
