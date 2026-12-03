@@ -344,6 +344,34 @@ CASES = [
     # (*UCP): \d, \s, \w, \b and the POSIX classes are Unicode; (?a..)
     # keeps some ASCII: aD \d, aS \s, aW \w and \b, aP POSIX, aT [:digit:].
     ("(*UCP)\\d", "", "\u0663", True),
+    # Newline conventions: what ".", "\N", "^", "$" and "\Z" see as a newline.
+    ("(*CR)a.b", "", "a\rb", False),
+    ("(*CR)a.b", "", "a\nb", True),
+    ("(*CR)a$\\r", "", "a\r", True),
+    ("(*CR)(*LF).", "", "\r", True),
+    ("(*CRLF)a.b", "", "a\rb", True),
+    ("(*CRLF)..", "", "\r\n", False),
+    ("(*CRLF)(?s:.)(?-s:.)", "", "\r\n", True),
+    ("(*CRLF)\\N\\n", "", "\r\n", False),
+    ("(*CRLF)(?m)a$\\r\\n^b", "", "a\r\nb", True),
+    ("(*CRLF)(?m)a\\r$\\n", "", "a\r\n", False),
+    ("(*CRLF)(?m)\\r^\\n", "", "\r\n", False),
+    ("(*CRLF)a\\Z\\r\\n", "", "a\r\n", True),
+    ("(*CRLF)a$\\n", "", "a\n", False),
+    ("(*ANYCRLF).", "", "\r", False),
+    ("(*ANYCRLF).", "", "\x85", True),
+    ("(*ANYCRLF)(?m)\\r^\\n", "", "\r\n", True),
+    ("(*ANYCRLF)a$\\r\\n", "", "a\r\n", True),
+    ("(*ANY).", "", "\u2028", False),
+    ("(*ANY)(?s).", "", "\u2028", True),
+    ("(*ANY)(?m)a$\\x85^b", "", "a\x85b", True),
+    ("(*ANY)(?m)^$", "", "", True),
+    ("(*NUL)\\N", "", "\x00", False),
+    ("(*NUL)^.*", "", "a\n", True),
+    ("(*NUL)a$\\x00", "", "a\x00", True),
+    ("(*BSR_ANYCRLF)\\R", "", "\x0b", False),
+    ("(*BSR_ANYCRLF)\\R", "", "\r\n", True),
+    ("(*BSR_ANYCRLF)(*BSR_UNICODE)\\R", "", "\x0b", True),
     ("(*UCP)[^\\D]", "", "\u0663", True),
     ("(*UCP)\\s", "", "\u2003", True),
     ("(*UCP)\\w", "", "\u0300", True),
@@ -616,7 +644,7 @@ def test_unicode_classes(tmp_path) -> None:
         ("a(*:)b", "verb \\(\\*:\\) is not supported"),
         ("a(*THEN)b", "verb \\(\\*THEN\\) is not supported"),
         ("a(*UTF)", "verb \\(\\*UTF\\) is not supported"),
-        ("(*CRLF)a", "verb \\(\\*CRLF\\) is not supported"),
+        ("a(*CRLF)", "verb \\(\\*CRLF\\) is not supported"),
         ("(*:a", "\\(\\*VERB\\) not terminated"),
         ("a(*LIMIT_MATCH=1)", "verb \\(\\*LIMIT_MATCH=1\\) is not supported"),
         ("(*LIMIT_MATCH=4294967290)a", "number in \\(\\*LIMIT_...\\) is too big"),
@@ -696,6 +724,14 @@ def test_keep_in_search() -> None:
     """``\\K`` would move the start that a search reports."""
     with pytest.raises(PatternError, match="\\\\K is not supported in a search"):
         generate("a\\Kb", syntax="pcre", scan=True)
+
+
+@pytest.mark.parametrize("newline", ["CRLF", "ANYCRLF", "ANY"])
+def test_crlf_newline_in_search(newline: str) -> None:
+    """A search does not start a match between "\\r" and "\\n" with these
+    conventions, unless the pattern names one of them (not modelled)."""
+    with pytest.raises(PatternError, match=f"newline \\(\\*{newline}\\) is not supported"):
+        generate(f"(*{newline})a", syntax="pcre", scan=True)
 
 
 def test_group_condition_after_reordered_repeat_in_search() -> None:

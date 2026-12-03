@@ -589,13 +589,24 @@ starts from the re2 syntax and differs in:
 - **Verbs** — `(*FAIL)` / `(*F)` never match, `(*MARK:name)` / `(*:name)`
   match the empty string; neither can be repeated.  At the start, the
   options that do not change what matches are skipped: `(*UTF)`,
-  `(*LF)`, `(*BSR_UNICODE)`, `(*NO_JIT)`, `(*NO_START_OPT)`,
+  `(*NO_JIT)`, `(*NO_START_OPT)`,
   `(*NO_AUTO_POSSESS)`, `(*NO_DOTSTAR_ANCHOR)` and the limits
   `(*LIMIT_…=n)` of PCRE2's backtracking matcher: the generated matcher
   needs none and answers where PCRE2 would stop with a limit error (as
   with PCRE2's default limits).  Other verbs (`(*THEN)`, `(*SKIP)`,
-  `(*ACCEPT)`, `(*CRLF)`, …) raise `PatternError`
+  `(*ACCEPT)`, …) raise `PatternError`
   ([syntax\_pcre\_verbs.c](tests/golden/syntax_pcre_verbs.c)).
+- **Newline conventions** — at the start, `(*LF)` (the default), `(*CR)`,
+  `(*CRLF)`, `(*ANYCRLF)` (`\r`, `\n` or `\r\n`), `(*ANY)` (`\r\n` or
+  any of `\n` `\v` `\f` `\r` U+0085 U+2028 U+2029) and `(*NUL)` set what
+  `.` (not dot-all) and `\N` do not match (with CRLF: a `\r` before
+  `\n`), what multi-line `^` follows and `$` precedes, and what `$` and
+  `\Z` may skip at the end; the last one wins.  In a search, `(*CRLF)`,
+  `(*ANYCRLF)` and `(*ANY)` raise `PatternError`: PCRE2 does not start a
+  match between `\r` and `\n` unless the pattern names one of them.
+  `(*BSR_ANYCRLF)` makes `\R` match only `\r`, `\n` and `\r\n`,
+  `(*BSR_UNICODE)` (the default) any vertical space
+  ([syntax\_pcre\_newline.c](tests/golden/syntax_pcre_newline.c)).
 - **Alpha assertions** — `(*pla:X)` / `(*positive_lookahead:X)` is
   `(?=X)`, `(*nla:X)` `(?!X)`, `(*plb:X)` `(?<=X)`, `(*nlb:X)` `(?<!X)`
   and `(*atomic:X)` `(?>X)`, with their limits.  Non-atomic assertions
