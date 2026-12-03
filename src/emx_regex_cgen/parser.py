@@ -825,7 +825,7 @@ class _Parser:
             if ch == "<":
                 self._advance()
                 if self._peek() in ("=", "!"):
-                    if not self._onig:
+                    if not (self._onig or self._pcre):
                         raise self._error("look-behind is not supported", start_pos)
                     negate = self._peek() == "!"
                     self._advance()
@@ -1009,10 +1009,11 @@ class _Parser:
         return None
 
     def _lookbehind(self, negate: bool, start_pos: int):
-        """Parse the body of Oniguruma's ``(?<=...)`` / ``(?<!...)``.
+        """Parse the body of ``(?<=...)`` / ``(?<!...)`` (Oniguruma, PCRE).
 
         Only one character or one anchor is supported.  A look-behind of an
-        anchor is the anchor itself, and ``(?<!\\b)`` is ``\\B``.
+        anchor is the anchor itself, and ``(?<!\\b)`` is ``\\B``.  In PCRE an
+        empty look-behind always holds, a negative one never.
         """
         items = self._regex()
         if self._peek() != ")":
@@ -1021,6 +1022,8 @@ class _Parser:
         one = items
         while len(one) == 1 and one[0][0] is FLAGS:  # "\p{L}", a capture
             one = one[0][1][2]
+        if self._pcre and not one:  # "(?<=)" always holds, "(?<!)" never
+            return (IN, []) if negate else []
         if len(one) == 1 and one[0][0] is AT:
             anchor = one[0][1]
             if not negate:

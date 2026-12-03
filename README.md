@@ -527,6 +527,12 @@ starts from the re2 syntax and differs in:
   branch reset `(?|A|B)` the captures of each alternative are numbered
   from the same number on
   ([syntax\_pcre\_groups.c](tests/golden/syntax_pcre_groups.c)).
+- **Look-behind** — `(?<=X)` / `(?<!X)` as in the Oniguruma syntax
+  (see [Look-behind](#oniguruma-syntax)): *X* is one character, class or
+  anchor (`(?<=[^f])`, `(?<!^)`); before the input there is no
+  character.  An empty `(?<=)` always holds, `(?<!)` never.  Longer
+  bodies and alternatives (`(?<=ab)`, `(?<=a|b)`) raise `PatternError`
+  ([syntax\_pcre\_lookbehind.c](tests/golden/syntax_pcre_lookbehind.c)).
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
   (a `\` escapes nothing there); a quantifier after it repeats the item
   before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to
