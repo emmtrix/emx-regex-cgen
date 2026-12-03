@@ -10,6 +10,7 @@
  *   2: 'A', 'a'
  *   3: 'K', 'k'
  *   4: 'b'
+ *   5: 'x'-'z'
  */
 static const uint8_t regex_cp_class[128] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -19,19 +20,20 @@ static const uint8_t regex_cp_class[128] = {
     0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+    0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 0, 0, 0, 0, 0
 };
 
-static const uint8_t regex_transitions[6][8] = {
+static const uint8_t regex_transitions[7][8] = {
     /* state 0 */ { 0 },
     /* state 1 */ { [2] = 2 },
     /* state 2 */ { [4] = 3 },
     /* state 3 */ { [1] = 4 },
     /* state 4 */ { [3] = 5 },
-    /* state 5 */ { 0 },
+    /* state 5 */ { [5] = 6 },
+    /* state 6 */ { 0 },
 };
 
-/* regex:             "(?i)a(?^)b(?Jnr:\d)(?ir:k)"
+/* regex:             "(?i)a(?^)b(?Jnr:\d)(?ir:k)(?xx:[x - z])"
  * syntax:            pcre
  * flags:             ""
  * encoding:          utf8
@@ -67,5 +69,5 @@ bool regex_match(const char *input, size_t len) {
         }
         state = regex_transitions[state][cls];
     }
-    return state >= 5;
+    return state >= 6;
 }

@@ -630,8 +630,10 @@ starts from the re2 syntax and differs in:
   `(?^-i)` raise `PatternError`).  `J` and `n` do not change what
   matches.  `(?r)` (caseless restrict) keeps `(?i)` from matching an
   ASCII character with a non-ASCII one: `(?ir)k` does not match U+212A
-  (Kelvin sign), `(?ir)[a-z]` not U+017F (long s); `(?xx)` raises
-  `PatternError`
+  (Kelvin sign), `(?ir)[a-z]` not U+017F (long s).  `(?xx)` is `(?x)`,
+  and a character class skips unescaped spaces and tabs too (`[a - c]`
+  is `[a-c]`, `[ ]a]` the class of `]` and `a`); `(?x)`, `(?-x)` and
+  `(?^)` unset it
   ([syntax\_pcre\_flags.c](tests/golden/syntax_pcre_flags.c)).
 - **`(*UCP)`** — at the start (PCRE2_UCP): `\d` is `\p{Nd}`, `\s`
   `\p{Xsp}`, `\w` `\p{Xwd}` and `\b` / `\B` test `\p{Xwd}` on either
@@ -652,6 +654,12 @@ starts from the re2 syntax and differs in:
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between
   a quantifier and its `?` (`a +?`).
+- **POSIX class syntax** — as in PCRE2, a `[:…:]` (no `]` inside) that
+  is not a known class name raises `PatternError` (`[[:al pha:]]`), as
+  do `[.….]` / `[=…=]` (collating elements) and a POSIX class outside a
+  bracket class (`[:alpha:]`).  The classes `[[:<:]]` and `[[:>:]]` are
+  `\b(?=\w)` (start of a word) and `\b(?<=\w)` (end of a word); a
+  quantifier repeats the look-around only.
 - **Unicode** — `\p{…}` uses Unicode 16.0, as PCRE2 10.46
   ([syntax\_pcre\_script.c](tests/golden/syntax_pcre_script.c)).  Case,
   blanks, `_` and `-` in the name do not count (`\p{ L u }`, `\p{lu}`);
