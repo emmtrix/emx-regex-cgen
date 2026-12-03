@@ -283,6 +283,13 @@ CASES = [
     ("(?x)(?-xx)a b", "", "a b", True),
     ("(?x)(?-xx)a b", "", "ab", False),
     ("(?i-)a", "", "A", True),
+    # \K only moves the reported start: a full match is unchanged.
+    ("a\\Kb", "", "ab", True),
+    ("a\\Kb", "", "b", False),
+    ("\\K", "", "", True),
+    ("(?>a\\K)b", "", "ab", True),
+    ("a(?:\\K)+", "", "a", True),
+    ("(?x)a \\K b", "", "ab", True),
 ]
 
 
@@ -384,6 +391,12 @@ def test_unicode_classes(tmp_path) -> None:
         ("a(*LIMIT_MATCH=1)", "verb \\(\\*LIMIT_MATCH=1\\) is not supported"),
         ("(*LIMIT_MATCH=4294967290)a", "number in \\(\\*LIMIT_...\\) is too big"),
         ("(*napla:a)a", "group \\(\\*napla:...\\) is not supported"),
+        ("a\\K+", "quantifier does not follow a repeatable item"),
+        ("a\\K{2}", "quantifier does not follow a repeatable item"),
+        ("(?=a\\K)a", "\\\\K is not allowed in a look-around assertion"),
+        ("(?<=a\\K)b", "\\\\K is not allowed in a look-around assertion"),
+        ("(*pla:a\\K)a", "\\\\K is not allowed in a look-around assertion"),
+        ("[\\K]", "bad escape \\\\K"),
         ("(*sr:a)", "group \\(\\*sr:...\\) is not supported"),
         ("(?i^)a", "missing :"),
         ("(?^-i)a", "bad inline flags: - after \\^"),
@@ -394,6 +407,12 @@ def test_unicode_classes(tmp_path) -> None:
 def test_pattern_errors(pattern: str, message: str) -> None:
     with pytest.raises(PatternError, match=message):
         generate(pattern, syntax="pcre")
+
+
+def test_keep_in_search() -> None:
+    """``\\K`` would move the start that a search reports."""
+    with pytest.raises(PatternError, match="\\\\K is not supported in a search"):
+        generate("a\\Kb", syntax="pcre", scan=True)
 
 
 def test_option_errors() -> None:

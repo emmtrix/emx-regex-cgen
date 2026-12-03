@@ -503,6 +503,11 @@ starts from the re2 syntax and differs in:
   characters of `\Q…\E` are literals (also `-`, `]` and a leading `^`)
   that may end a range (`[\Qa\E-z]`)
   ([syntax\_pcre\_escapes.c](tests/golden/syntax_pcre_escapes.c)).
+- **`\K`** — resets the start of the reported match, so a full match is
+  unchanged: `a\Kb` matches `ab`.  It cannot be repeated (`\K+`) and
+  raises `PatternError` inside a look-around (as in PCRE2) and with
+  `scan`, where it would move the reported start
+  ([syntax\_pcre\_keep.c](tests/golden/syntax_pcre_keep.c)).
 - **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the
   (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive
   quantifiers (`*+`, `++`, `?+`, `{n,m}+`) never give back what they

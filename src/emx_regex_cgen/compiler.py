@@ -53,6 +53,7 @@ from .parser import (
     PCRE,
     RANGE,
     REPEAT,
+    SEARCH,
     UNICODE_CLASSES,
     UNICODE_PROPERTY,
     VERBOSE,
@@ -2204,6 +2205,8 @@ def parse_to_nfa(
         re_flags |= ONIGURUMA
     if syntax == "pcre":
         re_flags |= PCRE
+    if not full_match:
+        re_flags |= SEARCH
 
     parsed = _parse_regex(pattern, re_flags)
 
