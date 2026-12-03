@@ -47,11 +47,11 @@ from .compiler import (
     _assertion_holds,
     _byte_ctx,
     _prev_ctx_classes,
-    _refine_partition,
     _state_bytes,
     check_max_dfa_states,
     parse_to_nfa,
 )
+from .minimize import _refine_partition
 
 # How far behind the input a tentative match may end before its
 # look-aheads are decided (keeps the labels in uint8_t).
