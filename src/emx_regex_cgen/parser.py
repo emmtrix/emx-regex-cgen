@@ -681,6 +681,68 @@ def _has_start_anchor(items: list) -> bool:
     return False
 
 
+def _hoisted_lookahead(negate: bool, items: list) -> list | None:
+    """``(?=items)`` / ``(?!items)`` (PCRE) with the start anchors of
+    *items* moved out of look-aheads, or ``None``: each branch must start
+    with its assertions, and none may follow its first character."""
+    if not _has_start_anchor(items):
+        return [(LOOKAHEAD, (negate, items))]
+    if len(items) == 1 and items[0][0] is FLAGS:
+        add, delete, inner = items[0][1]
+        nodes = _hoisted_lookahead(negate, inner)
+        return None if nodes is None else [(FLAGS, (add, delete, nodes))]
+    if len(items) == 1 and items[0][0] is BRANCH:
+        # "(?=A|B)" is "(?=A)|(?=B)", "(?!A|B)" is "(?!A)(?!B)".
+        parts = [_hoisted_lookahead(negate, branch) for branch in items[0][1][1]]
+        if any(part is None for part in parts):
+            return None
+        return [node for part in parts for node in part] if negate else [(BRANCH, (None, parts))]
+    count = 0
+    while count < len(items) and _zero_width(items[count]):
+        count += 1
+    head, rest = items[:count], items[count:]
+    if not head or _has_start_anchor(rest):
+        return None
+    tail = [(LOOKAHEAD, (negate, rest))] if rest else []
+    if not negate:
+        return [*head, *tail]
+    # "(?!AB)" is "(?!A)|A(?!B)" for assertions A and B.
+    negated = _negated_assertions(head)
+    if negated is None:
+        return None
+    return [(BRANCH, (None, [*negated[0][1][1], *([[*head, *tail]] if tail else [])]))]
+
+
+def _negated_assertions(items: list) -> list | None:
+    """The negation of the assertions *items* as one BRANCH node (outside
+    look-aheads), or ``None``."""
+    branches = []
+    for i, node in enumerate(items):
+        op, val = node
+        if op is AT:
+            look = LOOKAHEAD if val in _LOOKAHEAD_ANCHORS else LOOKBEHIND
+            negated = [(look, (True, [node]))]
+        elif op in (LOOKAHEAD, LOOKBEHIND):
+            negated = [(op, (not val[0], val[1]))]
+        elif op is FLAGS:
+            inner = _negated_assertions(val[2])
+            if inner is None:
+                return None
+            negated = [(FLAGS, (val[0], val[1], inner))]
+        elif op is BRANCH:
+            # Not A and not B.
+            parts = [_negated_assertions(branch) for branch in val[1]]
+            if any(part is None for part in parts):
+                return None
+            negated = [node for part in parts for node in part]
+        else:
+            return None
+        branches.append([*items[:i], *negated])
+    if not branches:  # the empty sequence always holds
+        branches.append([(LOOKAHEAD, (True, []))])
+    return [(BRANCH, (None, branches))]
+
+
 def _zero_width(node: tuple) -> bool:
     """Whether *node* is an assertion: an anchor, a look-around, or a
     group or alternatives of assertions."""
@@ -1580,17 +1642,32 @@ class _Parser:
 
     def _lookahead(self, negate: bool, start_pos: int):
         """Parse the body of ``(?=...)`` / ``(?!...)``."""
+        return self._lookahead_node(negate, self._lookahead_body(start_pos), start_pos, not negate)
+
+    def _lookahead_body(self, start_pos: int) -> list:
+        """The items of a look-ahead's body, up to and over its ``)``."""
         self._lookaround += 1
         items = self._regex()
         self._lookaround -= 1
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        if _has_start_anchor(items):
+        return items
+
+    def _lookahead_node(self, negate: bool, items: list, start_pos: int, keep: bool):
+        """The node of ``(?=items)`` / ``(?!items)`` (*keep*: see
+        :meth:`_untracked_sets`).  PCRE: assertions at the start of the
+        body look at this position and move out of the look-ahead
+        (``(?=^a)`` is ``^(?=a)``, ``(?!^a)`` is ``(?<!^)|^(?!a)``)."""
+        items = self._untracked_sets(items, keep)
+        if not _has_start_anchor(items):
+            return (LOOKAHEAD, (negate, items))
+        nodes = _hoisted_lookahead(negate, items) if self._pcre else None
+        if nodes is None:
             raise self._error(
                 "start anchor or word boundary inside look-ahead is not supported", start_pos
             )
-        return (LOOKAHEAD, (negate, self._untracked_sets(items, not negate)))
+        return (FLAGS, (0, 0, nodes))
 
     def _atomic(self, start_pos: int):
         """Parse the body of an atomic group ``(?>X)``: PCRE's goes to
@@ -1748,15 +1825,16 @@ class _Parser:
             return (LOOKBEHIND, (True, one))
         if self._pcre and all(_zero_width(node) for node in one):
             # An assertion X looks at this position: "(?<=X)" is X, and
-            # "(?<!X)" is "(?!X)" (as a look-ahead, without a start anchor).
+            # "(?<!X)" is "(?!X)".
             if not negate:
                 return items
-            if _has_start_anchor(items):
+            nodes = _hoisted_lookahead(True, items)
+            if nodes is None:
                 raise self._error(
                     "start anchor or word boundary inside look-ahead is not supported",
                     start_pos,
                 )
-            return (LOOKAHEAD, (True, items))
+            return (FLAGS, (0, 0, nodes))
         if not (len(one) == 1 and _one_character(one[0])):
             sequences = _lookbehind_sequences(items) if self._pcre else None
             if sequences is None:
@@ -1928,8 +2006,11 @@ class _Parser:
         kind, negate, body_pos = opener
         self.pos = body_pos
         if kind == "ahead":
-            op, (neg, items) = self._lookahead(negate, cond_pos)
-            conditions = [[(op, (neg, items))], [(op, (not neg, items))]]
+            items = self._lookahead_body(cond_pos)
+            conditions = [
+                [self._lookahead_node(neg, items, cond_pos, not negate)]
+                for neg in (negate, not negate)
+            ]
         else:
             # A look-behind lowers to several forms: parse it again negated,
             # from the same state (group numbers and names).

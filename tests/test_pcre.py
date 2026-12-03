@@ -397,6 +397,26 @@ CASES = [
     # (*UCP): \d, \s, \w, \b and the POSIX classes are Unicode; (?a..)
     # keeps some ASCII: aD \d, aS \s, aW \w and \b, aP POSIX, aT [:digit:].
     ("(*UCP)\\d", "", "\u0663", True),
+    # Assertions at the start of a look-ahead look at its position:
+    # "(?=^a)" is "^(?=a)", "(?!^a)" is "(?<!^)|^(?!a)".
+    ("(?!^)abc", "", "abc", False),
+    ("a(?!^)b", "", "ab", True),
+    ("(?=^)abc", "", "abc", True),
+    ("a(?=^)b", "", "ab", False),
+    ("(?!\\A)x", "", "x", False),
+    ("(?=^a|b)[ab]", "", "b", True),
+    ("(?!^a|b)[ab]", "", "a", False),
+    ("(?!^a|b)[ab]", "", "b", False),
+    ("(?!^b)[ab]", "", "a", True),
+    ("a\\n(?=(?m)^a)a", "", "a\na", True),
+    ("a\\n(?!(?m)^)a", "", "a\na", False),
+    ("(?m)a(?<!^)", "", "a", True),
+    ("(?m)a\\n(?<!^)", "", "a\n", True),
+    ("(?(?=^.*b)b|^)", "", "b", True),
+    ("(?(?=^.*b)b|^)", "", "", True),
+    ("(?(?=^)|^)b", "", "b", True),
+    ("(?=\\ba)\\w+", "", "ab", True),
+    ("(?!\\ba)\\w+", "", "ab", False),
     # Newline conventions: what ".", "\N", "^", "$" and "\Z" see as a newline.
     ("(*CR)a.b", "", "a\rb", False),
     ("(*CR)a.b", "", "a\nb", True),
@@ -698,7 +718,9 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?<=a{256})b", "look-behind is only supported of one character or anchor, or of"),
         ("(?<=a{255}b)c", "look-behind is only supported of one character or anchor, or of"),
         ("(?<=(?:(?:a{255}){255}){255})c", "look-behind is only supported of one character or"),
-        ("(?m)a(?<!^)", "start anchor or word boundary inside look-ahead"),
+        ("(?=a^)", "start anchor or word boundary inside look-ahead"),
+        ("(?=\\A(?:a|^b))", "start anchor or word boundary inside look-ahead"),
+        ("(?!a(?<!^))", "start anchor or word boundary inside look-ahead"),
         ("(*F)+", "quantifier does not follow a repeatable item"),
         ("a(*:A)?", "quantifier does not follow a repeatable item"),
         ("a(*:)b", "verb \\(\\*:\\) is not supported"),

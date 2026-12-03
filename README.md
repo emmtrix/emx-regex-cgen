@@ -555,13 +555,17 @@ starts from the re2 syntax and differs in:
   Recursion (`(a|b(?1)c)`, `(?R)`, `(?0)`) and calls that expand to more
   than 100 000 characters raise `PatternError`
   ([syntax\_pcre\_subroutine.c](tests/golden/syntax_pcre_subroutine.c)).
+- **Assertions in a look-ahead** — the assertions at the start of a
+  look-ahead's branches (`^`, `\A`, `\G`, `\b`, look-behinds, …) look
+  at its position and move out of it: `(?=^a)` is `^(?=a)` and `(?!^a)`
+  is `(?<!^)|^(?!a)`; after a character they raise `PatternError`
+  (`(?=a\b)`).
 - **Look-behind** — `(?<=X)` / `(?<!X)` as in the Oniguruma syntax
   (see [Look-behind](#oniguruma-syntax)): *X* is one character, class or
   anchor (`(?<=[^f])`, `(?<=a|b)`, `(?<!^)`); before the input there is
   no character.  An empty `(?<=)` always holds, `(?<!)` never.  Of
   another assertion *X* (`$`, `\Z`, multi-line `^`), `(?<=X)` is *X*
-  and `(?<!X)` is `(?!X)` (not of a start anchor: `(?m)(?<!^)` raises
-  `PatternError`, as in a look-ahead)
+  and `(?<!X)` is `(?!X)`
   ([syntax\_pcre\_lookbehind.c](tests/golden/syntax_pcre_lookbehind.c)).
   In a whole match outside look-aheads, *X* may also be alternatives of
   fixed strings of characters and classes, up to 512 strings of up to
