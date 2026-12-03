@@ -482,13 +482,16 @@ starts from the re2 syntax and differs in:
 
 - **Anchors** — `$` (without `m`) also matches before a `\n` that ends
   the input: it is the look-ahead `(?=\n?\z)`.  With `m`, `^` does not
-  match after a `\n` that ends the input.
+  match after a `\n` that ends the input.  Assertions other than
+  look-arounds cannot be repeated (`$*`, `\b+`).
 - **Classes** — `\s` also matches VT (`\x0b`); `\h` / `\H` are
   horizontal white space (`\t`, space, U+00A0, U+1680, U+180E,
   U+2000–U+200A, U+202F, U+205F, U+3000) and its complement, `\v` / `\V`
-  vertical white space (`\n` to `\r`, U+0085, U+2028, U+2029).
-- **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the numbers
-  (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive quantifiers
+  vertical white space (`\n` to `\r`, U+0085, U+2028, U+2029); with
+  `unicode_classes` `\s` is White_Space.  A range cannot start or end
+  at a class escape (`[\d-z]` raises `PatternError`).
+- **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the
+  (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive quantifiers
   (`a++`) raise `PatternError`.
 - **Flag `x`** — extended mode, as inline `(?x)`: white space
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)

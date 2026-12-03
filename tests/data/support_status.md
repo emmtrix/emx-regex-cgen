@@ -516,7 +516,7 @@ lists each one.
 | `error: unknown extension ?# at position 6 (line 1, column 7)` | 2 | `^1234(?# test newlines<U+000A>  inside)` |
 | `error: unknown extension ?( at position 113 (line 3, column 3)` | 2 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …` |
 | `error: unknown extension ?+` | 2 | `xy(?+1)(abc)`, `^(?+1)(?<a>x\|y){0}z` |
-| `mismatch: 1 of 4 subjects differ` | 2 | `[[:digit:]-   ]`, `[\d-   ]` |
+| `error: bad character class range` | 1 | `[\d-   ]` |
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
 | `error: bad escape \U` | 1 | `^a\U0041z` |
 | `error: bad escape \X at position 2 (line 1, column 3)` | 1 | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
@@ -676,6 +676,7 @@ lists each one.
 | `error: unknown extension ?> at position 71 (line 3, column 4)` | 1 | `\(             # ( at start<U+000A>  (?:           # Non-capturing …` |
 | `error: unknown extension ?^` | 1 | `(?i)A(?^)B(?^x:C D)(?^i)e f` |
 | `mismatch: 1 of 3 subjects differ` | 1 | `[^\d]+` |
+| `mismatch: 1 of 4 subjects differ` | 1 | `[[:digit:]-   ]` |
 | `mismatch: 10 of 19 subjects differ` | 1 | `^[[:^graph:]]+$` |
 | `mismatch: 15 of 24 subjects differ` | 1 | `^[[:^print:]]+$` |
 | `mismatch: 15 of 31 subjects differ` | 1 | `^[[:graph:]]+$` |

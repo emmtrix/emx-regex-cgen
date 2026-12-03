@@ -11,9 +11,11 @@ import pytest
 
 from emx_regex_cgen import PatternError, generate
 from tests._support import build_matcher, run_matcher
+from tests.test_scan import _build, _matches
 
 LS = chr(0x2028)  # LINE SEPARATOR
 IDEO_SPACE = chr(0x3000)
+ARABIC_THREE = chr(0x663)  # a Unicode digit, not a quantifier count
 
 CASES = [
     # $ (not multi-line): the end of the input, or before a final "\n".
@@ -52,6 +54,10 @@ CASES = [
     ("a{,}", "", "a{,}", True),
     ("a{ , }", "", "a{ , }", True),
     ("a{,2}?b", "", "b", True),
+    ("a{" + ARABIC_THREE + "}", "", "a{" + ARABIC_THREE + "}", True),
+    ("a{" + ARABIC_THREE + "}", "", "aaa", False),
+    # Look-aheads may be repeated.
+    ("(?=a)*a", "", "a", True),
     # Flag x is extended mode: Pattern_White_Space and "#" comments up to
     # "\n" are skipped (not in a class); "+?" may be split by a blank.
     (" a b # c\n d", "x", "abd", True),
@@ -74,9 +80,40 @@ def test_full_match(
     assert run_matcher(exe, subject, tmp_path) is expected
 
 
+# Searches: PCRE2's matches (byte offsets), the next one starting at the
+# end of the last.
+SCAN_CASES = [
+    ("a$", "", "a\na\n", [(2, 3)]),
+    ("a$", "", "aa", [(1, 2)]),
+    ("^a", "m", "a\na\n", [(0, 1), (2, 3)]),
+    ("\\n^", "m", "\n\n", [(0, 1)]),
+    ("\\h+|\\v", "", "a \t\n\xa0b", [(1, 3), (3, 4), (4, 6)]),
+    ("\\s+$", "", "a  \n", [(1, 4)]),
+]
+
+
+@pytest.mark.parametrize("unit", ["byte", "codepoint"])
+@pytest.mark.parametrize(("pattern", "flags", "subject", "expected"), SCAN_CASES)
+def test_scan(pattern: str, flags: str, subject: str, expected, unit: str, tmp_path) -> None:
+    exe = _build(pattern, tmp_path, flags=flags, syntax="pcre", unit=unit)
+    assert _matches(exe, subject.encode()) == expected
+
+
+def test_unicode_classes(tmp_path) -> None:
+    """With unicode_classes, \\s is White_Space (as PCRE2's ucp)."""
+    exe = build_matcher(r"\s", tmp_path, syntax="pcre", unicode_classes=True)
+    assert run_matcher(exe, IDEO_SPACE, tmp_path)
+    assert run_matcher(exe, "\x0b", tmp_path)
+
+
 @pytest.mark.parametrize(
     ("pattern", "message"),
     [
+        ("[\\d-z]", "bad character class range"),
+        ("[a-\\h]", "bad character class range"),
+        ("$*a", "quantifier does not follow a repeatable item"),
+        ("(?m)^?a", "quantifier does not follow a repeatable item"),
+        ("\\b+a", "quantifier does not follow a repeatable item"),
         ("a++", "possessive quantifier is not supported"),
         ("(?x)a+ +", "possessive quantifier is not supported"),
         ("a{1,2}+", "possessive quantifier is not supported"),

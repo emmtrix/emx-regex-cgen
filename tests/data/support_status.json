@@ -662,7 +662,7 @@
     ["(?(?<=a(?:a.b|b))b).b", "error: unknown extension ?("],
     ["\\w(?R)*\\w", "error: unknown extension ?R"],
     ["[[:digit:]-   ]", "mismatch: 1 of 4 subjects differ"],
-    ["[\\d-   ]", "mismatch: 1 of 4 subjects differ"],
+    ["[\\d-   ]", "error: bad character class range"],
     ["(?[\\n])", "error: unknown extension ?["],
     ["^(?[\\x61])b", "error: unknown extension ?["],
     ["^(?[\\x61])+b", "error: unknown extension ?["],

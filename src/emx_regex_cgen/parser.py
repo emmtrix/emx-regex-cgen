@@ -401,9 +401,12 @@ def _pcre_end() -> tuple:
     return (LOOKAHEAD, (False, [*newline, (AT, AT_END_STRING)]))
 
 
-def _pcre_class(ch: str) -> tuple | None:
+def _pcre_class(ch: str, unicode_classes: bool) -> tuple | None:
     """PCRE's ``\\s``, ``\\h``, ``\\v`` (*ch* lower case) or their
-    complements (upper case) as an ``IN`` node, or ``None``."""
+    complements (upper case) as an ``IN`` node, or ``None`` (also for
+    ``\\s`` under *unicode_classes*: the White_Space category, with VT)."""
+    if unicode_classes and ch in "sS":
+        return None
     ranges = {"s": _PCRE_SPACE, "h": _PCRE_HSPACE, "v": _PCRE_VSPACE}.get(ch.lower())
     if ranges is None:
         return None
@@ -413,7 +416,7 @@ def _pcre_class(ch: str) -> tuple | None:
 
 # PCRE's quantifier "{m}", "{m,}", "{m,n}" or "{,n}": blanks around the
 # numbers are allowed.
-_PCRE_BRACES = _re.compile(r"\{[ \t]*(\d*)[ \t]*(?:(,)[ \t]*(\d*)[ \t]*)?\}")
+_PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\}")
 
 
 class _Parser:
@@ -506,6 +509,10 @@ class _Parser:
         return bool(self.flags & PCRE)
 
     @property
+    def _unicode_classes(self) -> bool:
+        return bool(self.flags & UNICODE_CLASSES)
+
+    @property
     def _syntax(self) -> str:
         return "oniguruma" if self._onig else "pcre" if self._pcre else "re2"
 
@@ -591,6 +598,7 @@ class _Parser:
         Returns a single ``tuple`` or a ``list`` of tuples when a
         non-capturing group is inlined.
         """
+        atom_pos = self.pos
         atom_result = self._atom()
         if isinstance(atom_result, _FlagDirective):
             pos = self.pos
@@ -625,6 +633,12 @@ class _Parser:
                 node = self._onig_repeat(quant, node if isinstance(node, list) else [node])
                 self._skip_verbose()
             return node
+        if self._pcre and (
+            self.source[atom_pos] in "^$"
+            or (isinstance(atom_result, tuple) and atom_result[0] is AT)
+        ):
+            # PCRE repeats a look-around but no other assertion ("$*").
+            raise self._error("quantifier does not follow a repeatable item", atom_pos)
         if op is _POSSESSIVE:  # PCRE
             raise self._error("possessive quantifier is not supported", lazy)
         pos = self.pos
@@ -1132,6 +1146,9 @@ class _Parser:
                     # "[a-[x]]": Oniguruma's reading is not a range either.
                     raise self._error("bad character class range", range_pos)
                 hi_atom = self._cc_atom()
+                if self._pcre and not atom[0] is hi_atom[0] is LITERAL:
+                    # PCRE: "[\d-z]" and "[a-\d]" are invalid ranges.
+                    raise self._error("bad character class range", range_pos)
                 if atom[0] is LITERAL and hi_atom[0] is not LITERAL:
                     # "[a-\d]": a class cannot end a range (re2); after a
                     # class ("[\d-z]") the "-" is a literal.
@@ -1203,7 +1220,7 @@ class _Parser:
             raise self._error("bad escape (end of pattern)", esc_pos)
         ch = self._advance()
 
-        if self._pcre and (cls := _pcre_class(ch)) is not None:
+        if self._pcre and (cls := _pcre_class(ch, self._unicode_classes)) is not None:
             return cls  # a nested class
         if ch == "d":
             return (CATEGORY, CATEGORY_DIGIT)
@@ -1333,7 +1350,7 @@ class _Parser:
         ch = self._advance()
 
         # Character-class shorthands (wrapped in IN).
-        if self._pcre and (cls := _pcre_class(ch)) is not None:
+        if self._pcre and (cls := _pcre_class(ch, self._unicode_classes)) is not None:
             return cls
         if ch == "d":
             return (IN, [(CATEGORY, CATEGORY_DIGIT)])
