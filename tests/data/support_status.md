@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2641 | 3457 | 76.3 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2645 | 3457 | 76.5 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,11 +32,11 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (816)
+### Not supported (812)
 
 | Reason | Count | Patterns |
 |---|---:|---|
-| `error: bad escape \1` | 128 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
+| `error: bad escape \1` | 129 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
 | `error: verb (*THEN) is not supported` | 86 | `^(?:aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `^(aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `a+b?(*THEN)c+(*FAIL)`, `^(A(*THEN:A)B\|C(*THEN:B)D)`, `^(?:A(*THEN:A)B\|C(*THEN:B)D)`, `^(?>A(*THEN:A)B\|C(*THEN:B)D)`, `^.*? (a(*THEN)b) c`, `^.*? (a(*THEN)b\|(*F)) c`, `^.*? ( (a(*THEN)b) \| (*F) ) c`, `^.*? ( (a(*THEN)b) ) c`, … |
 | `error: verb (*SKIP) is not supported` | 64 | `a+b?(*SKIP)c+(*FAIL)`, `^(?=a(*SKIP)b\|ac)`, `(*MARK:A)(*SKIP:B)(C\|X)`, `A(*MARK:A)A+(*SKIP:A)(B\|Z) \| AC`, `A(*MARK:A)A+(*MARK:B)(*SKIP:A)(B\|Z) \| AC`, `A(*:A)A+(*SKIP:A)(B\|Z) \| AC`, `(*:A)A+(*SKIP:A)(B\|Z)`, `A(*MARK:A)A+(*SKIP:B)(B\|Z) \| AC`, `A(*MARK:A)A+(*SKIP:B)(B\|Z) \| AC(*:B)`, `b?(*SKIP)c`, … |
 | `error: recursive subroutine call is not supported` | 63 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `(foo ( \( ((?:(?> [^()]+ )\|(?2))*) \) ) )`, `a\K.(?0)*`, … |
@@ -60,7 +60,6 @@ lists each one.
 | `error: group (*napla:...) is not supported` | 8 | `\A(*napla:.*\b(\w++))(?>.*?\b\1\b){3}`, `(*napla:a\|(.)(*ACCEPT)zz)\1..`, `(*napla:a(*ACCEPT)zz\|(.))\1..`, `(*napla:a\|(*COMMIT)(.))\1\1`, `(*napla:a\|(.))\1\1`, `^(?\|(\*)(*napla:\S*_(\2?+.+))\|(\w)(?=\S*_(\2?+\1)))+_\2$`, `^(?\|(\*)(*napla:\S*_(\3?+.+))\|(\w)(?=\S*_((\2?+\1))))+_\2$`, `(?1)(?(DEFINE)((*napla:a(*ACCEPT)x)ab))` |
 | `error: verb (*NUL) is not supported` | 6 | `(*NUL)^.*`, `(*NUL)^X\NY` |
 | `error: bad escape \u` | 5 | `^a\u0041z`, `^a[m\u0041]z`, `^a\u041z`, `^\u{7a}`, `\u` |
-| `error: unknown extension ?r` | 5 | `[sk](?r:[sk])[sk]`, `s(?r)s(?-r)s(?r:s)s`, `(.) (?r:\1)` |
 | `error: verb (*CRLF) is not supported` | 5 | `(*CRLF)a.b`, `(*CRLF).*`, `(*CRLF)(*BSR_UNICODE)a\Rb`, `(*CRLF)^X.+?Z` |
 | `error: verb (*BSR_ANYCRLF) is not supported` | 4 | `(*BSR_ANYCRLF)a\Rb`, `(*BSR_ANYCRLF)(*CRLF)a\Rb`, `(*BSR_ANYCRLF)^X\R+?Z` |
 | `error: bad escape \1 at position 123 (line 3, column 13)` | 3 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …`, `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
