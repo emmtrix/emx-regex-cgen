@@ -19,6 +19,8 @@ src/emx_regex_cgen/
 ├── __init__.py        # Public API: generate(), GeneratedCode, PatternError
 ├── cli.py             # CLI entry-point (argparse; defaults from generate())
 ├── parser.py          # Regex string → AST (own recursive-descent parser)
+├── ast_nodes.py       # AST opcodes, flags, anchors and PatternError
+├── lowering.py        # AST analyses and rewrites (widths, back-references, conditions, look-behind)
 ├── compiler.py        # AST → Thompson NFA → DFA → minimised DFA, or → position NFA
 ├── intervals.py       # Code-point interval lists and their UTF-8 byte sequences
 ├── grapheme.py        # PCRE's \X: break table, cluster automaton, repeat backtracking
@@ -185,7 +187,8 @@ report, `tests/data/support_status.md`, fed by the test providers above:
 ## Adding Support for New Regex Features
 
 1. Parse the syntax in `parser.py`; reuse an existing AST node if the
-   feature can be expressed with one, otherwise add an opcode.
+   feature can be expressed with one, otherwise add an opcode
+   (`ast_nodes.py`).
 2. Implement the NFA fragment builder in `compiler.py` (`NFABuilder._elem`).
 3. Add test cases covering the feature (re2 is the oracle; see
    `tests/test_re2_compat_features.py`; for `syntax="oniguruma"` the

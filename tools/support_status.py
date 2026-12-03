@@ -49,6 +49,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
 from emx_regex_cgen import SizeLimitExceeded, generate  # noqa: E402
+from emx_regex_cgen.parser import _PCRE_START_OPTION  # noqa: E402
 from tests.suites import CODEGEN_SUITES, format_exception  # noqa: E402
 
 GCC = ["gcc", "-O1", "-std=c99", "-Wall", "-Wextra", "-Werror"]
@@ -123,11 +124,6 @@ def _gcc(srcs: list[Path], exe: Path) -> str | None:
 # PCRE2 options of a case that have an inline form: (*UCP) at the start,
 # the flags after the pattern's own start options.
 _INLINE_FLAGS = {"xx": "xx", "ungreedy": "U", "no_auto_capture": "n"}
-_START_OPTIONS = re.compile(
-    r"(?:\(\*(?:UTF|UCP|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT"
-    r"|NOTEMPTY(?:_ATSTART)?|CR|LF|CRLF|ANYCRLF|ANY|NUL|BSR_ANYCRLF|BSR_UNICODE"
-    r"|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=[0-9]+)\))*"
-)
 
 
 def _pattern(case: dict) -> str:
@@ -139,7 +135,9 @@ def _pattern(case: dict) -> str:
     pattern = case["pattern"]
     flags = "".join(f for o, f in _INLINE_FLAGS.items() if o in options)
     if flags:
-        start = _START_OPTIONS.match(pattern).end()
+        start = 0
+        while match := _PCRE_START_OPTION.match(pattern, start):
+            start = match.end()
         pattern = f"{pattern[:start]}(?{flags}){pattern[start:]}"
     if "ucp" in options:
         pattern = "(*UCP)" + pattern

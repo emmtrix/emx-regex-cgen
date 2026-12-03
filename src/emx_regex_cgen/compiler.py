@@ -13,26 +13,7 @@ from functools import cache
 from types import MappingProxyType
 from typing import NamedTuple
 
-from .grapheme import (
-    _PAIRWISE,
-    _grapheme_automaton,
-    _grapheme_repeat_tail,
-    _greedy_grapheme_repeat,
-    _has_grapheme,
-)
-from .intervals import (
-    _MAX_CP,
-    _clip,
-    _complement,
-    _in_intervals,
-    _intersect,
-    _normalize,
-    _remove_surrogates,
-    _set_to_intervals,
-    _utf8_sequences,
-)
-from .minimize import _add_dead_state, _minimize_dfa, _renumber
-from .parser import (
+from .ast_nodes import (
     _ONIG_LATIN1_WORD,
     ANY,
     AT,
@@ -81,6 +62,25 @@ from .parser import (
     UNICODE_PROPERTY,
     VERBOSE,
 )
+from .grapheme import (
+    _PAIRWISE,
+    _grapheme_automaton,
+    _grapheme_repeat_tail,
+    _greedy_grapheme_repeat,
+    _has_grapheme,
+)
+from .intervals import (
+    _MAX_CP,
+    _clip,
+    _complement,
+    _in_intervals,
+    _intersect,
+    _normalize,
+    _remove_surrogates,
+    _set_to_intervals,
+    _utf8_sequences,
+)
+from .minimize import _add_dead_state, _minimize_dfa, _renumber
 from .parser import (
     parse as _parse_regex,
 )
