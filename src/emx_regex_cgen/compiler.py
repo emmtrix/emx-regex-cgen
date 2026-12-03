@@ -206,8 +206,8 @@ def _unicode_property_bytes(
         return frozenset(range(byte_limit)) - result
     return result
 
+
 # -- case folding of code-point intervals ------------------------------------
-# -- case folding of code-point intervals -------
 
 
 _NOT_CATEGORY = {
