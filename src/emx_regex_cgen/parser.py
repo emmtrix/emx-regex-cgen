@@ -1203,8 +1203,10 @@ class _Parser:
                 return self._possessive(lo, hi, body, pos)
         if op is BRANCH:
             branches = val[1]
-            firsts = [self._first_match(b, pos) for b in branches]
-            if any(f is None for f in firsts):
+            # Every branch first: a later one may raise a better error.
+            maybe = [self._first_match(b, pos) for b in branches]
+            firsts = [first for first in maybe if first is not None]
+            if len(firsts) != len(maybe):
                 return None
             if any(_has_start_anchor(b) for b in branches[:-1]):
                 raise self._error(
@@ -1502,7 +1504,7 @@ class _Parser:
         ch = self._peek()
         if ch is not None and "0" <= ch <= "9":
             start = self.pos
-            while not self._at_end and "0" <= self._peek() <= "9":
+            while (digit := self._peek()) is not None and "0" <= digit <= "9":
                 self._advance()
             if int(src[start : self.pos]) > 255:
                 raise self._error("number after (?C is greater than 255", start)
@@ -1716,7 +1718,7 @@ class _Parser:
         self._advance()  # consume '{'
 
         m_str = ""
-        while not self._at_end and self._peek().isdigit():
+        while (ch := self._peek()) is not None and ch.isdigit():
             m_str += self._advance()
 
         # Oniguruma: "{,n}" is "{0,n}" ("{,}" stays literal text).
@@ -1739,7 +1741,7 @@ class _Parser:
         if self._peek() == ",":
             self._advance()
             n_str = ""
-            while not self._at_end and self._peek().isdigit():
+            while (ch := self._peek()) is not None and ch.isdigit():
                 n_str += self._advance()
 
             if self._peek() == "}" and (m_str or n_str):
@@ -1769,6 +1771,7 @@ class _Parser:
         if not self._pcre_bounded_quantifier_at():
             return None
         match = _PCRE_BRACES.match(self.source, self.pos)
+        assert match is not None  # _pcre_bounded_quantifier_at
         m_str, comma, n_str = match.groups()
         m = int(m_str or "0")
         n = m if not comma else int(n_str) if n_str else MAXREPEAT
@@ -1825,7 +1828,7 @@ class _Parser:
             negate = True
             self._advance()
         operands: list[list] = [[]]  # the operands of "&&"
-        items = operands[0]
+        items: list = operands[0]
 
         # ``]`` immediately after ``[`` or ``[^`` is a literal.
         if self._peek() == "]" and not self._cc_quoted:
@@ -2165,7 +2168,7 @@ class _Parser:
             if ch == "c":
                 # Control character: "\cA" / "\ca" is 0x01, "\c?" is 0x7F,
                 # "\c:" is "z" (the upper case letter XOR 0x40).
-                if self._at_end or not 0x20 <= ord(self._peek()) <= 0x7E:
+                if (nxt := self._peek()) is None or not 0x20 <= ord(nxt) <= 0x7E:
                     raise self._error("bad escape \\c", esc_pos)
                 return ord(self._advance().upper()) ^ 0x40
             return None
@@ -2184,7 +2187,7 @@ class _Parser:
             # Control character: "\cA" / "\C-A" is 0x01, "\c?" is 0x7F.
             if ch == "C":
                 self._advance()
-            if self._at_end or not 0x20 < ord(self._peek()) < 0x7F:
+            if (nxt := self._peek()) is None or not 0x20 < ord(nxt) < 0x7F:
                 raise self._error(f"bad escape \\{ch}", esc_pos)
             c = self._advance()
             return 0x7F if c == "?" else ord(c) & 0x1F
@@ -2402,7 +2405,7 @@ class _Parser:
     def _octal_follows(self) -> bool:
         """True when an octal digit follows (``\\1``–``\\7`` start an octal
         escape only then; alone they would be back-references)."""
-        return not self._at_end and "0" <= self._peek() <= "7"
+        return (ch := self._peek()) is not None and "0" <= ch <= "7"
 
     def _punct_escape(self, ch: str, esc_pos: int) -> tuple:
         """An escaped character that has no special meaning.
@@ -2476,7 +2479,7 @@ class _Parser:
         """
         digits = first_digit
         for _ in range(2):
-            if not self._at_end and "0" <= self._peek() <= "7":
+            if (ch := self._peek()) is not None and "0" <= ch <= "7":
                 digits += self._advance()
             else:
                 break

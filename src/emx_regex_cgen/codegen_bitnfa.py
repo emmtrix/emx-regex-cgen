@@ -65,7 +65,7 @@ class _Reader:
 
     def globals(self) -> list[str]:
         """The class map (none for bytes)."""
-        if self.cmap is None:
+        if self.classes is None or self.cmap is None:  # both or neither
             return []
         from .codegen_codepoint import _class_legend, class_map_lines
 

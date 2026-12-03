@@ -14,7 +14,7 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "ruff"]
+dev = ["pytest", "pytest-xdist", "ruff", "ty==1.1.0"]
 
 [project.scripts]
 emx-regex-cgen = "emx_regex_cgen.cli:main"
@@ -31,6 +31,10 @@ target-version = "py310"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]
+
+[tool.ty.analysis]
+# Only the corpus regeneration scripts in tests/data import them.
+allowed-unresolved-imports = ["re2", "regex", "tokenizers", "tokenizers.**"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -61,9 +61,10 @@ def _char_width(items: list, ignorecase: bool, multi_folds: bool = True) -> int 
             width += w
         elif op is BRANCH:
             ws = {_char_width(b, ignorecase, multi_folds) for b in val[1]}
-            if len(ws) != 1 or None in ws:
+            w = ws.pop() if len(ws) == 1 else None
+            if w is None:
                 return None
-            width += ws.pop()
+            width += w
         elif op is REPEAT:
             lo, hi, sub, _ = val
             w = _char_width(sub, ignorecase, multi_folds)
@@ -377,9 +378,12 @@ def _hoisted_lookahead(negate: bool, items: list) -> list | None:
         return None if nodes is None else [(FLAGS, (add, delete, nodes))]
     if len(items) == 1 and items[0][0] is BRANCH:
         # "(?=A|B)" is "(?=A)|(?=B)", "(?!A|B)" is "(?!A)(?!B)".
-        parts = [_hoisted_lookahead(negate, branch) for branch in items[0][1][1]]
-        if any(part is None for part in parts):
-            return None
+        parts = []
+        for branch in items[0][1][1]:
+            part = _hoisted_lookahead(negate, branch)
+            if part is None:
+                return None
+            parts.append(part)
         return [node for part in parts for node in part] if negate else [(BRANCH, (None, parts))]
     count = 0
     while count < len(items) and _zero_width(items[count]):
@@ -418,9 +422,12 @@ def _negated_assertions(items: list) -> list | None:
             negated = [(FLAGS, (val[0], val[1], inner))]
         elif op is BRANCH:
             # Not A and not B.
-            parts = [_negated_assertions(branch) for branch in val[1]]
-            if any(part is None for part in parts):
-                return None
+            parts = []
+            for branch in val[1]:
+                part = _negated_assertions(branch)
+                if part is None:
+                    return None
+                parts.append(part)
             negated = [node for part in parts for node in part]
         else:
             return None

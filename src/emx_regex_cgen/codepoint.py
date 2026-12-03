@@ -658,7 +658,7 @@ def _width(max_val: int) -> int:
     return uint_type(max_val)[1] // 8
 
 
-def class_map(cdfa: CodepointDFA | CodepointScanDFA) -> ClassMap:
+def class_map(cdfa: CodepointDFA | CodepointScanDFA | ClassRuns) -> ClassMap:
     """The smallest table for the classes of *cdfa*: direct, two or three
     stages."""
     limit, default = cdfa.runs[-1]

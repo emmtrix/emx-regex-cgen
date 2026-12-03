@@ -9,6 +9,7 @@ Verifies that:
 
 from __future__ import annotations
 
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -242,7 +243,8 @@ def test_render_contains_main_when_present() -> None:
 
 def test_render_ends_with_newline() -> None:
     """render() output must end with a newline character."""
-    for kwargs in [{}, {"emit_main": True}, {"engine": "bitnfa"}]:
+    all_kwargs: list[dict[str, Any]] = [{}, {"emit_main": True}, {"engine": "bitnfa"}]
+    for kwargs in all_kwargs:
         result = generate("hello", **kwargs)
         assert result.render().endswith("\n"), f"render() does not end with newline for {kwargs}"
 
@@ -378,13 +380,13 @@ def test_dfa_state_limit_raises_dedicated_error() -> None:
 )
 def test_generate_rejects_invalid_options(option: str, value: str) -> None:
     with pytest.raises(ValueError, match=f"{option} must be one of"):
-        generate("hello", **{option: value})
+        generate("hello", **{option: value})  # ty: ignore[invalid-argument-type]
 
 
 @pytest.mark.parametrize("option", ["row_dedup", "comb_compression", "alphabet_compression"])
 def test_generate_c_code_rejects_invalid_modes(option: str) -> None:
     with pytest.raises(ValueError, match=f"{option} must be one of"):
-        generate_c_code(compile_regex("a"), **{option: "on"})
+        generate_c_code(compile_regex("a"), **{option: "on"})  # ty: ignore[invalid-argument-type]
 
 
 def test_unknown_flag_is_rejected() -> None:
@@ -426,4 +428,4 @@ def test_prefix_must_be_c_identifier(prefix: str) -> None:
 
 def test_pattern_must_be_str() -> None:
     with pytest.raises(TypeError, match="pattern must be a str"):
-        generate(b"a")  # type: ignore[arg-type]
+        generate(b"a")  # ty: ignore[invalid-argument-type]

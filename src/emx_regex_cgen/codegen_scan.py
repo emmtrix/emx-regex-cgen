@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from .c_util import (
     check_prefix,
     includes,
@@ -37,9 +39,9 @@ def _lookahead_function(
         tables = _transition_tables(n, la.transitions, prefix=name, **sizes)
         step = [f"        state = {tables.next_state(name, 's[pos]')};", "        pos++;"]
     else:
+        la_sizes: dict[str, Any] = {**sizes, "alphabet_compression": "no"}
         tables = _transition_tables(
-            n, la.transitions, prefix=name, **{**sizes, "alphabet_compression": "no"},
-            num_symbols=classes[1] + 1,
+            n, la.transitions, prefix=name, **la_sizes, num_symbols=classes[1] + 1
         )
         step = [
             f"        unsigned cls = {classes[0]}_next_class(s, len, &pos);",
@@ -80,6 +82,7 @@ def _lookahead_lines(
     nbytes = 0
     classes = None
     if cmap is not None:
+        assert num_classes is not None
         lines += _next_class_lines(cmap, num_classes, prefix)
         classes = (prefix, num_classes)
     for k in sorted({idx for las, _ in checks.values() for idx in las}):
@@ -207,19 +210,22 @@ def scan_tables(
 ) -> tuple[_Tables, int]:
     """The transition tables of scan DFA *dfa* (a byte DFA, or with its
     class map *cmap* a code-point DFA) and the bytes of all its tables."""
+    d = dfa if isinstance(dfa, dict) else dfa._asdict()
     if cmap is None:
         tables = _transition_tables(
-            dfa["num_states"],
-            dfa["transitions"],
+            d["num_states"],
+            d["transitions"],
             prefix=prefix,
             row_dedup=row_dedup,
             comb_compression=comb_compression,
             alphabet_compression=alphabet_compression,
             size_threshold=size_threshold,
         )
-        match_back, eoi_back, initial = dfa["match_back"], dfa["eoi_back"], dfa["initial"]
+        match_back, eoi_back, initial = d["match_back"], d["eoi_back"], d["initial"]
     else:
         from .codegen_codepoint import codepoint_tables
+
+        assert isinstance(dfa, CodepointScanDFA)
 
         tables = codepoint_tables(
             dfa,
@@ -234,27 +240,25 @@ def scan_tables(
             eoi_back = eoi_back + dfa.fail_back
     back_bits = uint_type(max(match_back + eoi_back))[1]
     nbytes = tables.nbytes + (len(match_back) + len(eoi_back)) * back_bits // 8
-    checks = (dfa.checks if cmap is not None else dfa.get("checks")) or {}
+    checks = d.get("checks") or {}
     if checks:
-        lookaheads = dfa.lookaheads if cmap is not None else dfa["lookaheads"]
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        class_la = cmap is not None and dfa.class_lookaheads
+        class_la = cmap is not None and d["class_lookaheads"]
         nbytes += _lookahead_lines(
-            checks, lookaheads, prefix, sizes,
-            *((cmap, dfa.num_classes) if class_la else ()),
+            checks, d["lookaheads"], prefix, sizes,
+            *((cmap, d["num_classes"]) if class_la else ()),
         )[1]
         # The next[] arrays of <prefix>_resolve (one look-ahead: a ternary).
         state_bits = uint_type(len(match_back) - 1)[1]
         nbytes += sum(len(t) for las, t in checks.values() if len(las) > 1) * state_bits // 8
-    search_start = dfa.search_start if cmap is not None else dfa.get("search_start", False)
+    search_start = d.get("search_start", False)
     parts, all_bits = _start_tables(initial, search_start)
     state_bits = uint_type(len(match_back) - 1)[1]
     if all_bits:
-        prev_classes = dfa.prev_classes if cmap is not None else dfa["prev_classes"]
         sizes = dict(row_dedup=row_dedup, comb_compression=comb_compression,
                      alphabet_compression=alphabet_compression, size_threshold=size_threshold)
-        nbytes += _prev_mask_lines(prev_classes, all_bits, prefix, sizes)[1]
+        nbytes += _prev_mask_lines(d["prev_classes"], all_bits, prefix, sizes)[1]
     for by_prev, by_mask, bits in parts:
         if bits:
             nbytes += len(by_mask) * state_bits // 8
@@ -306,12 +310,13 @@ def generate_scan_c_code(
     if cmap is not None:
         from .codegen_codepoint import _class_legend, class_map_lines
 
+        assert isinstance(dfa, CodepointScanDFA)
         lines = _class_legend(dfa) + class_map_lines(cmap, dfa.num_classes, prefix)
         if dfa.class_lookaheads:
             class_la = (cmap, dfa.num_classes)
-        dfa = dfa._asdict()
     else:
         lines = []
+    dfa = dfa if isinstance(dfa, dict) else dfa._asdict()
     n = dfa["num_states"]
     state_t = tables.state_t
     lines += tables.lines

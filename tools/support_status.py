@@ -284,11 +284,12 @@ def check_fullmatch(job: tuple[list[dict], dict]) -> list[str]:
                     [str(exe)], input=stdin, capture_output=True, check=True, timeout=60
                 ).stdout.decode()
             except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
-                out = None
+                out = ""
                 for k in batch:
                     alone(k)
+                batch = []
             pos = 0
-            for k in batch if out is not None else ():
+            for k in batch:
                 i, label = entries[k][0], entries[k][1]
                 subjects = cases[i]["subjects"]
                 got = out[pos:pos + len(subjects)]
@@ -345,7 +346,8 @@ def check_scan(case: dict) -> str:
                     return f"timeout (unit {unit})"
                 except subprocess.CalledProcessError as exc:
                     return f"crash: exit status {exc.returncode} (unit {unit})"
-                matches = [tuple(map(int, line.split())) for line in out.decode().splitlines()]
+                pairs = (line.split() for line in out.decode().splitlines())
+                matches = [(int(start), int(end)) for start, end in pairs]
                 if _pieces(matches, len(data)) != [tuple(p) for p in subject["pieces"]]:
                     bad += 1
             if bad:

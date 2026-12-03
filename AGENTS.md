@@ -103,7 +103,8 @@ included), and with `--speed` the ns per input byte of N of them (gcc).  Run it 
 ## Coding Conventions
 
 - Python ≥ 3.10, type hints where practical.
-- Use `ruff` for linting (`ruff check src/ tests/ tools/`).
+- Use `ruff` for linting (`ruff check src/ tests/ tools/`) and `ty` for type
+  checking (`ty check src/ tests/ tools/`).
 - Follow existing code style – no trailing whitespace, 100-char line limit.
 
 ## Testing
@@ -195,7 +196,8 @@ report, `tests/data/support_status.md`, fed by the test providers above:
    `tokenizers` library, see `tests/test_oniguruma.py`; for
    `syntax="pcre"` PCRE2, see `tests/test_pcre.py`) and, for new
    syntax, a golden file.
-4. Run `pytest -n auto -q` and `ruff check src/ tests/ tools/`.
+4. Run `pytest -n auto -q`, `ruff check src/ tests/ tools/` and
+   `ty check src/ tests/ tools/`.
 5. Regenerate `tests/data/support_status.md` and check its diff (see
    [Test first: support status](#test-first-support-status), step 4).
 
@@ -206,5 +208,6 @@ report, `tests/data/support_status.md`, fed by the test providers above:
 | Install (dev) | `pip install -e ".[dev]"` |
 | Run tests | `pytest -n auto -q` |
 | Lint | `ruff check src/ tests/ tools/` |
+| Type check | `ty check src/ tests/ tools/` |
 | Support report | `python tools/support_status.py` |
 | Generate C | `emx-regex-cgen 'a[bc]+d' --emit-main -o out.c` |
