@@ -1222,13 +1222,18 @@ class NFABuilder:
                 return list(_onig_word(self.unicode_version))
         return _set_to_intervals(_category_bytes(cat))
 
-    def _class_intervals(self, items: list, fold: bool | None = None) -> list[tuple[int, int]]:
+    def _class_intervals(
+        self, items: list, fold: bool | None = None, ascii_fold: bool = False
+    ) -> list[tuple[int, int]]:
         """Resolve a UTF-8 mode ``IN`` item list to sorted code-point intervals.
 
         Follows re2: with case folding, every item is folded first; negated
         items (``\\P{..}``, ``\\D``, ``\\W``, ``\\S``) and the class itself are
         complemented after folding.  Oniguruma (:attr:`onig_fold`) complements
         a negated item before folding it.  Surrogates are never included.
+        PCRE (:attr:`pcre_props`, and *ascii_fold* for its POSIX classes) folds
+        ``\\d`` / ``\\s`` / ``\\w`` within ASCII only: ``(?i)\\w`` does not
+        match U+212A (Kelvin sign) or U+017F (long s).
         """
         if fold is None:
             fold = self.case_insensitive
@@ -1260,7 +1265,7 @@ class NFABuilder:
             elif op == IN:
                 if not self.onig_fold:
                     # Nested class (POSIX [:name:]); folds and negates itself.
-                    acc.extend(self._class_intervals(value))
+                    acc.extend(self._class_intervals(value, ascii_fold=self.pcre_props))
                     continue
                 # Oniguruma folds the whole class once: a nested class
                 # ("[a[^x]]", "&&") is resolved unfolded, then folded here.
@@ -1271,7 +1276,9 @@ class NFABuilder:
             if item_negate and self.onig_fold:
                 ivs = _complement(ivs)
                 item_negate = False
-            if fold:
+            if fold and (ascii_fold or self.pcre_props and op == CATEGORY):
+                ivs = _normalize(ivs + _clip(_fold_intervals(ivs, self.unicode_version), 0, 0x7F))
+            elif fold:
                 ivs = _fold_intervals(ivs, self.unicode_version)
                 if self.onig_fold:
                     ivs = _add_same_folds(ivs, self.unicode_version)
