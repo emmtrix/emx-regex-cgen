@@ -213,6 +213,11 @@ CASES = [
     # Callouts (?C), (?Cn), (?C"text") match the empty string.
     ("a(?C)b(?C255)c", "", "abc", True),
     ("a(?C\"x)y\")b(?C'p''q')c(?C{z{})d", "", "abcd", True),
+    # Named groups (?'name'...); branch reset (?|...) numbers the captures
+    # of each alternative from the same number on.
+    ("(?'abc'\\w+):x", "", "ab:x", True),
+    ("(?|(a)|(b)(c))d", "", "bcd", True),
+    ("(?|(?'a'x)|(?'a'y))+", "", "xy", True),
 ]
 
 
@@ -293,6 +298,10 @@ def test_unicode_classes(tmp_path) -> None:
         ("a(?Cx)", "missing \\) after \\(\\?C"),
         ("a(?C" + chr(0xB2) + ")", "missing \\) after \\(\\?C"),
         ("a(?C" + chr(0x661) + ")", "missing \\) after \\(\\?C"),
+        ("(?'1a'x)", "must start with a non-digit"),
+        ("(?'a'x", "missing \\), unterminated subpattern"),
+        ("(?|a", "missing \\), unterminated subpattern"),
+        ("(?|(?'a'x)|(?'b'y))", "different names for subpatterns of the same number"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

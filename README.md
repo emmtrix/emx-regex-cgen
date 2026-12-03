@@ -520,6 +520,13 @@ starts from the re2 syntax and differs in:
   group matches the empty string) and for alternatives of these, the
   first that matches (`(?>A|B)` is `(?>A)|(?!A)(?>B)`: `(?>a+|b+)`).
   Others (`(?>.*a)`, `(?>a+b)`) raise `PatternError`.
+- **Groups** — `(?'name'…)` is a named group like `(?<name>…)`; a
+  name starts with a non-digit, and groups of one number have one name
+  (other groups may always share a name, as with PCRE2's `DUPNAMES` or
+  `(?J)`: it does not change what matches).  In a
+  branch reset `(?|A|B)` the captures of each alternative are numbered
+  from the same number on
+  ([syntax\_pcre\_groups.c](tests/golden/syntax_pcre_groups.c)).
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
   (a `\` escapes nothing there); a quantifier after it repeats the item
   before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to

@@ -79,6 +79,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("syntax_pcre_atomic.c",   r"(?>a+|ab)c",            {"syntax": "pcre"}),
     ("syntax_pcre_escapes.c",  r"\R\N[\Qa-\E\b]\Z",   {"syntax": "pcre"}),
     ("syntax_pcre_comment.c",  r"a(?#note)+(?C1)b",      {"syntax": "pcre"}),
+    ("syntax_pcre_groups.c",   r"(?|(a)|bc)(?'n'd)",     {"syntax": "pcre"}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),
     ("char_class_bitnfa.c",           r"[a-z0-9_]+",            {"engine": "bitnfa"}),
