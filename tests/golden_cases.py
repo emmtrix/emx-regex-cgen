@@ -73,6 +73,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("syntax_atomic.c",        r"(?>[0-9]*)x|(?>ab|cd)", {"syntax": "oniguruma"}),
     ("syntax_backref.c",       r"([.!?])\1*",            {"syntax": "oniguruma"}),
     ("syntax_pcre.c",          r"\h{,2}\S$",             {"syntax": "pcre"}),
+    ("syntax_possessive.c",    r"\d++[^x]{1,3}+",        {"syntax": "pcre"}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),
     ("char_class_bitnfa.c",           r"[a-z0-9_]+",            {"engine": "bitnfa"}),

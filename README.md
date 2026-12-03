@@ -491,8 +491,15 @@ starts from the re2 syntax and differs in:
   `unicode_classes` `\s` is White_Space.  A range cannot start or end
   at a class escape (`[\d-z]` raises `PatternError`).
 - **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the
-  (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive quantifiers
-  (`a++`) raise `PatternError`.
+  (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive
+  quantifiers (`*+`, `++`, `?+`, `{n,m}+`) never give back what they
+  matched ([syntax\_possessive.c](tests/golden/syntax_possessive.c)); they
+  are supported when all matches of the repeated item have one length
+  (`\d++`, `(?:ab|ba)*+`; a fixed count `x{n}+` and an empty-width item
+  are plain repeats), as a greedy repeat followed by a negative
+  look-ahead (`x*+` is `x*(?!x)`, `x{1,3}+` is `(?:x{3}|x{1,2}(?!x))`).
+  Others (`(a|bc)++`), and a start anchor or `\b` inside the repeat,
+  raise `PatternError`.
 - **Flag `x`** — extended mode, as inline `(?x)`: white space
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between
@@ -573,7 +580,7 @@ match is decided.
 | `--max-dfa-states N` | DFA state limit (default 10000); beyond it the DFA is built over code-point classes, then `auto` falls back to bitnfa | [max\_dfa\_states.c](tests/golden/max_dfa_states.c) · [code-point classes](tests/golden/unit_codepoint_classes.c) |
 | `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [code-point classes](tests/golden/scan_codepoint_classes.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) · [atomic group](tests/golden/syntax_atomic.c) · [back-reference](tests/golden/syntax_backref.c) |
-| `--syntax pcre` | Read the pattern as PCRE2 does in UTF mode | [syntax\_pcre.c](tests/golden/syntax_pcre.c) |
+| `--syntax pcre` | Read the pattern as PCRE2 does in UTF mode | [syntax\_pcre.c](tests/golden/syntax_pcre.c) · [syntax\_possessive.c](tests/golden/syntax_possessive.c) |
 
 ### Bit-NFA Variants
 
