@@ -516,7 +516,7 @@ starts from the re2 syntax and differs in:
   property is case-folded (`(?i)\p{Greek}` does not match U+00B5).
   PCRE2's own `Xan` (letter or number), `Xsp` / `Xps` (`Z`, `\t`–`\r`,
   U+0085, U+180E), `Xwd` (`Xan`, `Mn`, `Pc`) and `Xuc` (`$`, `@`, `` ` ``,
-  U+00A0 on) are supported.  Other properties (binary, `Bidi_Class`, …)
+  U+00A0 on, no surrogates) are supported.  Other properties (binary, `Bidi_Class`, …)
   raise `PatternError`.
 
 ### Scan mode

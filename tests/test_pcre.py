@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from emx_regex_cgen import PatternError, generate
+from emx_regex_cgen.unicode_data import resolve_property
 from tests._support import build_matcher, run_matcher
 from tests.test_scan import _build, _matches
 
@@ -204,6 +205,11 @@ def test_pattern_errors(pattern: str, message: str) -> None:
 def test_option_errors() -> None:
     with pytest.raises(ValueError, match="syntax 'pcre' requires encoding='utf8'"):
         generate("a", syntax="pcre", encoding="bytes")
+
+
+def test_unknown_pcre_special() -> None:
+    with pytest.raises(ValueError, match="unknown Unicode property name"):
+        resolve_property("pcre=Foo", "16.0.0")
 
 
 @pytest.mark.parametrize(

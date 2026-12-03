@@ -209,12 +209,16 @@ _PCRE_SPECIALS: dict[str, tuple[tuple[str, ...], tuple[tuple[int, int], ...]]] =
     "Xps": (("Z",), _PCRE_SPACE_EXTRA),  # POSIX space
     "Xsp": (("Z",), _PCRE_SPACE_EXTRA),  # Perl space
     "Xwd": (("L", "N", "Mn", "Pc"), ()),  # word character
-    # A universal character name of C++: "$", "@", "`" and U+00A0 on.
-    "Xuc": ((), ((0x24, 0x24), (0x40, 0x40), (0x60, 0x60), (0xA0, 0x10FFFF))),
+    # A universal character name of C++: "$", "@", "`" and U+00A0 on,
+    # without the surrogates.
+    "Xuc": ((), ((0x24, 0x24), (0x40, 0x40), (0x60, 0x60), (0xA0, 0xD7FF), (0xE000, 0x10FFFF))),
 }
 
 
+@_lru_cache(maxsize=None)
 def _pcre_special(name: str, version: str) -> tuple[tuple[int, int], ...]:
+    if name not in _PCRE_SPECIALS:
+        raise ValueError(f"unknown Unicode property name: pcre={name!r}")
     cats, extra = _PCRE_SPECIALS[name]
     ranges = [r for cat in cats for r in _category_ranges(cat, version)]
     return _merge([*ranges, *extra])
