@@ -420,6 +420,8 @@ def _pcre_class(ch: str, unicode_classes: bool) -> tuple | None:
 # PCRE's quantifier "{m}", "{m,}", "{m,n}" or "{,n}": blanks around the
 # numbers are allowed.
 _PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\}")
+# The start of PCRE's "\N{U+hh}" (blanks allowed inside the braces).
+_PCRE_CODE_POINT = _re.compile(r"\{[ \t]*U\+")
 
 
 class _Parser:
@@ -644,6 +646,7 @@ class _Parser:
             return node
         if self._pcre and (
             self.source[atom_pos] in "^$"
+            or self.source.startswith("\\Z", atom_pos)
             or (isinstance(atom_result, tuple) and atom_result[0] is AT)
         ):
             # PCRE repeats a look-around but no other assertion ("$*").
@@ -1438,10 +1441,10 @@ class _Parser:
             simple["e"] = 27
         if ch in simple:
             return simple[ch]
-        if self._pcre and ch == "N" and self.source.startswith("{U+", self.pos):
+        if self._pcre and ch == "N" and (start := _PCRE_CODE_POINT.match(self.source, self.pos)):
             # "\N{U+hh}": a code point (a bare "\N" is "[^\n]").
             end = self.source.find("}", self.pos)
-            digits = self.source[self.pos + 3 : end] if end >= 0 else ""
+            digits = self.source[start.end() : end].rstrip(" \t") if end >= 0 else ""
             if not _is_hex(digits) or not self._code_point_ok(int(digits, 16)):
                 raise self._error(f"bad escape \\N{{U+{digits}}}", esc_pos)
             self.pos = end + 1
@@ -1591,7 +1594,7 @@ class _Parser:
                 return (AT, AT_SEARCH_START)
             if ch == "Z":
                 return _pcre_end()
-            if ch == "N" and not self.source.startswith("{U+", self.pos):
+            if ch == "N" and not _PCRE_CODE_POINT.match(self.source, self.pos):
                 if self._peek() == "{" and not self._pcre_bounded_quantifier_at():
                     # "\N{name}": PCRE2 knows no character names.
                     raise self._error("bad escape \\N{...} (only \\N{U+hh})", esc_pos)
@@ -1707,7 +1710,7 @@ class _Parser:
 
     def _braced_number(self, base: int, esc_ch: str, esc_pos: int) -> int:
         r"""Parse the ``{N}`` of ``\x{N}`` (hex) or ``\o{N}`` (octal); PCRE
-        allows spaces around N."""
+        allows blanks around N."""
         self._advance()  # consume '{'
         start = self.pos
         while not self._at_end and self._peek() != "}":
@@ -1717,7 +1720,7 @@ class _Parser:
         digits = self.source[start : self.pos]
         self._advance()
         if self._pcre:
-            digits = digits.strip(" ")
+            digits = digits.strip(" \t")
         valid = _is_hex(digits) if base == 16 else bool(digits) and set(digits) <= set("01234567")
         if not valid or not self._code_point_ok(int(digits, base)):
             raise self._error(f"bad escape \\{esc_ch}{{{digits}}}", esc_pos)

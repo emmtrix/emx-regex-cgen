@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1758 | 3457 | 50.8 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1759 | 3457 | 50.8 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1699)
+### Not supported (1698)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -103,7 +103,6 @@ lists each one.
 | `error: unknown extension ?+` | 2 | `xy(?+1)(abc)`, `^(?+1)(?<a>x\|y){0}z` |
 | `error: bad character class range` | 1 | `[\d-   ]` |
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
-| `error: bad escape \N{...} (only \N{U+hh})` | 1 | `\N{ U+1234 }` |
 | `error: bad escape \U` | 1 | `^a\U0041z` |
 | `error: bad escape \X at position 2 (line 1, column 3)` | 1 | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
 | `error: missing >, unterminated name` | 1 | `(?<*(.)..\|(.)...)(\1\|\2)` |

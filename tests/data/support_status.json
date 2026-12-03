@@ -1367,7 +1367,6 @@
     ["(?<=Ã¡(b?c){3}d)X", "error: look-behind is not supported"],
     ["(?<=Ã¡(b?c){0}d)X", "error: look-behind is not supported"],
     ["(?<=Ã¡?(b?c){0}d)X.", "error: look-behind is not supported"],
-    ["\\N{ U+1234 }", "error: bad escape \\N{...} (only \\N{U+hh})"],
     ["(?[\\p{L} - \\p{Lu}])", "error: unknown extension ?["],
     ["(?[\\p{L} & \\p{Lu}])", "error: unknown extension ?["],
     ["(?[[\\p{Lu}z] ^ [\\p{Ll}G]])", "error: unknown extension ?["],

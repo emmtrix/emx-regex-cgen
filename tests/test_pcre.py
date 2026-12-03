@@ -171,6 +171,7 @@ CASES = [
     ("\\xBz", "", "\x0bz", True),
     ("\\x{ 41 }", "", "A", True),
     ("\\N{U+41}+", "", "AA", True),
+    ("\\N{ U+41\t}\\x{\t42 }", "", "AB", True),
     ("[\\N{U+41}-Z]", "", "Q", True),
     ("\\" + chr(0xE9), "", chr(0xE9), True),
     # \N is any character but "\n", whatever the flags; \N{2} repeats it.
@@ -269,6 +270,8 @@ def test_unicode_classes(tmp_path) -> None:
         ("\\N{U+D800}", "bad escape"),
         ("\\o{8}", "bad escape"),
         ("\\E+", "nothing to repeat"),
+        ("a\\Z+", "quantifier does not follow a repeatable item"),
+        ("\\N{U+ 41}", "bad escape"),
         ("[a\\Q]", "unterminated character set"),
         ("[a-\\Q-\\E]", "bad character class range"),
     ],
