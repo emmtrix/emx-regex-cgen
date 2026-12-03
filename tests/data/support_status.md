@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2663 | 3457 | 77.0 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2667 | 3457 | 77.1 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,7 +32,7 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (794)
+### Not supported (790)
 
 | Reason | Count | Patterns |
 |---|---:|---|
@@ -69,14 +69,11 @@ lists each one.
 | `error: group (*script_run:...) is not supported` | 2 | `^(*script_run:.{4})` |
 | `error: verb (*NOTEMPTY) is not supported` | 2 | `(*NOTEMPTY)a*?b*?` |
 | `error: verb (*NOTEMPTY_ATSTART) is not supported` | 2 | `(*NOTEMPTY_ATSTART)a*?b*?` |
-| `mismatch: 1 of 1 subjects differ` | 2 | `<(?:[a b])>`, `^a\x1z` |
 | `ValueError: look-behind or word boundary after an unknown character` | 1 | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
-| `error: bad character class range` | 1 | `[\d-   ]` |
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
 | `error: bad escape \U` | 1 | `^a\U0041z` |
 | `error: conditional group is not supported of a group in an atomic group, a possessive repeat or a look-around at positio…` | 1 | `(?(DEFINE)(?<m> 1? (?=(?<cond>2)?) 1 2 (?('cond')\|3)))<U+000A>    \…` |
 | `error: conditional group is not supported of a group in an atomic group, a possessive repeat or a look-around at positio…` | 1 | `^(?: <U+000A>(?: A\| (1? (?=(?<cond>2)?) (1) 2 (?('cond')\|3)) )<U+000A>(Z)<U+000A>…` |
-| `error: flag xx is not supported` | 1 | `<(?xxx:[a b])>` |
 | `error: group (*asr:...) is not supported` | 1 | `^(*asr:.*)` |
 | `error: group (*atomic_script_run:...) is not supported` | 1 | `^(*atomic_script_run:.{4}\|..)` |
 | `error: group (*non_atomic_positive_lookahead:...) is not supported` | 1 | `(*non_atomic_positive_lookahead:ab)` |
@@ -87,7 +84,7 @@ lists each one.
 | `error: unknown extension ?*` | 1 | `\A(?*.*\b(\w++))(?>.*?\b\1\b){3}` |
 | `error: verb (*ACCEPT) is not supported at position 17 (line 2, column 13)` | 1 | `^(?:<U+000A>(?:A\| (?:B\|B(*ACCEPT)) (?<=(.)) D)<U+000A>(Z)<U+000A>)+$` |
 | `error: verb (*TURKISH_CASING) is not supported` | 1 | `(*TURKISH_CASING)(.) \1` |
-| `mismatch: 1 of 4 subjects differ` | 1 | `[[:digit:]-   ]` |
+| `mismatch: 1 of 1 subjects differ` | 1 | `^a\x1z` |
 
 ## HF full match
 
