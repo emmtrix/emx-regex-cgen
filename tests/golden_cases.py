@@ -89,6 +89,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("syntax_pcre_conditional.c", r"(?(?=\d)\d+|[a-z])", {"syntax": "pcre"}),
     ("syntax_pcre_subroutine.c", r"(?(DEFINE)(?<h>[0-9a-f]{2}))#(?&h)(?i)(?1)", {"syntax": "pcre"}),
     ("syntax_pcre_ucp.c",      r"(*UCP)\s(?a)\d",       {"syntax": "pcre"}),
+    ("syntax_pcre_grapheme.c", r"\X",                   {"syntax": "pcre"}),
     # --- regex features (bitnfa) ---
     ("literal_bitnfa.c",              r"hello",                 {"engine": "bitnfa"}),
     ("char_class_bitnfa.c",           r"[a-z0-9_]+",            {"engine": "bitnfa"}),

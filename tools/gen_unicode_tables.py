@@ -12,8 +12,8 @@ It downloads ``UnicodeData.txt``, ``Scripts.txt``, ``ScriptExtensions.txt``,
 unicode.org (kept in ``--cache`` if given), and for the binary properties
 and Bidi_Class of the PCRE syntax's version (:data:`PROPERTY_VERSION`)
 ``PropertyAliases.txt``, ``PropList.txt``, ``DerivedCoreProperties.txt``,
-``emoji/emoji-data.txt``, ``BidiMirroring.txt`` and
-``extracted/DerivedBidiClass.txt``.
+``emoji/emoji-data.txt``, ``BidiMirroring.txt``,
+``extracted/DerivedBidiClass.txt`` and ``auxiliary/GraphemeBreakProperty.txt``.
 """
 
 from __future__ import annotations
@@ -221,7 +221,22 @@ def property_tables(version: str, pva: str, cache: Path | None) -> list[str]:
     for value, ranges in bidi_classes(text, long_short).items():
         out += emit_string(f'"{value}"', ranges_text(ranges), "            ")
     out.append("        },")
+    out.append('        "grapheme_breaks": {')
+    text = fetch(version, "auxiliary/GraphemeBreakProperty.txt", cache)
+    for value, ranges in grapheme_breaks(text).items():
+        out += emit_string(f'"{value}"', ranges_text(ranges), "            ")
+    out.append("        },")
     return out
+
+
+def grapheme_breaks(text: str) -> dict[str, list[tuple[int, int]]]:
+    """Grapheme_Cluster_Break value → ranges (``GraphemeBreakProperty.txt``;
+    code points not listed are ``Other``, which is left out)."""
+    out: dict[str, list[tuple[int, int]]] = {}
+    for rng, value, *_ in data_lines(text):
+        lo, _, hi = rng.partition("..")
+        out.setdefault(value, []).append((int(lo, 16), int(hi or lo, 16)))
+    return merge_ranges(out)
 
 
 def wrap(items: list[str], indent: str) -> list[str]:
@@ -272,6 +287,8 @@ def main() -> None:
         '* ``"binary_aliases"``: ``"<alias>:<name>"`` (``PropertyAliases.txt``).',
         '* ``"bidi_classes"``: Bidi_Class short value → ranges',
         "  (``extracted/DerivedBidiClass.txt``, with its defaults).",
+        '* ``"grapheme_breaks"``: Grapheme_Cluster_Break value → ranges',
+        "  (``auxiliary/GraphemeBreakProperty.txt``; ``Other`` left out).",
         '"""',
         "",
         "TABLES: dict[str, dict] = {",

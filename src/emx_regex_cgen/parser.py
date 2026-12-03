@@ -186,6 +186,9 @@ LOOKBEHIND = _Const("LOOKBEHIND")
 # (BACKREF, (n, position)): Oniguruma's back-reference \n, only between
 # _escape() and _resolve_backrefs(), which replaces it.
 BACKREF = _Const("BACKREF")
+# (GRAPHEME, None): PCRE's ``\X``, an extended grapheme cluster; the
+# compiler marks it (NFABuilder._mark_graphemes).
+GRAPHEME = _Const("GRAPHEME")
 # A possessive quantifier, only between _quantifier() and _piece().
 _POSSESSIVE = _Const("POSSESSIVE")
 # (FOLD_SEQUENCES, None) in an ``IN`` list: under (?i) the class also
@@ -310,6 +313,23 @@ def _char_width(items: list, ignorecase: bool, multi_folds: bool = True) -> int 
         else:  # BYTE: a part of a character
             return None
     return width
+
+
+def _one_end(items: list) -> bool:
+    """Whether every match of *items* from one position ends at one place:
+    they have one length, or are PCRE's ``\\X`` (one cluster, no less)
+    and fixed repeats of such items."""
+    if _char_width(items, False, multi_folds=False) is not None:
+        return True
+    for op, val in items:
+        if op is GRAPHEME or _char_width([(op, val)], False, multi_folds=False) is not None:
+            continue
+        if op is FLAGS and _one_end(val[2]):
+            continue
+        if op is REPEAT and val[0] == val[1] and _one_end(val[2]):
+            continue
+        return False
+    return True
 
 
 _BACKREF_UNSUPPORTED = (
@@ -961,15 +981,16 @@ class _Parser:
     def _possessive(self, lo: int, hi: int, body: list, pos: int) -> list:
         """PCRE's possessive repeat ``X{lo,hi}+`` of *body* X.
 
-        Supported when all matches of X have the same number of characters:
-        then every iteration ends at the same place, so the repeat takes all
+        Supported when all matches of X from one position end at one place
+        (:func:`_one_end`: one length, or ``\\X``): then every iteration
+        ends at the same place, so the repeat takes all
         it can and then no X follows: ``X*+`` is ``X*(?!X)``, ``X{lo,hi}+``
         is ``X{hi}`` or fewer and then no X.  A fixed count, or an X that
         matches the empty string only, gives nothing back to take: there
         the repeat is a greedy one.
         """
         width = _char_width(body, False, multi_folds=False)
-        if width is None:
+        if not _one_end(body):
             raise self._error(
                 "possessive quantifier is only supported of a group whose matches "
                 "have one length",
@@ -982,7 +1003,12 @@ class _Parser:
                 "start anchor or word boundary inside a possessive repeat is not supported",
                 pos,
             )
-        not_x = (LOOKAHEAD, (True, body))
+        one = body
+        while len(one) == 1 and one[0][0] is FLAGS:
+            one = one[0][1][2]
+        # \X matches where any character follows (no look-behind inside).
+        not_x = (LOOKAHEAD, (True, [(FLAGS, (DOTALL, 0, [(ANY, None)]))]
+                             if one == [(GRAPHEME, None)] else body))
         if hi == MAXREPEAT:
             return [(REPEAT, (lo, hi, body, False)), not_x]
         return [(BRANCH, (None, [
@@ -1275,7 +1301,8 @@ class _Parser:
         needs no backtracking control (PCRE2 has no folds to several
         characters):
 
-        * all matches of X have one length: ``(?:X)``;
+        * all matches of X have one length, or end at one place
+          (:func:`_one_end`): ``(?:X)``;
         * a greedy repeat of a group of one length: the possessive repeat
           (:meth:`_possessive`);
         * a lazy repeat of a group of one length, or with minimum 0: its
@@ -1302,10 +1329,7 @@ class _Parser:
     def _first_match(self, items: list, pos: int) -> list | None:
         """The first match of *items* as :meth:`_pcre_atomic` lowers it,
         or None."""
-        def fixed(sub: list) -> bool:
-            return _char_width(sub, False, multi_folds=False) is not None
-
-        if fixed(items):
+        if _one_end(items):
             return items
         one, flags = items, []
         while len(one) == 1 and one[0][0] is FLAGS and id(one[0]) not in self._first_nodes:
@@ -1319,9 +1343,7 @@ class _Parser:
         return result
 
     def _first_match_one(self, one: list, pos: int) -> list | None:
-        def fixed(sub: list) -> bool:
-            return _char_width(sub, False, multi_folds=False) is not None
-
+        fixed = _one_end
         if len(one) != 1:
             return None
         op, val = one[0]
@@ -2174,6 +2196,8 @@ class _Parser:
             return (IN, [*([(NEGATE, None)] if negate else []), (UNICODE_PROPERTY, (name, False))])
         if self._pcre and (cls := _pcre_class(ch, self._unicode_classes)) is not None:
             return cls
+        if self._pcre and ch == "X":
+            return (GRAPHEME, None)
         if ch == "d":
             return (IN, [(CATEGORY, CATEGORY_DIGIT)])
         if ch == "D":

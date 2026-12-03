@@ -513,15 +513,17 @@ starts from the re2 syntax and differs in:
   quantifiers (`*+`, `++`, `?+`, `{n,m}+`) never give back what they
   matched ([syntax\_possessive.c](tests/golden/syntax_possessive.c)); they
   are supported when all matches of the repeated item have one length
-  (`\d++`, `(?:ab|ba)*+`; a fixed count `x{n}+` and an empty-width item
-  are plain repeats), as a greedy repeat followed by a negative
+  or, as `\X`, end at one place (`\d++`, `(?:ab|ba)*+`, `\X*+`; a
+  fixed count `x{n}+` and an empty-width item are plain repeats), as a
+  greedy repeat followed by a negative
   look-ahead (`x*+` is `x*(?!x)`, `x{1,3}+` is `(?:x{3}|x{1,2}(?!x))`).
   Others (`(a|bc)++`), and a start anchor or `\b` inside the repeat,
   raise `PatternError`.
 - **Atomic groups** — `(?>X)` keeps the first match of *X*
   ([syntax\_pcre\_atomic.c](tests/golden/syntax_pcre_atomic.c)).  It is
-  supported when all matches of *X* have one length (`(?:X)`), for a
-  greedy repeat of such a group (the possessive repeat: `(?>x+)` is
+  supported when all matches of *X* have one length or end at one place
+  (`(?:X)`: `(?>\X{2})`), for a greedy repeat of such a group (the
+  possessive repeat: `(?>x+)` is
   `x++`), for a lazy one (`(?>x{2,5}?)` is `x{2}`; with minimum 0 any
   group matches the empty string) and for alternatives of these, the
   first that matches (`(?>A|B)` is `(?>A)|(?!A)(?>B)`: `(?>a+|b+)`).
@@ -562,6 +564,19 @@ starts from the re2 syntax and differs in:
   Other bodies (`(?<=a+)`, `(?<=a(?=b))`, `(?<=a$)`) raise
   `PatternError`; a search (`scan=True`) or a look-ahead with such a
   look-behind raises `ValueError`.
+- **Grapheme clusters** — `\X` matches one extended grapheme cluster as
+  PCRE2 10.46 splits it (Unicode 16.0 Grapheme_Cluster_Break, without
+  rule GB9c), never a shorter one: `e\u0301`, `\r\n`, a Hangul syllable
+  of jamo, `👨\u200d👩`.  Regional indicators pair from the start of a
+  run of them, counting those before the `\X`.  A greedy repeat (`\X*`,
+  `\X{2,4}`) backs up as PCRE2 does: to where its table breaks between
+  two characters, not to the cluster ends (`\X*(.)` does not match three
+  regional indicators); possessive repeats (`\X*+`) and `(?>\X{2})`
+  are supported.  When a character before the `\X` may be a regional
+  indicator (`.\X`), the matcher counts them: as for a long look-behind,
+  this needs a whole match outside look-aheads (else `ValueError`) and
+  is too large for the bit-NFA engine
+  ([syntax\_pcre\_grapheme.c](tests/golden/syntax_pcre_grapheme.c)).
 - **Verbs** — `(*FAIL)` / `(*F)` never match, `(*MARK:name)` / `(*:name)`
   match the empty string; neither can be repeated.  At the start, the
   options that do not change what matches are skipped: `(*UTF)`,
