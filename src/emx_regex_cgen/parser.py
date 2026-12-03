@@ -472,6 +472,14 @@ def _lookbehind_sequences(items: list) -> list[list[tuple]] | None:
     a start anchor (``^``, ``\\A``); ``None`` when the body is not such a
     bounded set (``a+``, a nested assertion, too many alternatives).
     ``ab?c`` becomes ``abc`` and ``ac``."""
+    def length(seq: list[tuple]) -> int:
+        return sum(n[0] is not AT and n != _NOT_AT_END for n in seq)
+
+    def bounded(seqs: list[list[tuple]]) -> bool:
+        return len(seqs) <= _MAX_LOOKBEHIND_ALTERNATIVES and all(
+            length(seq) <= _MAX_LOOKBEHIND_LENGTH for seq in seqs
+        )
+
     def expand(seq: list) -> list[list[tuple]] | None:
         out: list[list[tuple]] = [[]]
         for node in seq:
@@ -479,7 +487,7 @@ def _lookbehind_sequences(items: list) -> list[list[tuple]] | None:
             if alts is None:
                 return None
             out = [a + b for a in out for b in alts]
-            if len(out) > _MAX_LOOKBEHIND_ALTERNATIVES:
+            if not bounded(out):
                 return None
         return out
 
@@ -495,7 +503,8 @@ def _lookbehind_sequences(items: list) -> list[list[tuple]] | None:
             add, delete, body = val
             alts = expand(body)
             return None if alts is None else [
-                [n if n[0] is AT else (FLAGS, (add, delete, [n])) for n in alt] for alt in alts
+                [n if n[0] is AT or n == _NOT_AT_END else (FLAGS, (add, delete, [n])) for n in alt]
+                for alt in alts
             ]
         if op is BRANCH:
             out = []
@@ -518,7 +527,7 @@ def _lookbehind_sequences(items: list) -> list[list[tuple]] | None:
                     out += power
                 if n < hi:
                     power = [a + b for a in power for b in once]
-                if len(out) + len(power) > _MAX_LOOKBEHIND_ALTERNATIVES:
+                if not bounded(out + power):
                     return None
             return out
         return None
@@ -535,7 +544,7 @@ def _lookbehind_sequences(items: list) -> list[list[tuple]] | None:
                 return None
             seq = [seq[0], *seq[2:]]
         # A start anchor only leads an alternative.
-        if any(n[0] is AT for n in seq[1:]) or len(seq) > _MAX_LOOKBEHIND_LENGTH + 1:
+        if any(n[0] is AT for n in seq[1:]):
             return None
         unique.setdefault(repr(seq), seq)
     return list(unique.values())
