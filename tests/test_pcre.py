@@ -314,6 +314,33 @@ CASES = [
     ("(?(VERSION=10.46)yes|no)", "", "yes", True),
     ("(?(VERSION>=11)yes|no)", "", "no", True),
     ("(?(VERSION=8)yes){3}", "", "", True),
+    # Group conditions: the groups set on the path so far (they stay set).
+    ("(x)?(?(1)a|b)", "", "xa", True),
+    ("(x)?(?(1)a|b)", "", "b", True),
+    ("(x)?(?(1)a|b)", "", "xb", False),
+    ("^(?:(a)|b)+(?(1)x|y)$", "", "abx", True),
+    ("^(?:(a)|b)+(?(1)x|y)$", "", "aby", False),
+    ("^(?:(a)|b)+(?(1)x|y)$", "", "bby", True),
+    ("^(?:(a)|b)*?(?(1)x|y)$", "", "bax", True),
+    ("^(a(?(1)x|y))+$", "", "ayax", True),
+    ("^(a(?(1)x|y))+$", "", "ayay", False),
+    ("^(?(2)x|y)(a)(b)?$", "", "yab", True),
+    ("^(?:(?(2)x|y)(a)(b)?)+$", "", "yabxa", True),
+    ("^(?:(?(2)x|y)(a)(b)?)+$", "", "yabya", False),
+    ("^(?:(a)|b){0,3}(?(1)x|y)$", "", "bbay", False),
+    ("^(?:(a)|b){0,3}(?(1)x|y)$", "", "bby", True),
+    ("^(?!(a)b)a(?(1)x|y)$", "", "ay", True),  # a negative look-ahead sets none
+    ("^((b)?a)(?1)(?(2)x|y)$", "", "baax", True),
+    ("^((b)?a)(?1)(?(2)x|y)$", "", "abay", True),  # a call resets its captures
+    ("^(?(1)x|y)(?1)(a)$", "", "yaa", True),
+    ("^(?<n>a)?(?(n)x|y)$", "", "ax", True),
+    ("^(?<n>a)?(?(<n>)x|y)$", "", "y", True),
+    ("^(?<n>a)?(?('n')x|y)$", "", "ay", False),
+    ("(?J)^(?:(?<n>a)|(?<n>b))(?(n)x|y)$", "", "bx", True),
+    ("^(?|(a)|(b))(?(1)x|y)$", "", "bx", True),
+    ("^(a)?(?(+1)x|y)(b)?$", "", "ay", True),
+    ("^(abc)?(?(-1)X|Y)$", "", "abcX", True),
+    ("(?<VERSION>a)(?(VERSION)b)", "", "ab", True),
     # (*UCP): \d, \s, \w, \b and the POSIX classes are Unicode; (?a..)
     # keeps some ASCII: aD \d, aS \s, aW \w and \b, aP POSIX, aT [:digit:].
     ("(*UCP)\\d", "", "\u0663", True),
@@ -603,7 +630,16 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?(?=a)a|b|c)", "conditional group contains more than two branches"),
         ("(?(?=a\\K)a|b)", "\\\\K is not allowed in a look-around assertion"),
         ("(?(*atomic:a)b|c)", "conditional group is only supported with a look-around"),
-        ("(?(1)a|b)", "conditional group is only supported with a look-around"),
+        ("(?(1)a|b)", "reference to non-existent subpattern"),
+        ("(?(<x>)a)", "reference to non-existent subpattern"),
+        ("(a)(?(-2)a)", "reference to non-existent subpattern"),
+        ("(?(0)a)", "invalid condition \\(\\?\\(0\\)"),
+        ("(a)(?(+0)a)", "a relative value of zero is not allowed"),
+        ("(?(R)a|b)", "conditional group is only supported with a look-around, group or VERSION"),
+        ("(?>(a)|a)(?(1)b)", "conditional group is not supported of a group in an atomic group"),
+        ("(?:(a)|a)++(?(1)b)", "conditional group is not supported of a group in an atomic group"),
+        ("(?=(a))(?(1)b)", "conditional group is not supported of a group in an atomic group"),
+        ("(?:(a)|b){65}(?(1)c)", "a repeat of a group a condition tests is too large"),
         ("(?(DEFINE)a|b)", "DEFINE subpattern contains more than one branch"),
         ("(a(?1))", "recursive subroutine call is not supported"),
         ("(?0)", "recursive subroutine call is not supported"),
@@ -617,7 +653,6 @@ def test_unicode_classes(tmp_path) -> None:
         ("(a)(?P>1)", "subpattern name expected"),
         ("(?R)", "recursive subroutine call is not supported"),
         ("(?(DEFINE)(?<a>a(?&a)))(?&a)", "recursive subroutine call is not supported"),
-        ("(?<VERSION>a)(?(VERSION)b)", "conditional group is only supported with a look-around"),
         ("(?(VERSION>10)a|b)", "bad \\(\\?\\(VERSION...\\) condition"),
         ("(?(VERSION>=10.460)a|b)", "bad \\(\\?\\(VERSION...\\) condition"),
         ("(?(?=a)a|b", "missing \\), unterminated subpattern"),
@@ -661,6 +696,21 @@ def test_keep_in_search() -> None:
     """``\\K`` would move the start that a search reports."""
     with pytest.raises(PatternError, match="\\\\K is not supported in a search"):
         generate("a\\Kb", syntax="pcre", scan=True)
+
+
+def test_group_condition_after_reordered_repeat_in_search() -> None:
+    """``(?:(a)|b)*`` is rewritten as ``b*(?:a(?:a|b)*)?``: the same
+    language, but another leftmost-first match."""
+    with pytest.raises(PatternError, match="after a repeat that may set the group or not"):
+        generate("(?:(a)|b)*(?(1)x|y)", syntax="pcre", scan=True)
+
+
+def test_group_conditions_expansion_limit() -> None:
+    """13 groups tested independently: 2**13 sets of matched groups."""
+    groups = "".join(f"({c})?" for c in "abcdefghijklm")
+    tests = "".join(f"(?({n})x)" for n in range(1, 14))
+    with pytest.raises(PatternError, match="expand to too many alternatives"):
+        generate(groups + tests, syntax="pcre")
 
 
 def test_option_errors() -> None:
