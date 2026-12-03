@@ -291,6 +291,8 @@ def test_unicode_classes(tmp_path) -> None:
         ("a(?C{x}})", "missing \\) after \\(\\?C"),
         ("a(?C\"x)", "missing terminating delimiter"),
         ("a(?Cx)", "missing \\) after \\(\\?C"),
+        ("a(?C" + chr(0xB2) + ")", "missing \\) after \\(\\?C"),
+        ("a(?C" + chr(0x661) + ")", "missing \\) after \\(\\?C"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

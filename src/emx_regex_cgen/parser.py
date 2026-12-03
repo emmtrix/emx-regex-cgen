@@ -1056,9 +1056,9 @@ class _Parser:
         it as a quantifier ("(?C1)+" has nothing to repeat)."""
         src = self.source
         ch = self._peek()
-        if ch is not None and ch.isdigit():
+        if ch is not None and "0" <= ch <= "9":
             start = self.pos
-            while not self._at_end and self._peek().isdigit():
+            while not self._at_end and "0" <= self._peek() <= "9":
                 self._advance()
             if int(src[start : self.pos]) > 255:
                 raise self._error("number after (?C is greater than 255", start)
