@@ -350,6 +350,21 @@ CASES = [
     ("(*UCP)\\d(?a)\\d(?-a)\\d", "", "\u06633\u0663", True),
     ("(*UCP)(?a:\\d)\\d", "", "\u0663\u0663", False),
     ("(?a)\\d", "", "3", True),
+    # Caseless, \w, \W and the POSIX classes fold within ASCII only:
+    # not to U+212A (Kelvin sign) or U+017F (long s); [a-z] does.
+    ("(?i)\\w", "", "\u212a", False),
+    ("(?i)\\w", "", "\u017f", False),
+    ("(?i)[^\\W]", "", "\u212a", False),
+    ("(?i)\\W", "", "\u017f", True),
+    ("(?i)[[:alpha:]]", "", "\u212a", False),
+    ("(?i)[[:^alpha:]]", "", "\u017f", True),
+    ("(?i)[[:lower:]]", "", "A", True),
+    ("(?i)[a-z]", "", "\u212a", True),
+    ("(*UCP)(?i)\\w", "", "\u212a", True),
+    ("(*UCP)(?i)[[:ascii:]]", "", "\u212a", False),
+    ("(*UCP)(?i)(?aW)\\w", "", "\u212a", False),
+    ("(?i).(?<=\\w)x", "", "\u212ax", False),
+    ("(?i).(?<=\\w)x", "", "kx", True),
     # Look-behind of alternatives of more characters ("ab?c" is "abc" or
     # "ac"), maybe led by a start anchor.
     ("ab(?<=ab)c", "", "abc", True),
