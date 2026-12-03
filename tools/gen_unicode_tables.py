@@ -7,8 +7,9 @@ depend on the Python that runs the generator.  Run from the repository root::
 
     python tools/gen_unicode_tables.py [--cache DIR]
 
-It downloads ``UnicodeData.txt``, ``Scripts.txt`` and ``CaseFolding.txt``
-of each version from unicode.org (kept in ``--cache`` if given).
+It downloads ``UnicodeData.txt``, ``Scripts.txt``, ``ScriptExtensions.txt``,
+``PropertyValueAliases.txt`` and ``CaseFolding.txt`` of each version from
+unicode.org (kept in ``--cache`` if given).
 """
 
 from __future__ import annotations
@@ -18,7 +19,10 @@ import urllib.request
 from pathlib import Path
 
 VERSIONS = ("15.1.0", "16.0.0")
-FILES = ("UnicodeData.txt", "Scripts.txt", "CaseFolding.txt")
+FILES = (
+    "UnicodeData.txt", "Scripts.txt", "ScriptExtensions.txt", "PropertyValueAliases.txt",
+    "CaseFolding.txt",
+)
 OUT = Path(__file__).resolve().parent.parent / "src" / "emx_regex_cgen" / "_unicode_tables.py"
 WIDTH = 92
 
@@ -65,11 +69,31 @@ def data_lines(text: str):
             yield [f.strip() for f in line.split(";")]
 
 
-def scripts(text: str) -> dict[str, list[tuple[int, int]]]:
+def script_aliases(text: str) -> dict[str, str]:
+    """Short (and other) script aliases → long script name
+    (``PropertyValueAliases.txt``, property ``sc``)."""
+    out = {}
+    for fields in data_lines(text):
+        if fields[0] == "sc":
+            for alias in (fields[1], *fields[3:]):
+                if alias != fields[2]:
+                    out[alias] = fields[2]
+    return out
+
+
+def scripts(text: str, aliases: dict[str, str] | None = None) -> dict[str, list[tuple[int, int]]]:
+    """Script → its ranges; with *aliases* the file is
+    ``ScriptExtensions.txt``: each line lists several short names."""
     out: dict[str, list[tuple[int, int]]] = {}
-    for cps, name in data_lines(text):
+    for cps, names in data_lines(text):
         lo, _, hi = cps.partition("..")
-        out.setdefault(name, []).append((int(lo, 16), int(hi or lo, 16)))
+        for name in names.split() if aliases is not None else [names]:
+            name = aliases.get(name, name) if aliases is not None else name
+            out.setdefault(name, []).append((int(lo, 16), int(hi or lo, 16)))
+    return merge_ranges(out)
+
+
+def merge_ranges(out: dict[str, list[tuple[int, int]]]) -> dict[str, list[tuple[int, int]]]:
     merged = {}
     for name, ranges in sorted(out.items()):
         ranges.sort()
@@ -132,13 +156,19 @@ def main() -> None:
         "  (``CaseFolding.txt`` status C and S).",
         '* ``"full_folds"``: ``"<cp>:<fold>,<fold>..."``, the full case folds of',
         "  more than one character (status F).",
+        '* ``"script_extensions"``: script name → the ranges whose',
+        "  Script_Extensions list it (``ScriptExtensions.txt``; a code point not",
+        "  listed there has its script as its only extension).",
+        '* ``"script_aliases"``: ``"<alias>:<script>"``, the other names of a',
+        "  script (``PropertyValueAliases.txt``: ``Latn``, ``Qaai``).",
         '"""',
         "",
         "TABLES: dict[str, dict] = {",
     ]
     for version in VERSIONS:
-        ucd, scr, cf = (fetch(version, name, args.cache) for name in FILES)
+        ucd, scr, scx, pva, cf = (fetch(version, name, args.cache) for name in FILES)
         simple, full = case_folds(cf)
+        aliases = script_aliases(pva)
         out.append(f'    "{version}": {{')
         out += emit_string(
             '"categories"', [f"{cp:X} {gc}" for cp, gc in categories(ucd)], "        "
@@ -148,6 +178,14 @@ def main() -> None:
             items = [f"{lo:X}" + (f"-{hi:X}" if hi != lo else "") for lo, hi in ranges]
             out += emit_string(f'"{name}"', items, "            ")
         out.append("        },")
+        out.append('        "script_extensions": {')
+        for name, ranges in scripts(scx, aliases).items():
+            items = [f"{lo:X}" + (f"-{hi:X}" if hi != lo else "") for lo, hi in ranges]
+            out += emit_string(f'"{name}"', items, "            ")
+        out.append("        },")
+        out += emit_string(
+            '"script_aliases"', [f"{a}:{n}" for a, n in sorted(aliases.items())], "        "
+        )
         out += emit_string(
             '"simple_folds"', [f"{cp:X}:{t:X}" for cp, t in sorted(simple.items())], "        "
         )
