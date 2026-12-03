@@ -550,7 +550,7 @@ starts from the re2 syntax and differs in:
   `(*LIMIT_…=n)` of PCRE2's backtracking matcher: the generated matcher
   needs none and answers where PCRE2 would stop with a limit error (as
   with PCRE2's default limits).  Other verbs (`(*THEN)`, `(*SKIP)`,
-  `(*ACCEPT)`, `(*CRLF)`, `(*UCP)`, …) raise `PatternError`
+  `(*ACCEPT)`, `(*CRLF)`, …) raise `PatternError`
   ([syntax\_pcre\_verbs.c](tests/golden/syntax_pcre_verbs.c)).
 - **Alpha assertions** — `(*pla:X)` / `(*positive_lookahead:X)` is
   `(?=X)`, `(*nla:X)` `(?!X)`, `(*plb:X)` `(?<=X)`, `(*nlb:X)` `(?<!X)`
@@ -574,8 +574,23 @@ starts from the re2 syntax and differs in:
 - **Inline flags** — besides `i`, `m`, `s`, `x` and `U`: `(?^)` first
   unsets `i`, `m`, `n`, `s` and `x` (`(?^i)`, `(?^:…)`; `(?i^)` and
   `(?^-i)` raise `PatternError`).  `J` and `n` do not change what
-  matches.  `(?xx)`, `(?r)` and `(?a)` raise `PatternError`
+  matches.  `(?xx)` and `(?r)` raise `PatternError`
   ([syntax\_pcre\_flags.c](tests/golden/syntax_pcre_flags.c)).
+- **`(*UCP)`** — at the start (PCRE2_UCP): `\d` is `\p{Nd}`, `\s`
+  `\p{Xsp}`, `\w` `\p{Xwd}` and `\b` / `\B` test `\p{Xwd}` on either
+  side.  The POSIX classes are Unicode too: `[:alpha:]` `\p{L}`,
+  `[:alnum:]` `\p{Xan}`, `[:digit:]` `\p{Nd}`, `[:space:]` `\p{Xps}`,
+  `[:word:]` `\p{Xwd}`, `[:cntrl:]` `\p{Cc}`, `[:blank:]` `\h`,
+  `[:lower:]` / `[:upper:]` `\p{Ll}` / `\p{Lu}` (not case folded under
+  `(?i)`), `[:punct:]` `\p{P}` and the ASCII symbols, `[:xdigit:]` also
+  the fullwidth hex digits, `[:graph:]` / `[:print:]` all but separators
+  (`[:print:]` keeps `\p{Zs}`) and other controls, with most format
+  characters.  The inline flag `(?a)` keeps these ASCII again; one
+  letter after it restricts one group: `(?aD)` `\d`, `(?aS)` `\s`,
+  `(?aW)` `\w` and `\b`, `(?aP)` the POSIX classes, `(?aT)` `[:digit:]`
+  and `[:xdigit:]` (`(?-a)` / `(?-aD)` lift them; `(?^)` does not).
+  Without `(*UCP)` `(?a)` changes nothing
+  ([syntax\_pcre\_ucp.c](tests/golden/syntax_pcre_ucp.c)).
 - **Flag `x`** — extended mode, as inline `(?x)`: white space
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between

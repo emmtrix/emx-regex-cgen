@@ -583,10 +583,18 @@ class NFABuilder:
     # -- character helpers ---------------------------------------------------
 
     def word_intervals(self) -> list[tuple[int, int]]:
-        """The word characters of Oniguruma's ``\\b``: those of a bare ``\\w``."""
+        """The word characters of a Unicode ``\\b``: those of Oniguruma's bare
+        ``\\w``, PCRE2's ``\\p{Xwd}`` (``(*UCP)``)."""
         if self._word_ivs is None:
-            self._word_ivs = self._class_intervals(_ONIG_WORD_ITEMS, fold=False)
+            self._word_ivs = self._class_intervals(self.word_items, fold=False)
         return self._word_ivs
+
+    @property
+    def word_items(self) -> list:
+        """The ``IN`` items of the word characters of a Unicode ``\\b``."""
+        if self.pcre_props:
+            return [(UNICODE_PROPERTY, ("pcre=Xwd", False))]
+        return _ONIG_WORD_ITEMS
 
     @property
     def word_bit(self) -> int:
@@ -1463,7 +1471,7 @@ class _CodepointNFABuilder(NFABuilder):
         return _CodepointNFABuilder(self.atoms, self.sets, **self._options())
 
     def _watch(self, ivs: list[tuple[int, int]]) -> int:
-        raise ValueError("look-behinds and Oniguruma's \\b need the byte construction")
+        raise ValueError("look-behinds and a Unicode \\b need the byte construction")
 
     def _add_intervals(self, src: int, dst: int, ivs: list[tuple[int, int]]) -> None:
         if self.atoms is None:
@@ -1715,7 +1723,7 @@ def _tag_prev(
                 # \b: the next character is a word character iff this one
                 # is not; \B: iff it is.
                 word = bool(mask >> word_bit & 1)
-                idx = builder.lookahead_index((kind == "bu") == word, [(IN, _ONIG_WORD_ITEMS)])
+                idx = builder.lookahead_index((kind == "bu") == word, [(IN, builder.word_items)])
                 out.lookahead_epsilon.setdefault(src, []).append((state(t, mask), idx))
             else:
                 out._assertion_eps(src, state(t, mask), kind)
