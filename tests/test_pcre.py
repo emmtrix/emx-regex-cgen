@@ -667,6 +667,21 @@ def test_keep_in_search() -> None:
         generate("a\\Kb", syntax="pcre", scan=True)
 
 
+def test_group_condition_after_reordered_repeat_in_search() -> None:
+    """``(?:(a)|b)*`` is rewritten as ``b*(?:a(?:a|b)*)?``: the same
+    language, but another leftmost-first match."""
+    with pytest.raises(PatternError, match="after a repeat that may set the group or not"):
+        generate("(?:(a)|b)*(?(1)x|y)", syntax="pcre", scan=True)
+
+
+def test_group_conditions_expansion_limit() -> None:
+    """13 groups tested independently: 2**13 sets of matched groups."""
+    groups = "".join(f"({c})?" for c in "abcdefghijklm")
+    tests = "".join(f"(?({n})x)" for n in range(1, 14))
+    with pytest.raises(PatternError, match="expand to too many alternatives"):
+        generate(groups + tests, syntax="pcre")
+
+
 def test_option_errors() -> None:
     with pytest.raises(ValueError, match="syntax 'pcre' requires encoding='utf8'"):
         generate("a", syntax="pcre", encoding="bytes")
