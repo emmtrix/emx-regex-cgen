@@ -194,6 +194,12 @@ GRAPHEME = _Const("GRAPHEME")
 REPEATED = "repeated"
 # A possessive quantifier, only between _quantifier() and _piece().
 _POSSESSIVE = _Const("POSSESSIVE")
+# PCRE's group conditions "(?(1)Y|N)", only between the parser and
+# _Conditions, which resolves them: (GROUP_SET, n) where capture group n
+# ends (is set), (GROUP_TEST, (group, holds, position)) where a condition
+# tests a group (a number or name) and continues when it is set == holds.
+GROUP_SET = _Const("GROUP_SET")
+GROUP_TEST = _Const("GROUP_TEST")
 # (FOLD_SEQUENCES, None) in an ``IN`` list: under (?i) the class also
 # matches the multi-character case folds of its members ("[ß]" matches
 # "ss"), as an Oniguruma bracket class does.
@@ -289,7 +295,7 @@ def _char_width(items: list, ignorecase: bool, multi_folds: bool = True) -> int 
         ignorecase = False
     width = 0
     for op, val in items:
-        if op in (AT, LOOKAHEAD, LOOKBEHIND):
+        if op in (AT, LOOKAHEAD, LOOKBEHIND, GROUP_SET, GROUP_TEST):
             continue
         if op in (LITERAL, IN) and ignorecase:
             return None
@@ -430,6 +436,157 @@ def _expand_backrefs(items: list, nodes: dict[int, int]) -> list:
     return items if all(new is old for new, old in zip(out, items)) else out
 
 
+def _strip_sets(items: list, found: set[int]) -> list:
+    """*items* without their GROUP_SET marks (*items* itself when it has
+    none); the groups of the marks go to *found*."""
+    out = []
+    for node in items:
+        if node[0] is GROUP_SET:
+            found.add(node[1])
+        else:
+            out.append(_map_items(node, lambda sub: _strip_sets(sub, found)))
+    if len(out) == len(items) and all(new is old for new, old in zip(out, items)):
+        return items
+    return out
+
+
+# A group condition may at most expand to this many alternatives
+# (_Conditions), and a repeat that sets a group it tests to this count.
+_MAX_CONDITION_OUTCOMES = 4096
+_MAX_CONDITION_UNROLL = 64
+
+
+class _Conditions:
+    """Resolve PCRE's group conditions ``(?(n)Y|N)`` (GROUP_TEST) of a
+    pattern: whether group n is set depends on the path to the condition,
+    which ends groups (GROUP_SET).  Captures stay set (PCRE keeps the
+    capture of an earlier iteration), so the groups set on a path only
+    grow: every item list is rewritten for each set S of groups it may
+    start with into alternatives, one per S it may end with
+    (:meth:`seq`), and a condition keeps the branch S decides:
+    ``(a)?(?(1)b|c)`` becomes ``ab|c``.  The alternatives keep their order, as a
+    backtracking engine tries them, but for a repeat of a group whose
+    iterations set groups or not (``(?:(a)|b)*``): its iterations that set
+    none come first (:attr:`reordered`)."""
+
+    def __init__(self, tracked: frozenset[int], resolve) -> None:
+        self.tracked = tracked  # the groups a condition tests
+        self.resolve = resolve  # GROUP_TEST value -> its groups
+        self.reordered = False
+        self._outcomes = 0
+        self._marked: dict[int, bool] = {}
+
+    def marked(self, node: tuple) -> bool:
+        """Whether *node* holds a GROUP_SET or GROUP_TEST."""
+        op, val = node
+        if op in (GROUP_SET, GROUP_TEST):
+            return True
+        key = id(node)
+        if key not in self._marked:
+            found: list[bool] = []
+            _map_items(node, lambda sub: found.append(any(map(self.marked, sub))) or sub)
+            self._marked[key] = any(found)
+        return self._marked[key]
+
+    def _count(self, outcomes: list) -> list:
+        self._outcomes += len(outcomes)
+        if self._outcomes > _MAX_CONDITION_OUTCOMES:
+            raise ValueError("group conditions expand to too many alternatives")
+        return outcomes
+
+    @staticmethod
+    def merge(outcomes: list[tuple[list, frozenset]]) -> list[tuple[list, frozenset]]:
+        """*outcomes* with neighbours of one end set as one alternation."""
+        groups: list[tuple[list[list], frozenset]] = []
+        for items, end in outcomes:
+            if groups and groups[-1][1] == end:
+                groups[-1][0].append(items)
+            else:
+                groups.append(([items], end))
+        return [
+            (alts[0] if len(alts) == 1 else [(BRANCH, (None, alts))], end)
+            for alts, end in groups
+        ]
+
+    def seq(self, items: list, state: frozenset) -> list[tuple[list, frozenset]]:
+        """The alternatives of *items* from *state*: ``(items', end)``."""
+        for j, node in enumerate(items):
+            if self.marked(node):
+                break
+        else:
+            return [(items, state)]
+        rest = items[j + 1 :]
+        tails: dict[frozenset, list] = {}
+        out = []
+        for head, mid in self.elem(items[j], state):
+            if mid not in tails:
+                tails[mid] = self.seq(rest, mid)
+            out += [(head + tail, end) for tail, end in tails[mid]]
+        return [(items[:j] + alt, end) for alt, end in self._count(self.merge(out))]
+
+    def elem(self, node: tuple, state: frozenset) -> list[tuple[list, frozenset]]:
+        op, val = node
+        if op is GROUP_SET:
+            return [([], state | {val} if val in self.tracked else state)]
+        if op is GROUP_TEST:
+            holds = bool(self.resolve(val) & state)
+            return [([], state)] if holds == val[1] else []
+        if op is BRANCH:
+            return self.merge([alt for branch in val[1] for alt in self.seq(branch, state)])
+        if op is FLAGS:
+            add, delete, sub = val
+            return [([(FLAGS, (add, delete, alt))], end) for alt, end in self.seq(sub, state)]
+        if op in (LOOKAHEAD, LOOKBEHIND):
+            # Their groups are not tracked (_Parser._untracked): only tests.
+            negate, sub = val
+            alts = [alt for alt, _ in self.seq(sub, state)]
+            if not alts:
+                return [([], state)] if negate else []
+            body = alts[0] if len(alts) == 1 else [(BRANCH, (None, alts))]
+            return [([(op, (negate, body))], state)]
+        assert op is REPEAT
+        lo, hi, body, lazy = val
+        return self.repeat(lo, None if hi == MAXREPEAT else hi, body, lazy, state)
+
+    def repeat(
+        self, lo: int, hi: int | None, body: list, lazy: bool, state: frozenset
+    ) -> list[tuple[list, frozenset]]:
+        """The alternatives of ``body{lo,hi}`` (*hi* None: unbounded)."""
+        if hi == 0:
+            return [([], state)]
+        alts = self.seq(body, state)
+        changes = [(alt, end) for alt, end in alts if end != state]
+        same = [alt for alt, end in alts if end == state]
+        same_body = same[0] if len(same) == 1 else [(BRANCH, (None, same))]
+        if not changes:  # no group to set any more
+            if not same:
+                return [] if lo else [([], state)]
+            return [([(REPEAT, (lo, MAXREPEAT if hi is None else hi, same_body, lazy))], state)]
+        if max(lo, hi or 0) > _MAX_CONDITION_UNROLL:
+            raise ValueError("a repeat of a group a condition tests is too large")
+        if hi is None and lo == 0:
+            # body* is S* (iterations that set no group) and then maybe a
+            # change: body*  =  S* (C body* | ).
+            self.reordered = self.reordered or bool(same)
+            more = [
+                (alt + tail, end)
+                for alt, mid in changes
+                for tail, end in self.repeat(0, None, body, lazy, mid)
+            ]
+            exits = [([], state), *more] if lazy else [*more, ([], state)]
+            loop = [(REPEAT, (0, MAXREPEAT, same_body, lazy))] if same else []
+            return [(loop + alt, end) for alt, end in self._count(self.merge(exits))]
+        lo_next, hi_next = max(lo - 1, 0), None if hi is None else hi - 1
+        more = [
+            (alt + tail, end)
+            for alt, mid in alts
+            for tail, end in self.repeat(lo_next, hi_next, body, lazy, mid)
+        ]
+        if not lo:
+            more = [([], state), *more] if lazy else [*more, ([], state)]
+        return self._count(self.merge(more))
+
+
 def _first_backref(items: list) -> int | None:
     """The position of the first back-reference left in *items*."""
     for op, val in items:
@@ -479,7 +636,7 @@ def _zero_width(node: tuple) -> bool:
     """Whether *node* is an assertion: an anchor, a look-around, or a
     group or alternatives of assertions."""
     op, val = node
-    if op in (AT, LOOKAHEAD, LOOKBEHIND):
+    if op in (AT, LOOKAHEAD, LOOKBEHIND, GROUP_SET, GROUP_TEST):
         return True
     if op is FLAGS:
         return all(_zero_width(n) for n in val[2])
@@ -633,6 +790,12 @@ _PCRE_ALPHA_GROUPS = {
 # PCRE2's version, for "(?(VERSION>=10.4)...)": the corpus oracle's.
 _PCRE_VERSION = (10, 46)
 # The condition "VERSION>=n.m)" / "VERSION=n.m)" (at most two decimals).
+# A group condition: "(?(n)", "(?(+n)", "(?(-n)", "(?(<name>)", "(?('name')",
+# "(?(name)" (after "(?"); "(?(R...)" (recursion) is not one.
+_PCRE_GROUP_COND = _re.compile(r"\((?:([+-]?)(\d+)|<(\w+)>|'(\w+)'|(?!R(?:\d*|&\w*)\))(\w+))\)")
+# Whether a pattern may have a group condition: then capture groups mark
+# where they end (GROUP_SET).
+_PCRE_HAS_GROUP_COND = _re.compile(r"\(\?\((?:[+-]?\d|<|'|\w)")
 _PCRE_VERSION_COND = _re.compile(r"VERSION(>?=)(\d+)(?:\.(\d\d?))?\)")
 # The start of PCRE's "\N{U+hh}" (blanks allowed inside the braces).
 _PCRE_CODE_POINT = _re.compile(r"\{[ \t]*U\+")
@@ -668,6 +831,15 @@ class _Parser:
         self._expanded = 0
         self._in_define = 0  # depth of "(?(DEFINE)...)" bodies
         self._start_flags = flags
+        # PCRE's group conditions (_Conditions): whether capture groups
+        # mark where they end, the depth of subroutine calls (whose
+        # captures PCRE resets after the call), the groups set in an atomic
+        # group, possessive repeat or positive look-around (not tracked),
+        # and the conditions' positions.
+        self._marks = bool(flags & PCRE) and bool(_PCRE_HAS_GROUP_COND.search(source))
+        self._calling = 0
+        self._untracked: set[int] = set()
+        self._group_tests: list[int] = []
 
     # -- helpers -------------------------------------------------------------
 
@@ -713,7 +885,63 @@ class _Parser:
             return second.parse()
         if self._backrefs:
             result = self._resolve_backrefs(result)
+        if self._marks:
+            result = self._resolve_conditions(result)
         return result
+
+    def _resolve_conditions(self, items: list) -> list:
+        """Resolve the group conditions (and drop the GROUP_SET marks) of
+        *items*, see :class:`_Conditions`."""
+        names: dict[str, set[int]] = {}
+        for number, name in self._group_numbers.items():
+            names.setdefault(name, set()).add(number)
+        tests: dict[tuple, frozenset[int]] = {}
+
+        def resolve(test: tuple) -> frozenset[int]:
+            group, _, pos = test
+            if test not in tests:
+                if isinstance(group, str):
+                    groups = names.get(group)
+                elif group in self._group_starts:
+                    groups = {group}
+                else:
+                    groups = None
+                if not groups or not groups <= set(self._group_starts):
+                    raise self._error("reference to non-existent subpattern", pos)
+                if groups & self._untracked:
+                    raise self._error(
+                        "conditional group is not supported of a group in an atomic group, "
+                        "a possessive repeat or a look-around",
+                        pos,
+                    )
+                tests[test] = frozenset(groups)
+            return tests[test]
+
+        tracked: set[int] = set()
+
+        def collect(sub: list) -> list:
+            for node in sub:
+                if node[0] is GROUP_TEST:
+                    tracked.update(resolve(node[1]))
+                else:
+                    _map_items(node, collect)
+            return sub
+
+        collect(items)
+        conditions = _Conditions(frozenset(tracked), resolve)
+        try:
+            alts = [alt for alt, _ in conditions.seq(items, frozenset())]
+        except ValueError as exc:
+            raise self._error(str(exc), self._group_tests[0] if self._group_tests else 0) from None
+        if conditions.reordered and self.flags & SEARCH:
+            raise self._error(
+                "a group condition after a repeat that may set the group or not is not "
+                "supported in a search",
+                self._group_tests[0],
+            )
+        if not alts:
+            return [(LOOKAHEAD, (True, []))]  # no path can match
+        return alts[0] if len(alts) == 1 else [(BRANCH, (None, alts))]
 
     def _call_number(self, target: int | str, pos: int) -> int:
         """The group number a subroutine call of *target* (a number, or a
@@ -756,9 +984,11 @@ class _Parser:
         self.pos, self.flags, self._lookaround = start, flags, 0
         self._ncaptures = number  # the content's groups are numbered from number + 1
         self._open_groups.append(number)
+        self._calling += 1
         try:
             items = self._regex()
         finally:
+            self._calling -= 1
             self._open_groups.pop()
             (
                 self.pos, self.flags, self._ncaptures, self._named, self._group_numbers,
@@ -979,6 +1209,7 @@ class _Parser:
         else:
             body = atom_result if isinstance(atom_result, list) else [atom_result]
         if op is _POSSESSIVE:  # PCRE
+            body = self._untracked_sets(body, True)
             return [*head, self._first_node(self._possessive(lo, hi, body, lazy))]
         node = (op, (lo, hi, body, lazy))
         return [*head, node] if head else node
@@ -1188,10 +1419,29 @@ class _Parser:
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
-        node = self._capture(items)
+        node = self._capture(self._group_end(items, number))
         if self._onig:
             self._captures[number] = (node, ignorecase)
         return node
+
+    def _group_end(self, items: list, number: int) -> list:
+        """The content *items* of capture group *number*, followed by the
+        mark that it is set when a condition may test it (not in a
+        subroutine call: PCRE resets its captures after the call)."""
+        if self._marks and not self._calling:
+            return [*items, (GROUP_SET, number)]
+        return items
+
+    def _untracked_sets(self, items: list, keep: bool) -> list:
+        """*items* (an atomic group, a possessive repeat, a look-around)
+        without the marks of the groups they set; a condition on these
+        groups is not supported when *keep* (they stay set: not after a
+        negative look-around)."""
+        found: set[int] = set()
+        items = _strip_sets(items, found)
+        if keep:
+            self._untracked |= found
+        return items
 
     def _group_content(self, number: int) -> list:
         """The content of capture group *number*, up to its ``)``; records
@@ -1254,7 +1504,7 @@ class _Parser:
             raise self._error(
                 "start anchor or word boundary inside look-ahead is not supported", start_pos
             )
-        return (LOOKAHEAD, (negate, items))
+        return (LOOKAHEAD, (negate, self._untracked_sets(items, not negate)))
 
     def _atomic(self, start_pos: int):
         """Parse the body of an atomic group ``(?>X)``: PCRE's goes to
@@ -1315,7 +1565,7 @@ class _Parser:
         * alternatives, each of them one of these: the first that matches,
           ``(?>A|B)`` is ``(?>A)|(?!A)(?>B)``.
         """
-        lowered = self._first_match(items, start_pos)
+        lowered = self._first_match(self._untracked_sets(items, True), start_pos)
         if lowered is None:
             raise self._error(
                 "atomic group is only supported of matches of one length (or \\X), "
@@ -1397,6 +1647,7 @@ class _Parser:
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
+        items = self._untracked_sets(items, not negate)
         one = items
         while len(one) == 1 and one[0][0] is FLAGS:  # "\p{L}", a capture
             one = one[0][1][2]
@@ -1463,7 +1714,11 @@ class _Parser:
         self._named = True
         self._advance()  # consume '>'
 
-        items = self._group_content(self._ncaptures) if self._pcre else self._regex()
+        if self._pcre:
+            number = self._ncaptures
+            items = self._group_end(self._group_content(number), number)
+        else:
+            items = self._regex()
         if self._peek() != ")":
             raise self._error("missing ), unterminated subpattern", start_pos)
         self._advance()
@@ -1547,6 +1802,31 @@ class _Parser:
             self.pos = match.end()
             yes, no = self._conditional_branches(start_pos)
             return yes if holds else no
+        if self._pcre and (match := _PCRE_GROUP_COND.match(src, cond_pos)):
+            sign, number, *names = match.groups()
+            group: int | str
+            if number is None:
+                group = next(name for name in names if name is not None)
+            elif int(number) == 0:
+                raise self._error(
+                    "a relative value of zero is not allowed" if sign
+                    else "invalid condition (?(0)",
+                    cond_pos,
+                )
+            elif not sign:
+                group = int(number)
+            else:  # relative to the groups opened so far: -1 is the last
+                group = (
+                    self._ncaptures + int(number) if sign == "+"
+                    else self._ncaptures - int(number) + 1
+                )
+            self.pos = match.end()
+            self._group_tests.append(cond_pos)
+            yes, no = self._conditional_branches(start_pos)
+            return [(BRANCH, (None, [
+                [(GROUP_TEST, (group, True, cond_pos)), *yes],
+                [(GROUP_TEST, (group, False, cond_pos)), *no],
+            ]))]
         if src.startswith("(?C", cond_pos):
             # A callout before the assertion: it only calls the application.
             self.pos = cond_pos + 3
@@ -1555,7 +1835,8 @@ class _Parser:
         opener = self._condition_assertion(cond_pos)
         if opener is None:
             raise self._error(
-                "conditional group is only supported with a look-around or VERSION condition",
+                "conditional group is only supported with a look-around, group or VERSION "
+                "condition",
                 start_pos,
             )
         kind, negate, body_pos = opener

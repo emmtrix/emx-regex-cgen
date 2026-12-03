@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2521 | 3457 | 72.9 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 2569 | 3457 | 74.3 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,40 +32,40 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (936)
+### Not supported (888)
 
 | Reason | Count | Patterns |
 |---|---:|---|
-| `error: bad escape \1` | 125 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
+| `error: bad escape \1` | 128 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
 | `error: verb (*THEN) is not supported` | 86 | `^(?:aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `^(aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `a+b?(*THEN)c+(*FAIL)`, `^(A(*THEN:A)B\|C(*THEN:B)D)`, `^(?:A(*THEN:A)B\|C(*THEN:B)D)`, `^(?>A(*THEN:A)B\|C(*THEN:B)D)`, `^.*? (a(*THEN)b) c`, `^.*? (a(*THEN)b\|(*F)) c`, `^.*? ( (a(*THEN)b) \| (*F) ) c`, `^.*? ( (a(*THEN)b) ) c`, … |
-| `error: conditional group is only supported with a look-around or VERSION condition` | 73 | `(?:(a)\|b)(?(1)A\|B)`, `^(a)?(?(1)a\|b)+$`, `( \( )? [^()]+ (?(1) \) \|) `, `( \( )? [^()]+ (?(1) \) ) `, `^(?(2)a\|(1)(2))+$`, `^(a(?(1)\1)){4}$`, `(x)?(?(1)a\|b)`, `(x)?(?(1)b\|a)`, `()?(?(1)b\|a)`, `()?(?(1)a\|b)`, … |
 | `error: unknown extension ?[` | 72 | `(?[\n])`, `^(?[\x61])b`, `^(?[\x61])+b`, `(?[ [[:graph:]] ])`, `(?[ [:graph:] ])`, `(?[ [[:graph:]\x02] ])`, `(?[\E\n])`, `(?[\n \Q\E])`, `(?[ ( \x02 + [:graph:] ) \| [ \x02 [:graph:] ] ])`, `(?[ \d ])`, … |
 | `error: verb (*SKIP) is not supported` | 64 | `a+b?(*SKIP)c+(*FAIL)`, `^(?=a(*SKIP)b\|ac)`, `(*MARK:A)(*SKIP:B)(C\|X)`, `A(*MARK:A)A+(*SKIP:A)(B\|Z) \| AC`, `A(*MARK:A)A+(*MARK:B)(*SKIP:A)(B\|Z) \| AC`, `A(*:A)A+(*SKIP:A)(B\|Z) \| AC`, `(*:A)A+(*SKIP:A)(B\|Z)`, `A(*MARK:A)A+(*SKIP:B)(B\|Z) \| AC`, `A(*MARK:A)A+(*SKIP:B)(B\|Z) \| AC(*:B)`, `b?(*SKIP)c`, … |
-| `error: recursive subroutine call is not supported` | 62 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `(foo ( \( ((?:(?> [^()]+ )\|(?2))*) \) ) )`, `a\K.(?0)*`, … |
+| `error: recursive subroutine call is not supported` | 63 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `(foo ( \( ((?:(?> [^()]+ )\|(?2))*) \) ) )`, `a\K.(?0)*`, … |
 | `error: verb (*ACCEPT) is not supported` | 62 | `(A (A\|B(*ACCEPT)\|C) D)(E)`, `(?:(?1)\|B)(A(*ACCEPT)XX\|C)D`, `^(?=a(*ACCEPT)b)`, `(?(?=(a(*ACCEPT)z))a)`, `(?<=a(*ACCEPT)b)c`, `(?<=(a(*ACCEPT)b))c`, `(?:((abcd))\|(((?:(?:(?:(?:abc\|(?:abcdef))))b)abcdefghi)abc)\|…`, `^(?(?=(a)(*ACCEPT))abc\|def)`, `^(?(?!(a)(*ACCEPT))def\|abc)`, `((?<=((*ACCEPT)) )\1?\b) `, … |
 | `error: group (*scs:...) is not supported` | 55 | `(..)(*scs:(1)ab\z)`, `(..)(*scs:(1)ab\Z)`, `(..)(*scs:(1)ab$)`, `(?=.{10}(.))(*scs:(1)(?2))x(\K){0}`, `([a-z]++)(*scs:(1)(stx)\|(ne))(.)`, `([a-z])([a-z]++)(#+)(*scs:(2)(ab.))`, `([a-zA-Z]+)(*scs:(1).*?(?<ABC>[A-Z]+)(*scan_substring:('ABC'…`, `([a-zA-Z]+)(*scs:(1)(xy\|ab(*ACCEPT)cd))`, `(?<AA>[a-zA-Z]+)(*scs:('AA')(ab(*ACCEPT)cd\|xy))`, `([a-z]++)##(*scs:(1)(abc))?!`, … |
 | `error: verb (*COMMIT) is not supported` | 45 | `a+b?(*COMMIT)c+(*FAIL)`, `A(*COMMIT)(B\|D)`, `(*COMMIT)(A\|P)(B\|P)(C\|P)`, `(\w+)(?>b(*COMMIT))\w{2}`, `(\w+)b(*COMMIT)\w{2}`, `(?>(*COMMIT)(?>yes\|no)(*THEN)(*F))?`, `(?>(*COMMIT)(yes\|no)(*THEN)(*F))?`, `(?<=(a(*COMMIT)b))c`, `(*COMMIT)ABC`, `(a(*COMMIT)b){0}a(?1)\|aac`, … |
 | `error: verb (*PRUNE) is not supported` | 35 | `a+b?(*PRUNE)c+(*FAIL)`, `^(?=a(*PRUNE)b)`, `^(A(*PRUNE:A)B\|C(*PRUNE:B)D)`, `(?>(?&t)c\|(?&t))(?(DEFINE)(?<t>a\|b(*PRUNE)c))`, `(?<=a(*PRUNE)b)c`, `(*MARK:A)(*PRUNE:B)(C\|X)`, `^(A(*PRUNE:)B\|C(*PRUNE:B)D)`, `A(*PRUNE:A)B`, `(?=a(*PRUNE:A)b)..x`, `(?=a(*PRUNE:A)b)..(*:Y)x`, … |
-| `error: possessive quantifier is only supported of a group whose matches have one length (or of \X)` | 20 | `^(?:a\|ab)++c`, `^(?>a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, … |
+| `error: possessive quantifier is only supported of a group whose matches have one length (or of \X)` | 21 | `^(?:a\|ab)++c`, `^(?>a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, … |
+| `error: conditional group is only supported with a look-around, group or VERSION condition` | 19 | `((< (?: (?(R) \d++  \| [^<>]*+) \| (?2)) * >))`, `(?(R)a+\|(?R)b)`, `(?(R)a+\|((?R))b)`, `((?(R)a+\|(?1)b))`, `((?(R1)a+\|(?1)b))`, `((?(R)a\|(?1)))*`, `((?(R)a\|(?1)))+`, `< (?: (?(R) \d++  \| [^<>]*+) \| (?R)) * >`, `((?(R)a\|b))\1(?1)?`, `((abc (?(R) (?(R1)1) (?(R2)2) X  \|  (?1)  (?2)   (?R) ))) `, … |
 | `error: look-behind is only supported of one character or anchor, or of bounded alternatives of characters` | 19 | `(?<=(?<!foo)bar)baz`, `(?<=\d{3}(?!999))foo`, `(?<=(?!...999)\d{3})foo`, `(?<=\d{3}(?!999)...)foo`, `(?<!a(*FAIL)b)c`, `(?<=\G.)`, `(?<=\R)X`, `(?<=(?<=a)b)c.*`, `(?<=(?<=(?<=a)b)c).`, `(?<=ab(cd(?<=...))).`, … |
 | `error: group (*sr:...) is not supported` | 18 | `^(*sr:.{4}\|..)`, `^(?>(*sr:.*))`, `^(*sr:.*)`, `^(*sr:\x{2e80}*)`, `^(*sr:\x{2e80}*)\x{2e80}`, `^(*sr:.*)Test`, `^(*sr:(.{2})){2}`, `^(*sr:\S*)`, `(?<=abc(?=X(*sr:BCY)Z)XBCYZ).`, `(?<=abc(?=X(*sr:BXY)CCC)XBXYCCC).`, … |
 | `error: bad escape \2` | 17 | `(([a-c])b*?\2)*`, `(([a-c])b*?\2){3}`, `^(?:((.)(?1)\2\|)\|((.)(?3)\4\|.))$`, `^\W*+(?:((.)\W*+(?1)\W*+\2\|)\|((.)\W*+(?3)\W*+\4\|\W*+.\W*+))\…`, `^((.)(?1)\2\|.)$`, `(?(DEFINE)((A)\2))B(?1)C`, `(\2\|a)(\1)`, `(Z)(a)\2{1,2}?(?-i)\1X`, `^ (?(DEFINE) ( (?!(a)\2b)..) )   ()(?1)  `, `^(.\|(.)(?1)\2)$`, … |
+| `error: atomic group is only supported of matches of one length (or \X), of a repeat of these or of alternatives of these` | 16 | `(?>.*\/)foo`, `(?>(\.\d\d[1-9]?))\d+`, `(?>a(?i)b+)+c`, `^(?>(?(1)\.\|())[^\W_](?>[a-z0-9-]*[^\W_])?)+$`, `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword`, `word (?>[a-zA-Z0-9]+ ){0,30}otherword`, `((?>(a+)b)+(aabab))`, `(?>.*?a)(?<=ba)`, `(?>.*?a)b`, `^A(?>\R+)`, … |
 | `error: bad escape \k` | 16 | `(?'abc'\w+):\k<abc>{2}`, `(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?<n>A)(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?\|(\k'Pm')\|(?'Pm'))`, `(?\|(?'a'aaa)\|(?'a'b))\k'a'`, `(?\|(?'a'aaa)\|(?'a'b))(?'a'cccc)\k'a'`, `(?'name'ab)\k{ name }(?P=name)`, `^\W*(?:(?<one>(?<two>.)\W*(?&one)\W*\k<two>\|)\|(?<three>(?<fo…`, `(?=(?'abc'\w+))\k<abc>:`, `(?'abc'a\|b)(?<abc>d\|e)\k<abc>{2}`, … |
-| `error: atomic group is only supported of matches of one length (or \X), of a repeat of these or of alternatives of these` | 15 | `(?>.*\/)foo`, `(?>(\.\d\d[1-9]?))\d+`, `(?>a(?i)b+)+c`, `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword`, `word (?>[a-zA-Z0-9]+ ){0,30}otherword`, `((?>(a+)b)+(aabab))`, `(?>.*?a)(?<=ba)`, `(?>.*?a)b`, `^A(?>\R+)`, `(?>a+b)` |
 | `error: start anchor or word boundary inside look-ahead is not supported` | 15 | `(?!^)abc`, `(?=^)abc`, `(?!\A)x`, `(?!^)x`, `(?(?=^.*b)b\|^)`, `(?(?=^))b`, `(?(?=^)\|)b`, `(?(?=^)\|^)b`, `\A(*pla:.*\b(\w++))(?>.*?\b\1\b){3}` |
 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 14 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x…`, `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(       …`, `(\|]+){2,2452}`, `^.\X`, `\b.+?\b`, `caf\B.+?\B`, `\b...\B` |
 | `error: bad escape \g` | 13 | `^[\g<a>]+`, `^[\ga]+`, `(?<A>tom\|bon)-\g{A}`, `(^(a\|b\g{-1}))`, `(?'abc'\w+):\g{abc}{2}`, `^(a.)\g-1Z`, `^(a.)\g{-1}Z`, `(?\|(aaa)\|(b))\g{1}`, `(A)(\g{ -2 }B)`, `(a)\g{ 1 }`, … |
 | `error: unterminated character set` | 13 | `cat[]`, `a[]b`, `a[]+b`, `a[]*+b`, `a[^]b`, `a[^]+b` |
+| `error: unknown extension ?P=` | 9 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<…`, `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(?P=two)\|)\|(?P<three>…`, `(?:(?(A)(?P=A)a\|b)(?P<A>X\|Y))+`, `()()()()()()()()()(?:(?(A)(?P=A)a\|b)(?P<A>X\|Y))+`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
 | `error: bad escape \3` | 8 | `^(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11*(\3\4)\1(?#)2$`, `((\3\|b)\2(a)x)+`, `((\3\|b)\2(a)){2,}`, `(\3)(\1)(a)` |
 | `error: group (*napla:...) is not supported` | 8 | `\A(*napla:.*\b(\w++))(?>.*?\b\1\b){3}`, `(*napla:a\|(.)(*ACCEPT)zz)\1..`, `(*napla:a(*ACCEPT)zz\|(.))\1..`, `(*napla:a\|(*COMMIT)(.))\1\1`, `(*napla:a\|(.))\1\1`, `^(?\|(\*)(*napla:\S*_(\2?+.+))\|(\w)(?=\S*_(\2?+\1)))+_\2$`, `^(?\|(\*)(*napla:\S*_(\3?+.+))\|(\w)(?=\S*_((\2?+\1))))+_\2$`, `(?1)(?(DEFINE)((*napla:a(*ACCEPT)x)ab))` |
-| `error: unknown extension ?P=` | 7 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<…`, `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(?P=two)\|)\|(?P<three>…`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
 | `error: verb (*NUL) is not supported` | 6 | `(*NUL)^.*`, `(*NUL)^X\NY` |
 | `error: bad escape \u` | 5 | `^a\u0041z`, `^a[m\u0041]z`, `^a\u041z`, `^\u{7a}`, `\u` |
 | `error: unknown extension ?r` | 5 | `[sk](?r:[sk])[sk]`, `s(?r)s(?-r)s(?r:s)s`, `(.) (?r:\1)` |
 | `error: verb (*CRLF) is not supported` | 5 | `(*CRLF)a.b`, `(*CRLF).*`, `(*CRLF)(*BSR_UNICODE)a\Rb`, `(*CRLF)^X.+?Z` |
 | `error: verb (*BSR_ANYCRLF) is not supported` | 4 | `(*BSR_ANYCRLF)a\Rb`, `(*BSR_ANYCRLF)(*CRLF)a\Rb`, `(*BSR_ANYCRLF)^X\R+?Z` |
+| `error: bad escape \1 at position 123 (line 3, column 13)` | 3 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …`, `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
 | `error: bad escape \8` | 3 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `A((((((((a))))))))\8B`, `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…` |
-| `error: conditional group is only supported with a look-around or VERSION condition at position 112 (line 3, column 2)` | 3 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …`, `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
 | `error: group (*scan_substring:...) is not supported` | 3 | `(?<XX>[a-z]++)##(*scan_substring:('XX').*(..)$)\2`, `(?:(?<YYY>[a-z]++)\|(?<YYY>[0-9]++)\|$)(*scan_substring:('YYY'…`, `(?<AA>a)(*scan_substring:(1,'AA',1,<AA>)a)b` |
 | `error: unbalanced parenthesis` | 3 | `(*:ab\t(d\)c)xxx`, `(*:A\Qxx)x\EB)x`, `(*:a\x{12345}b\t(d\)c)xxx` |
 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | 2 | ``\A\s*(a\|(?:[^`]{28500}){4})``, ``\A\s*((?:[^`]{28500}){4}\|a)`` |
@@ -79,10 +79,8 @@ lists each one.
 | `error: bad character class range` | 1 | `[\d-   ]` |
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
 | `error: bad escape \U` | 1 | `^a\U0041z` |
-| `error: conditional group is only supported with a look-around or VERSION condition at position 105 (line 3, column 5)` | 1 | `(?:a(?<quote> (?<apostrophe>')\|(?<realquote>")) \|<U+000A>    b(?<qu…` |
-| `error: conditional group is only supported with a look-around or VERSION condition at position 157 (line 4, column 5)` | 1 | `^(?!:)                       # colon disallowed at start<U+000A>  (…` |
-| `error: conditional group is only supported with a look-around or VERSION condition at position 39 (line 1, column 40)` | 1 | `(?(DEFINE)(?<m> 1? (?=(?<cond>2)?) 1 2 (?('cond')\|3)))<U+000A>    \…` |
-| `error: conditional group is only supported with a look-around or VERSION condition at position 39 (line 2, column 34)` | 1 | `^(?: <U+000A>(?: A\| (1? (?=(?<cond>2)?) (1) 2 (?('cond')\|3)) )<U+000A>(Z)<U+000A>…` |
+| `error: conditional group is not supported of a group in an atomic group, a possessive repeat or a look-around at positio…` | 1 | `(?(DEFINE)(?<m> 1? (?=(?<cond>2)?) 1 2 (?('cond')\|3)))<U+000A>    \…` |
+| `error: conditional group is not supported of a group in an atomic group, a possessive repeat or a look-around at positio…` | 1 | `^(?: <U+000A>(?: A\| (1? (?=(?<cond>2)?) (1) 2 (?('cond')\|3)) )<U+000A>(Z)<U+000A>…` |
 | `error: flag xx is not supported` | 1 | `<(?xxx:[a b])>` |
 | `error: group (*asr:...) is not supported` | 1 | `^(*asr:.*)` |
 | `error: group (*atomic_script_run:...) is not supported` | 1 | `^(*atomic_script_run:.{4}\|..)` |

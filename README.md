@@ -597,10 +597,19 @@ starts from the re2 syntax and differs in:
   assertion, maybe after a callout) is `(?=X)Y|(?!X)N`: exactly one of
   the two holds.  `(?(VERSION>=10.4)Y|N)` and `(?(VERSION=n.m)…)` are
   decided against PCRE2 10.46 (`10.4` is `10.40`); for `DEFINE` see
-  [Subroutine calls](#pcre2-syntax).  A group number or name or `R` as
-  condition, and a third branch raise
-  `PatternError`
-  ([syntax\_pcre\_conditional.c](tests/golden/syntax_pcre_conditional.c)).
+  [Subroutine calls](#pcre2-syntax).  A group condition `(?(n)…)`,
+  `(?(+n)…)`, `(?(-n)…)`, `(?(<name>)…)`, `(?('name')…)` or `(?(name)…)`
+  holds when the group has matched on the way to it: captures stay set
+  (also from an earlier iteration of a repeat), a subroutine call resets
+  the captures it set and a negative look-around sets none, so
+  `(x)?(?(1)a|b)` is `xa|b` and `^(?:(a)|b)+(?(1)x|y)$` matches `bby` but
+  not `aby`.  The pattern is rewritten per set of matched groups; the
+  groups of an atomic group, possessive repeat or positive look-around,
+  a repeat of a tested group of more than 64, and in a search a group
+  condition after a repeat that may set the group or not raise
+  `PatternError`, as do `R` (recursion) as condition and a third branch
+  ([syntax\_pcre\_conditional.c](tests/golden/syntax_pcre_conditional.c),
+  [syntax\_pcre\_group\_condition.c](tests/golden/syntax_pcre_group_condition.c)).
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
   (a `\` escapes nothing there); a quantifier after it repeats the item
   before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to
