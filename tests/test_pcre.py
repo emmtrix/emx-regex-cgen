@@ -246,6 +246,14 @@ CASES = [
     ("a(*F:X)|a", "", "a", True),
     ("a(*MARK:A)b(*:B)", "", "ab", True),
     ("(*UTF)(*NO_JIT)(*LIMIT_MATCH=6)a+", "", "aa", True),
+    ("a(*F)?b", "", "ab", True),
+    # Alpha assertions: (*pla:X) is (?=X), (*nlb:X) is (?<!X), ...
+    ("(*pla:foo).{6}", "", "foobar", True),
+    ("(*negative_lookahead:foo)...", "", "foo", False),
+    ("a(*plb:a)b", "", "ab", True),
+    ("a(*nlb:a)b", "", "ab", False),
+    ("(*atomic:a+)\\w", "", "aaa", True),
+    ("(*pla:a)+a", "", "a", True),
 ]
 
 
@@ -340,6 +348,10 @@ def test_unicode_classes(tmp_path) -> None:
         ("a(*UTF)", "verb \\(\\*UTF\\) is not supported"),
         ("(*CRLF)a", "verb \\(\\*CRLF\\) is not supported"),
         ("(*:a", "\\(\\*VERB\\) not terminated"),
+        ("a(*LIMIT_MATCH=1)", "verb \\(\\*LIMIT_MATCH=1\\) is not supported"),
+        ("(*LIMIT_MATCH=4294967290)a", "number in \\(\\*LIMIT_...\\) is too big"),
+        ("(*napla:a)a", "group \\(\\*napla:...\\) is not supported"),
+        ("(*sr:a)", "group \\(\\*sr:...\\) is not supported"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

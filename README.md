@@ -541,10 +541,17 @@ starts from the re2 syntax and differs in:
   match the empty string; neither can be repeated.  At the start, the
   options that do not change what matches are skipped: `(*UTF)`,
   `(*LF)`, `(*BSR_UNICODE)`, `(*NO_JIT)`, `(*NO_START_OPT)`,
-  `(*NO_AUTO_POSSESS)`, `(*NO_DOTSTAR_ANCHOR)`, `(*LIMIT_…=n)`.  Other
-  verbs (`(*THEN)`, `(*SKIP)`, `(*ACCEPT)`, `(*CRLF)`, `(*UCP)`, …) raise
-  `PatternError`
+  `(*NO_AUTO_POSSESS)`, `(*NO_DOTSTAR_ANCHOR)` and the limits
+  `(*LIMIT_…=n)` of PCRE2's backtracking matcher: the generated matcher
+  needs none and answers where PCRE2 would stop with a limit error (as
+  with PCRE2's default limits).  Other verbs (`(*THEN)`, `(*SKIP)`,
+  `(*ACCEPT)`, `(*CRLF)`, `(*UCP)`, …) raise `PatternError`
   ([syntax\_pcre\_verbs.c](tests/golden/syntax_pcre_verbs.c)).
+- **Alpha assertions** — `(*pla:X)` / `(*positive_lookahead:X)` is
+  `(?=X)`, `(*nla:X)` `(?!X)`, `(*plb:X)` `(?<=X)`, `(*nlb:X)` `(?<!X)`
+  and `(*atomic:X)` `(?>X)`, with their limits.  Non-atomic assertions
+  (`(*napla:`), script runs (`(*sr:`) and `(*scan_substring:` raise
+  `PatternError`.
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
   (a `\` escapes nothing there); a quantifier after it repeats the item
   before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to
