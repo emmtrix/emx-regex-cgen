@@ -163,6 +163,47 @@ CASES = [
     ("\\p{Xuc}", "", chr(0xA0), True),
     ("[^\\p{Xuc}]", "", "a", True),
     ("\\p{^Xwd}", "", "-", True),
+    # Escapes: \e, \cX (upper case, XOR 0x40), \o{..}, a short \x, blanks
+    # in braces, \N{U+hh}, a non-ASCII character.
+    ("\\e", "", "\x1b", True),
+    ("\\ca\\c[\\c:\\c?", "", "\x01\x1bz\x7f", True),
+    ("\\o{101}\\o{ 102 }", "", "AB", True),
+    ("\\xBz", "", "\x0bz", True),
+    ("\\x{ 41 }", "", "A", True),
+    ("\\N{U+41}+", "", "AA", True),
+    ("\\N{ U+41\t}\\x{\t42 }", "", "AB", True),
+    ("[\\N{U+41}-Z]", "", "Q", True),
+    ("\\" + chr(0xE9), "", chr(0xE9), True),
+    # \N is any character but "\n", whatever the flags; \N{2} repeats it.
+    ("\\N{2}", "", "ab", True),
+    ("(?s)\\N", "", "\n", False),
+    # \R is a line break, "\r\n" taken whole.
+    ("\\R", "", chr(0x2028), True),
+    ("\\R+", "", "\r\n\n", True),
+    ("\\R\\n", "", "\r\n", False),
+    ("\\R{2}", "", "\r\n", False),
+    # \Z is the end of the input or before a final "\n"; \G the start.
+    ("a\\Z\\n", "", "a\n", True),
+    ("a\\Z", "", "a\n", False),
+    ("\\Gab", "", "ab", True),
+    ("a\\Gb", "", "ab", False),
+    # \E alone is ignored; in a class [\b] is a backspace, \1 to \7 are
+    # octal and \8, \9 are the digits.
+    ("a\\E+", "", "aa", True),
+    ("[a\\E-\\Ec]", "", "b", True),
+    ("[\\b]", "", "\x08", True),
+    ("[\\1]", "", "\x01", True),
+    ("[\\8\\9]", "", "9", True),
+    # \Q...\E in a class: quoted characters are literals ("-" and "]"
+    # too) but may end a range; marks at the start are skipped.
+    ("[\\Qa-z\\E]", "", "q", False),
+    ("[\\Qa-z\\E]", "", "-", True),
+    ("[\\Qa\\E-z]", "", "q", True),
+    ("[z\\Qa-d]\\E]", "", "]", True),
+    ("[a-\\Q\\E]", "", "-", True),
+    ("[\\Q^\\Ea]", "", "^", True),
+    ("[\\E^\\Q\\E]a]", "", "]", False),
+    ("[\\E^\\Q\\E]a]", "", "b", True),
 ]
 
 
@@ -220,6 +261,19 @@ def test_unicode_classes(tmp_path) -> None:
         ("\\p{gc=Lu}", "unknown Unicode property name: 'gc=Lu'"),
         ("\\p{sc=Lu}", "unknown Unicode property name: 'sc=Lu'"),
         ("\\p{sc=}", "unknown Unicode property name: 'sc='"),
+        ("\\N{name}", "only \\\\N\\{U\\+hh\\}"),
+        ("[\\N]", "bad escape"),
+        ("[\\R]", "bad escape"),
+        ("\\c", "bad escape"),
+        ("\\x", "incomplete escape"),
+        ("\\x{d800}", "bad escape"),
+        ("\\N{U+D800}", "bad escape"),
+        ("\\o{8}", "bad escape"),
+        ("\\E+", "nothing to repeat"),
+        ("a\\Z+", "quantifier does not follow a repeatable item"),
+        ("\\N{U+ 41}", "bad escape"),
+        ("[a\\Q]", "unterminated character set"),
+        ("[a-\\Q-\\E]", "bad character class range"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

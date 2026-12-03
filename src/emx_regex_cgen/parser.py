@@ -420,6 +420,8 @@ def _pcre_class(ch: str, unicode_classes: bool) -> tuple | None:
 # PCRE's quantifier "{m}", "{m,}", "{m,n}" or "{,n}": blanks around the
 # numbers are allowed.
 _PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\}")
+# The start of PCRE's "\N{U+hh}" (blanks allowed inside the braces).
+_PCRE_CODE_POINT = _re.compile(r"\{[ \t]*U\+")
 
 
 class _Parser:
@@ -437,6 +439,7 @@ class _Parser:
         # PCRE: the nodes that already are the first match of what they
         # replace (an atomic group, a possessive repeat), by id.
         self._first_nodes: dict[int, tuple] = {}
+        self._cc_quoted = False  # PCRE: inside "\Q...\E" in a class
 
     # -- helpers -------------------------------------------------------------
 
@@ -620,8 +623,10 @@ class _Parser:
         # Free-spacing mode allows blanks and comments before a quantifier
         # ("(?x)a *" is "a*", as in PCRE and Python).
         self._skip_verbose()
-        while self.source.startswith("\\Q\\E", self.pos):
-            self.pos += 4  # "a\Q\E{2}" is "a{2}"
+        while self.source.startswith("\\Q\\E", self.pos) or (
+            self._pcre and self.source.startswith("\\E", self.pos)
+        ):
+            self.pos += 4 if self.source[self.pos + 1] == "Q" else 2  # "a\Q\E{2}" is "a{2}"
             self._skip_verbose()
         quant = self._quantifier()
         if quant is None:
@@ -641,6 +646,7 @@ class _Parser:
             return node
         if self._pcre and (
             self.source[atom_pos] in "^$"
+            or self.source.startswith("\\Z", atom_pos)
             or (isinstance(atom_result, tuple) and atom_result[0] is AT)
         ):
             # PCRE repeats a look-around but no other assertion ("$*").
@@ -1201,12 +1207,18 @@ class _Parser:
         self.pos = saved
         return None
 
+    def _pcre_bounded_quantifier_at(self) -> bool:
+        """True when a PCRE ``{m,n}`` quantifier starts at the current
+        position (nothing consumed)."""
+        match = _PCRE_BRACES.match(self.source, self.pos)
+        return match is not None and bool(match.group(1) or match.group(3))
+
     def _pcre_bounded_quantifier(self):
         """PCRE's ``{m}``, ``{m,}``, ``{m,n}`` and ``{,n}`` (blanks around the
         numbers allowed), or ``None`` (literal text)."""
-        match = _PCRE_BRACES.match(self.source, self.pos)
-        if match is None or not (match.group(1) or match.group(3)):
+        if not self._pcre_bounded_quantifier_at():
             return None
+        match = _PCRE_BRACES.match(self.source, self.pos)
         m_str, comma, n_str = match.groups()
         m = int(m_str or "0")
         n = m if not comma else int(n_str) if n_str else MAXREPEAT
@@ -1232,19 +1244,26 @@ class _Parser:
         compiler resolves a nested class before case folding, as
         Oniguruma folds the whole class once."""
         self._advance()  # consume '['
-        negate = self._peek() == "^"
-        if negate:
+        negate = False
+        while True:
+            self._skip_class_quotes()  # PCRE: "[\E^\Q\E]]" is "[^]]"
+            if negate or self._cc_quoted or self._peek() != "^":
+                break
+            negate = True
             self._advance()
         operands: list[list] = [[]]  # the operands of "&&"
         items = operands[0]
 
         # ``]`` immediately after ``[`` or ``[^`` is a literal.
-        if self._peek() == "]":
+        if self._peek() == "]" and not self._cc_quoted:
             items.append((LITERAL, ord("]")))
             self._advance()
 
-        while not self._at_end and self._peek() != "]":
-            posix = _POSIX_RE.match(self.source, self.pos)
+        while True:
+            self._skip_class_quotes()
+            if self._at_end or (self._peek() == "]" and not self._cc_quoted):
+                break
+            posix = None if self._cc_quoted else _POSIX_RE.match(self.source, self.pos)
             if posix:
                 items.append(self._posix_class(posix))
                 continue
@@ -1258,16 +1277,21 @@ class _Parser:
                 continue
             range_pos = self.pos
             atom = self._cc_atom()
+            self._skip_class_quotes()
 
             # Look-ahead for a range ``a-z``.
             if (
                 self._peek() == "-"
+                and not self._cc_quoted
                 and self.pos + 1 < len(self.source)
-                and self.source[self.pos + 1] != "]"
+                and not self._dash_ends_class()
                 and not (self._onig and self.source.startswith("&&", self.pos + 1))
             ):
                 self._advance()  # consume '-'
-                if _POSIX_RE.match(self.source, self.pos):
+                self._skip_class_quotes()
+                if self._at_end:  # "[a-\\E"
+                    raise self._error("unterminated character set")
+                if not self._cc_quoted and _POSIX_RE.match(self.source, self.pos):
                     raise self._error("bad character class range")
                 if self._onig and self._peek() == "[":
                     # "[a-[x]]": Oniguruma's reading is not a range either.
@@ -1333,8 +1357,36 @@ class _Parser:
         items.extend((RANGE, r) for r in ranges)
         return (IN, items)
 
+    def _skip_class_quotes(self) -> None:
+        r"""PCRE: step over the ``\Q`` and ``\E`` marks at the current
+        position of a class.  Between them (:attr:`_cc_quoted`) every
+        character is a literal, ``-`` and ``]`` too: ``[\Qa-z\E]`` is
+        ``[az-]``, while ``[\Qa\E-z]`` is the range ``a-z``; a ``\E``
+        alone is ignored."""
+        if not self._pcre:
+            return
+        src = self.source
+        while src.startswith("\\E", self.pos) or (
+            not self._cc_quoted and src.startswith("\\Q", self.pos)
+        ):
+            self._cc_quoted = src[self.pos + 1] == "Q"
+            self.pos += 2
+
+    def _dash_ends_class(self) -> bool:
+        """True when the ``-`` at the current position is the last character
+        of the class (a literal ``-``), the ``\\Q``/``\\E`` marks after it
+        stepped over."""
+        pos, quoted = self.pos, self._cc_quoted
+        self.pos += 1
+        self._skip_class_quotes()
+        ends = self._peek() == "]" and not self._cc_quoted
+        self.pos, self._cc_quoted = pos, quoted
+        return ends
+
     def _cc_atom(self):
         """Parse one atom inside a character class."""
+        if self._cc_quoted:
+            return (LITERAL, ord(self._advance()))
         if self._peek() == "\\":
             return self._cc_escape()
         return (LITERAL, ord(self._advance()))
@@ -1365,7 +1417,9 @@ class _Parser:
             items = [(RANGE, r) for r in _HEX_DIGIT]
             return (IN, items if ch == "h" else [(NEGATE, None), *items])
 
-        literal = self._char_escape(ch, esc_pos)
+        if self._pcre and ch == "b":
+            return (LITERAL, 8)  # backspace
+        literal = self._char_escape(ch, esc_pos, in_class=True)
         if literal is not None:
             return (LITERAL, literal)
 
@@ -1374,17 +1428,29 @@ class _Parser:
             negate = negate ^ (ch == "P")
             return (UNICODE_PROPERTY, (name, negate))
 
+        if self._pcre and ch in "89":
+            return (LITERAL, ord(ch))  # "[\8]" is "8"
         return self._punct_escape(ch, esc_pos)
 
-    def _char_escape(self, ch: str, esc_pos: int) -> int | None:
+    def _char_escape(self, ch: str, esc_pos: int, in_class: bool = False) -> int | None:
         """The code point of a character escape ``\\<ch>...`` (``\\n``,
-        ``\\x41``, ``\\101``, ...; *ch* consumed), or ``None``."""
+        ``\\x41``, ``\\101``, ...; *ch* consumed), or ``None``.  In a
+        PCRE class (*in_class*) a lone ``\\1`` to ``\\7`` is octal too."""
         simple = {"n": 10, "t": 9, "r": 13, "f": 12, "v": 11, "a": 7}
-        if self._onig:
+        if self._onig or self._pcre:
             simple["e"] = 27
         if ch in simple:
             return simple[ch]
-        if ch == "x" or ch == "0" or ("1" <= ch <= "7" and self._octal_follows()):
+        if self._pcre and ch == "N" and (start := _PCRE_CODE_POINT.match(self.source, self.pos)):
+            # "\N{U+hh}": a code point (a bare "\N" is "[^\n]").
+            end = self.source.find("}", self.pos)
+            digits = self.source[start.end() : end].rstrip(" \t") if end >= 0 else ""
+            if not _is_hex(digits) or not self._code_point_ok(int(digits, 16)):
+                raise self._error(f"bad escape \\N{{U+{digits}}}", esc_pos)
+            self.pos = end + 1
+            return int(digits, 16)
+        octal = "1" <= ch <= "7" and (self._octal_follows() or (self._pcre and in_class))
+        if ch == "x" or ch == "0" or octal:
             braced = ch == "x" and self._peek() == "{"
             if ch == "x":
                 value = self._hex_escape(esc_pos)
@@ -1401,6 +1467,16 @@ class _Parser:
                 # pattern, not code points: "\xc3\xa9" is "é".
                 return self._utf8_escape(value, esc_pos)
             return value
+        if self._pcre:
+            if ch == "o" and self._peek() == "{":
+                return self._braced_number(8, "o", esc_pos)
+            if ch == "c":
+                # Control character: "\cA" / "\ca" is 0x01, "\c?" is 0x7F,
+                # "\c:" is "z" (the upper case letter XOR 0x40).
+                if self._at_end or not 0x20 <= ord(self._peek()) <= 0x7E:
+                    raise self._error("bad escape \\c", esc_pos)
+                return ord(self._advance().upper()) ^ 0x40
+            return None
         if not self._onig:
             return None
         if ch == "u":
@@ -1511,6 +1587,25 @@ class _Parser:
         if ch == "Q" and not self._onig:
             return self._quoted_literal()
 
+        if self._pcre:
+            if ch == "E":  # a "\E" without "\Q" is ignored
+                return _Quoted([])
+            if ch == "G":
+                return (AT, AT_SEARCH_START)
+            if ch == "Z":
+                return _pcre_end()
+            if ch == "N" and not _PCRE_CODE_POINT.match(self.source, self.pos):
+                if self._peek() == "{" and not self._pcre_bounded_quantifier_at():
+                    # "\N{name}": PCRE2 knows no character names.
+                    raise self._error("bad escape \\N{...} (only \\N{U+hh})", esc_pos)
+                return (IN, [(NEGATE, None), (LITERAL, 10)])  # whatever the flags
+            if ch == "R":
+                # A line break: "(?>\r\n|\v)", "\r\n" taken whole.
+                crlf = [(LITERAL, 13), (LITERAL, 10)]
+                vspace = (IN, [(RANGE, r) for r in _PCRE_VSPACE])
+                branches = [crlf, [(LOOKAHEAD, (True, crlf)), vspace]]
+                return (BRANCH, (None, branches))
+
         if self._onig:
             if ch == "G":
                 return (AT, AT_SEARCH_START)
@@ -1587,8 +1682,11 @@ class _Parser:
 
         As in re2, only ASCII punctuation may be escaped to stand for itself;
         an unknown letter, digit or non-ASCII escape is an error rather than
-        a silent literal (``\\h`` is not ``h``).
+        a silent literal (``\\h`` is not ``h``).  PCRE also takes a non-ASCII
+        character (``\\é`` is ``é``).
         """
+        if self._pcre and not ch.isascii():
+            return (LITERAL, ord(ch))
         if not ch.isascii() or ch.isalnum():
             raise self._error(f"bad escape \\{ch}", esc_pos)
         return (LITERAL, ord(ch))
@@ -1596,13 +1694,14 @@ class _Parser:
     # -- shared escape helpers -----------------------------------------------
 
     def _hex_escape(self, esc_pos: int) -> int:
-        r"""Parse ``\xNN`` or ``\x{NNNN}`` (Oniguruma: also ``\xN``)."""
+        r"""Parse ``\xNN`` or ``\x{NNNN}`` (Oniguruma, PCRE: also ``\xN``)."""
         if not self._at_end and self._peek() == "{":
             return self._braced_number(16, "x", esc_pos)
         hex_str = self.source[self.pos : self.pos + 2]
-        if self._onig and hex_str[:1] and _is_hex(hex_str[0]) and not _is_hex(hex_str):
+        short = self._onig or self._pcre
+        if short and hex_str[:1] and _is_hex(hex_str[0]) and not _is_hex(hex_str):
             hex_str = hex_str[0]
-        if len(hex_str) < 2 and not (self._onig and hex_str):
+        if len(hex_str) < 2 and not (short and hex_str):
             raise self._error("incomplete escape \\x", esc_pos)
         if not _is_hex(hex_str):
             raise self._error(f"bad escape \\x{hex_str}", esc_pos)
@@ -1610,7 +1709,8 @@ class _Parser:
         return int(hex_str, 16)
 
     def _braced_number(self, base: int, esc_ch: str, esc_pos: int) -> int:
-        r"""Parse the ``{N}`` of ``\x{N}`` (hex) or ``\o{N}`` (octal)."""
+        r"""Parse the ``{N}`` of ``\x{N}`` (hex) or ``\o{N}`` (octal); PCRE
+        allows blanks around N."""
         self._advance()  # consume '{'
         start = self.pos
         while not self._at_end and self._peek() != "}":
@@ -1619,10 +1719,17 @@ class _Parser:
             raise self._error(f"incomplete escape \\{esc_ch}{{...", esc_pos)
         digits = self.source[start : self.pos]
         self._advance()
+        if self._pcre:
+            digits = digits.strip(" \t")
         valid = _is_hex(digits) if base == 16 else bool(digits) and set(digits) <= set("01234567")
-        if not valid or int(digits, base) > 0x10FFFF:
+        if not valid or not self._code_point_ok(int(digits, base)):
             raise self._error(f"bad escape \\{esc_ch}{{{digits}}}", esc_pos)
         return int(digits, base)
+
+    def _code_point_ok(self, value: int) -> bool:
+        """True for a code point an escape may name: up to U+10FFFF, and in
+        PCRE (UTF mode) no surrogate."""
+        return value <= 0x10FFFF and not (self._pcre and 0xD800 <= value <= 0xDFFF)
 
     def _quoted_literal(self):
         r"""Parse ``\Q...\E`` into literal AST items."""

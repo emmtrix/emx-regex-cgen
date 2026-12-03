@@ -490,6 +490,18 @@ starts from the re2 syntax and differs in:
   vertical white space (`\n` to `\r`, U+0085, U+2028, U+2029); with
   `unicode_classes` `\s` is White_Space.  A range cannot start or end
   at a class escape (`[\d-z]` raises `PatternError`).
+- **Escapes** — `\e` is ESC, `\cX` the control character of *X*
+  (upper case, XOR 0x40: `\c?` is DEL), `\o{101}` octal; `\x` takes one or
+  two hex digits and braces may hold blanks around the number
+  (`\x{ 41 }`); `\N{U+hh}` is a code point.  An escaped non-ASCII
+  character is that character.  `\N` is any character but `\n` whatever
+  the flags, `\R` a line break (`\r\n` taken whole, as `(?>\r\n|\v)`),
+  `\Z` the end of the input or before a final `\n`, `\G` the start of
+  the match.  A `\E` without `\Q` is ignored.  In a class `\b` is a
+  backspace, `\1` to `\7` are octal and `\8`, `\9` the digits, and the
+  characters of `\Q…\E` are literals (also `-`, `]` and a leading `^`)
+  that may end a range (`[\Qa\E-z]`)
+  ([syntax\_pcre\_escapes.c](tests/golden/syntax_pcre_escapes.c)).
 - **Quantifiers** — `{,n}` is `{0,n}` and blanks may surround the
   (ASCII) numbers (`a{ 1 , 2 }`); `{,}` stays literal text.  Possessive
   quantifiers (`*+`, `++`, `?+`, `{n,m}+`) never give back what they

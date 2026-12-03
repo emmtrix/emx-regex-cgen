@@ -17,7 +17,7 @@ lists each one.
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
 | re2/PCRE2 | [`re2_compat_results.json`](re2_compat_results.json) | re2 | full match | 3223 | 3231 | 99.7 % |
-| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1647 | 3457 | 47.6 % |
+| PCRE2 (non-re2) | [`pcre2_nonre2_results.json`](pcre2_nonre2_results.json) | PCRE2 10.46 | full match | 1759 | 3457 | 50.8 % |
 | HF full match | [`tokenizer_compat_results.json`](tokenizer_compat_results.json) | `regex` module | full match | 45 | 45 | 100.0 % |
 | HF scan | [`tokenizer_scan_results.json`](tokenizer_scan_results.json) | `tokenizers 0.23.3` | scan | 119 | 119 | 100.0 % |
 
@@ -32,55 +32,46 @@ lists each one.
 
 ## PCRE2 (non-re2)
 
-### Not supported (1810)
+### Not supported (1698)
 
 | Reason | Count | Patterns |
 |---|---:|---|
 | `error: nothing to repeat` | 416 | `^a+(*FAIL)`, `a+b?c+(*FAIL)`, `a+b?(*PRUNE)c+(*FAIL)`, `a+b?(*COMMIT)c+(*FAIL)`, `a+b?(*SKIP)c+(*FAIL)`, `^(?:aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `^(aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `a+b?(*THEN)c+(*FAIL)`, `(A (A\|B(*ACCEPT)\|C) D)(E)`, `^(?=a(*SKIP)b\|ac)`, … |
 | `error: look-behind is not supported` | 205 | `(?<!bar)foo`, `\w{3}(?<!bar)foo`, `(?<=(foo)a)bar`, `(?<=a(?i)b)(\w\w)c`, `(?<=(foo))bar\1`, `(?<=foo\n)^bar`, `(?<=(?<!foo)bar)baz`, `(?<=a)b`, `(?<!c)b`, `(?<![cd])b`, … |
 | `error: unknown extension ?(` | 189 | `(?:(a)\|b)(?(1)A\|B)`, `^(a)?(?(1)a\|b)+$`, `^(?(?=abc)\w{3}:\|\d\d)`, `^(?(?!abc)\d\d\|\w{3}:)$`, `(?(?<=foo)bar\|cat)`, `(?(?<!foo)cat\|bar)`, `( \( )? [^()]+ (?(1) \) \|) `, `( \( )? [^()]+ (?(1) \) ) `, `^(?(2)a\|(1)(2))+$`, `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}  \|  \d{2}-\d{2}-\d{…`, … |
-| `error: bad escape \1` | 122 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
+| `error: bad escape \1` | 119 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
 | `error: unknown extension ?1` | 82 | `^(?=(?1))?[az]([abc])d`, `(a(b)\|(c))(?1)`, `(?1)(a(b)\|(c))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(?:((.)(?1)\2\|)\|((.)(?3)\4\|.))$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `^\W*+(?:((.)\W*+(?1)\W*+\2\|)\|((.)\W*+(?3)\W*+\4\|\W*+.\W*+))\…`, `^((.)(?1)\2\|.)$`, … |
 | `error: unknown extension ?[` | 72 | `(?[\n])`, `^(?[\x61])b`, `^(?[\x61])+b`, `(?[ [[:graph:]] ])`, `(?[ [:graph:] ])`, `(?[ [[:graph:]\x02] ])`, `(?[\E\n])`, `(?[\n \Q\E])`, `(?[ ( \x02 + [:graph:] ) \| [ \x02 [:graph:] ] ])`, `(?[ \d ])`, … |
 | `error: bad escape \X` | 71 | `\X\X`, `\X{0,3}+`, `\X{1,3}+`, `\X*`, `\X+`, `\X{2,}+`, `\X?+`, `\X++`, `^(\X*)C`, `^(\X*?)C`, … |
 | `error: unknown extension ?C` | 62 | `(?C1)b`, `\w+(?C1)`, `abc(?C)def`, `abc(?C)de(?C1)f`, `(?C1)\dabc(?C2)def`, `(abc)(?C)de(?C1)f`, `(?C0)(abc(?C1))*`, `(\d{3}(?C))*`, `((xyz)(?C)p\|(?C1)xyzabc)`, `(X)((xyz)(?C)p\|(?C1)xyzabc)`, … |
 | `error: bad escape \K` | 32 | `(foo)\Kbar`, `(foo)(\Kbar\|baz)`, `(foo\Kbar)baz`, `abc\K\|def\K`, `ab\Kc\|de\Kf`, `^abc\K`, `(?>a\Kb)`, `((?>a\Kb))`, `(a\Kb)`, `^a\Kcz\|ac`, … |
 | `error: unknown extension ?R` | 29 | `\w(?R)*\w`, `(?!\w)(?R)`, `(?=\w)(?R)`, `(a+\|(?R)b)`, `\(  ( (?>[^()]+) \| (?R) )* \) `, `\(  (?: (?>[^()]+) \| (?R) ) \) `, `\(  (?: (?>[^()]+) \| (?R) )? \) `, `\( ( ( (?>[^()]+) \| (?R) )* ) \) `, `\( (123)? ( ( (?>[^()]+) \| (?R) )* ) \) `, `\( ( (123)? ( (?>[^()]+) \| (?R) )* ) \) `, … |
-| `error: bad escape \R` | 28 | `\s*\R`, `\S*\R`, `X\h*\R`, `X\H*\R`, `X\H+\R`, `X\H++\R`, `(\R*)(.)`, `(\R)*(.)`, `^\R`, `^\R{2,3}x`, … |
 | `error: unknown extension ?\|` | 23 | `(?\|(abc)\|(xyz))\1`, `(?\|(abc)\|(xyz))(?1)`, `^(?\|(abc)\|(def))\1`, `^(?\|(abc)\|(def))(?1)`, `(?\|(\k'Pm')\|(?'Pm'))`, `(?\|(aaa)\|(b))\g{1}`, `(?\|(aaa)\|(b))(?1)`, `(?\|(aaa)\|(b))`, `(?\|(?'a'aaa)\|(?'a'b))\k'a'`, `(?\|(?'a'aaa)\|(?'a'b))(?'a'cccc)\k'a'`, … |
+| `mismatch: 1 of 1 subjects differ` | 22 | `<(?:[a b])>`, `^a\x1z`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, … |
 | `error: bad escape \g` | 21 | `^[\g<a>]+`, `^[\ga]+`, `(?<A>tom\|bon)-\g{A}`, `(^(a\|b\g{-1}))`, `^(a.)\g-1Z`, `^(a.)\g{-1}Z`, `(A)(\g{ -2 }B)`, `(a)\g{ 1 }`, `^(?<name>a\|b\g<name>c)`, `^(?<name>a\|b\g'name'c)`, … |
-| `mismatch: 1 of 1 subjects differ` | 21 | `<(?:[a b])>`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, `^[[:alpha:]]*`, `^[[:alnum:]]*`, `^[[:cntrl:]]*`, `^[[:print:]]*`, `^A\s+Z`, `^[[:print:]]+$`, … |
-| `error: bad escape \Z` | 20 | `\Aabc\Z`, `\A(.)*\Z`, `a\Z`, `b\Z`, `\Z`, `ab\Z`, `abc\Z`, `a\d\Z` |
 | `error: possessive quantifier is only supported of a group whose matches have one length` | 18 | `^(?:a\|ab)++c`, `^(?>a\|ab)++c`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `\A.*?(?:a\|bc)++`, `\A.*?(a\|bc)++`, ` ^ ( a + ) + + \w $ `, `\A(?:[^\"]++\|\"(?:[^\"]*+\|\"\")*+\")++`, `\A(?:[^\"]++\|\"(?:[^\"]++\|\"\")*+\")++`, … |
 | `error: unknown extension ?&` | 18 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<byte>2[0-4]\d\|25[0-5]\|…`, `(?<pn> \( ( [^()]++ \| (?&pn) )* \) )`, `^(?&t)(?(DEFINE)(?<t>a\Kb))$`, `(?&t)(?#()(?(DEFINE)(?<t>a))`, `^(?&t)*+(?(DEFINE)(?<t>a))\w$`, `^(?&t)*(?(DEFINE)(?<t>a))\w$`, `(?>(?&t)c\|(?&t))(?(DEFINE)(?<t>a\|b(*PRUNE)c))`, `(?&word)*  (?(DEFINE) (?<word> \w+ ) )  \.`, `(?&word)*  \. (?<word> \w+ )`, … |
 | `error: unknown Unicode property name: 'bidicontrol'` | 16 | `\p{bidicontrol}+`, `[\p{bidicontrol}]+`, `[\p{bidicontrol}]+?`, `[\p{bidicontrol}]++`, `[\p{bidicontrol}<>]+`, `\P{bidicontrol}+`, `\p{^bidicontrol}+`, `\p{bidicontrol}+?`, `\p{bidicontrol}++` |
 | `error: unknown extension ?a` | 16 | `\d(?aD)\d(?-aD)\d`, `\d(?a)\d(?-a)\d`, `>\s(?aS)\s(?-aS)\s<`, `>\s(?a)\s(?-a)\s<`, `\w(?aW)\w(?-aW)\w`, `\w(?a)\w(?-a)\w`, `(?aP)[[:alnum:]]+`, `(?aP)[[:alnum:]\d]+` |
-| `error: atomic group is only supported of matches of one length, of a repeat of one length or of alternatives of these` | 14 | `(?>.*\/)foo`, `(?>(\.\d\d[1-9]?))\d+`, `(?>a(?i)b+)+c`, `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword`, `word (?>[a-zA-Z0-9]+ ){0,30}otherword`, `((?>(a+)b)+(aabab))`, `(?>.*?a)(?<=ba)`, `(?>.*?a)b`, `(?>a+b)` |
+| `error: atomic group is only supported of matches of one length, of a repeat of one length or of alternatives of these` | 15 | `(?>.*\/)foo`, `(?>(\.\d\d[1-9]?))\d+`, `(?>a(?i)b+)+c`, `word (?>(?:(?!otherword)[a-zA-Z0-9]+ ){0,30})otherword`, `word (?>[a-zA-Z0-9]+ ){0,30}otherword`, `((?>(a+)b)+(aabab))`, `(?>.*?a)(?<=ba)`, `(?>.*?a)b`, `^A(?>\R+)`, `(?>a+b)` |
 | `error: unknown extension ?'` | 13 | `(?'abc'\w+):\k<abc>{2}`, `(?'abc'\w+):\g{abc}{2}`, `^ (?:(?<A>A)\|(?'B'B)(?<A>A)) (?('A')x) (?(<B>)y)$`, `(?'name'ab)\k{ name }(?P=name)`, `(?<abc>x)(?'xyz'y)`, `(?=(?'abc'\w+))\k<abc>:`, `(?'abc'a\|b)(?<abc>d\|e)\k<abc>{2}`, `(?'abc'a\|b)(?<abc>d\|e)(?&abc){2}`, `(?<A> (?'B' abc (?(R) (?(R&A)1) (?(R&B)2) X  \|  (?1)  (?2)  …`, `a\|(?'X'b)c`, … |
 | `error: unterminated character set` | 13 | `cat[]`, `a[]b`, `a[]+b`, `a[]*+b`, `a[^]b`, `a[^]+b` |
-| `error: bad escape \Q` | 11 | `[z\Qa-d]\E]`, `^[a\Q]bc\E]`, `^[a-\Q\E]`, `[\Qa]\E]+`, `[\Q]a\E]+`, `[\Qabc\E-z]+`, `[\Qa-\Ez]+`, `[z\Qa-d]Ä<U+0080>\E]`, `[\Q\n\E]` |
 | `error: start anchor or word boundary inside look-ahead is not supported` | 10 | `(?!^)abc`, `(?=^)abc`, `(?!\A)x`, `(?!^)x` |
 | `error: unknown extension ?#` | 9 | `   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# the…`, `(?x)   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?#…`, `^a(?#xxx){3}c`, `^a (?#xxx) (?#yyy) {3}c`, `a{(?#XYZ),2}` |
 | `error: bad escape \3` | 8 | `^(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11*(\3\4)\1(?#)2$`, `((\3\|b)\2(a)x)+`, `((\3\|b)\2(a)){2,}`, `(\3)(\1)(a)` |
-| `error: bad escape \N` | 8 | `^\N+`, `^\N{1,}`, `\N{4}`, `A\NB.`, `\N{U+1234}`, `[\N{U+1234}]`, `\N{ U+1234 }` |
-| `error: bad escape \c` | 8 | `^\ca\cA\c[;\c:`, `a\c\X`, `\c@\cA\cb\cC\cd\cE\cf\cG\ch\cI\cJ\cK\cl\cm\cN\cO\cp\cq\cr\cS…`, `\cU`, `\c[\c\\c]\c^\c_`, `\c?`, `^\ca\cA\c[\c{\c:` |
 | `error: bad escape \2` | 7 | `(([a-c])b*?\2)*`, `(([a-c])b*?\2){3}`, `(\2\|a)(\1)`, `(Z)(a)\2{1,2}?(?-i)\1X`, `(a)(b)(c)\2`, `(a)bc\|(a)(b)\2` |
-| `error: bad escape \G` | 7 | `\Gabc`, `\Gabc.`, `\G(?:(?=(\1.\|)(.))){1,13}?(?!.*\2.*\2)\1\K\2` |
 | `error: bad escape \k` | 7 | `(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?<n>A)(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?<A>tom\|bon)-\k{A}`, `\k<A>*(?<A>aa)(?<A>bb)`, `[\k<1>]`, `(?:(?<A>ss)\|(?<A>kk)) \k<A>`, `(?:(?<A>s)\|(?<A>k)) \k<A>{3,}!` |
 | `mismatch: 1 of 2 subjects differ` | 7 | `<(?xxx:[a b])>`, `>\s+<`, `>[\s]+<`, `^[[:digit:]]+$` |
 | `mismatch: 2 of 2 subjects differ` | 7 | `^A\s+Z`, `^A[\s]+Z`, `>[[:space:]]+<` |
-| `error: bad escape \8` | 6 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `^[A\8B\9C]+$`, `A((((((((a))))))))\8B`, `A[\8\9]B`, `A[\8]B[\9]C`, `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…` |
-| `error: bad escape \E` | 6 | `^\Eabc`, `^[\Eabc]`, `^[a-\Ec]`, `^[a\E\E-\Ec]`, `^[\E\Qa\E-\Qz\E]+`, `a{\E1,2}` |
 | `error: unknown extension ?P=` | 6 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<…`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 5 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x…`, `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(       …`, `(\|]+){2,2452}` |
-| `error: bad escape \b` | 5 | `^[\w][\W][\s][\S][\d][\D][\b][\n][\c]][\022]`, `^([^a])([^\b])([^c]*)([^d]{3,4})`, `[\b]` |
 | `error: bad escape \u` | 5 | `^a\u0041z`, `^a[m\u0041]z`, `^a\u041z`, `^\u{7a}`, `\u` |
 | `error: nothing to repeat at position 1 (line 1, column 2)` | 5 | `(*: A \ and #comment<U+000A>     \ B)x`, `(*:A<U+000A>B)x` |
 | `error: unknown extension ?2` | 5 | `(foo ( \( ((?:(?> [^()]+ )\|(?2))*) \) ) )`, `(a)(?2){2}(.)`, `(?2)[]a()b](abc)(xyz)`, `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b))`, `^(a(?2))(b)(?1)` |
 | `error: unknown extension ?P>` | 5 | `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(?P=two)\|)\|(?P<three>…`, `^(?P>abc)(?<abc>x\|y)`, `^(?P>abc)(?P<abc>x\|y)` |
 | `error: unknown extension ?r` | 5 | `[sk](?r:[sk])[sk]`, `s(?r)s(?-r)s(?r:s)s`, `(.) (?r:\1)` |
-| `error: bad escape \x0{` | 4 | `A\x0{2,3}Z`, `\x0{ab}` |
 | `error: unknown Unicode property name: 'bidi class:L'` | 4 | `\p{bidi class:L}+`, `\P{bidi class:L}+` |
+| `error: bad escape \8` | 3 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `A((((((((a))))))))\8B`, `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…` |
 | `error: missing flag` | 3 | `(A)(?-1)(?+1)(B)`, `(A)((?-2)B)`, `(ab\|c)(?-1)` |
 | `error: unknown Unicode property name: 'bidi class = al'` | 3 | `\p{bidi class = al}`, `\p{bidi class = al}+` |
 | `error: unknown extension ?( at position 113 (line 3, column 3)` | 3 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …`, `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
@@ -89,9 +80,6 @@ lists each one.
 | `error: unknown extension ?J` | 3 | `(?J)^((?P<A>a1)\|(?P<A>a2)b)`, `^(?P<A>a) (?J:(?P<B>b)(?P<B>c)) (?P<C>d)`, `(?J)(?:(?<A>a)\|(?<A>b))` |
 | `mismatch: 2 of 5 subjects differ` | 3 | `^[[:punct:]]+$`, `^[[:^punct:]]+$`, `^[[:xdigit:]]+$` |
 | `SizeLimitExceeded: NFA state limit exceeded (50000)` | 2 | ``\A\s*(a\|(?:[^`]{28500}){4})``, ``\A\s*((?:[^`]{28500}){4}\|a)`` |
-| `error: bad escape \e` | 2 | `abcd\t\n\r\f\a\e\071\x3b\$\\\?caxyz` |
-| `error: bad escape \o` | 2 | `^A\o{123}B`, `\o{ 1234 }` |
-| `error: bad escape \<U+0081>` | 2 | `^\<U+0081>` |
 | `error: bad repetition operator` | 2 | `x(?U)a++b`, `(?U)xa++b` |
 | `error: unknown Unicode property name: ' bidi_control '` | 2 | `\p{ bidi_control }` |
 | `error: unknown Unicode property name: 'Bidi_Class : AL'` | 2 | `\p{Bidi_Class : AL}++` |
@@ -117,11 +105,6 @@ lists each one.
 | `error: bad escape \9` | 1 | `A(((((((((a)))))))))\9B` |
 | `error: bad escape \U` | 1 | `^a\U0041z` |
 | `error: bad escape \X at position 2 (line 1, column 3)` | 1 | `\C\X*TÓ<U+0085>;<U+000D><U+000A>{0,6}\v+<U+000D>F<U+000A>` |
-| `error: bad escape \x1z` | 1 | `^a\x1z` |
-| `error: bad escape \xBz` | 1 | `^A\xBz` |
-| `error: bad escape \xc)` | 1 | `(\x0e00\000000\xc)` |
-| `error: bad escape \x{ 1234 }` | 1 | `\x{ 1234 }` |
-| `error: bad escape \á` | 1 | `^\á<U+0088>´` |
 | `error: missing >, unterminated name` | 1 | `(?<*(.)..\|(.)...)(\1\|\2)` |
 | `error: nothing to repeat at position 18 (line 2, column 14)` | 1 | `^(?:<U+000A>(?:A\| (?:B\|B(*ACCEPT)) (?<=(.)) D)<U+000A>(Z)<U+000A>)+$` |
 | `error: nothing to repeat at position 2 (line 1, column 3)` | 1 | `a(*:any <U+000A>name)` |
