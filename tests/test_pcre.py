@@ -19,6 +19,19 @@ IDEO_SPACE = chr(0x3000)
 ARABIC_THREE = chr(0x663)  # a Unicode digit, not a quantifier count
 
 CASES = [
+    # "\g" and "\k" in a class are the letters; "a++" is possessive under
+    # "(?U)" too.
+    ("[\\g<1>]", "", "<", True),
+    ("[\\g<1>]", "", "g", True),
+    ("[\\g<1>]", "", "\\", False),
+    ("[\\ka]", "", "k", True),
+    ("[\\ka]", "", "x", False),
+    ("x(?U)a++b", "", "xaab", True),
+    ("(?U)a++a", "", "aa", False),
+    ("(?U)a+?a", "", "aa", True),
+    ("(?U)a?+a", "", "a", False),
+    ("(?U)xa{1,3}+a", "", "xaaa", False),
+    ("(?U)(?x)a+ +a", "", "aa", False),
     # $ (not multi-line): the end of the input, or before a final "\n".
     ("a$", "", "a", True),
     ("a$\\n", "", "a\n", True),
