@@ -218,6 +218,28 @@ CASES = [
     ("(?'abc'\\w+):x", "", "ab:x", True),
     ("(?|(a)|(b)(c))d", "", "bcd", True),
     ("(?|(?'a'x)|(?'a'y))+", "", "xy", True),
+    # Look-behind of one character, class or anchor; before the input there
+    # is no character; an empty one always holds, a negative one never.
+    ("a(?<=a)b", "", "ab", True),
+    ("(?<=a)b", "", "b", False),
+    ("f(?<=[^f])X", "", "fX", False),
+    ("(?i)a(?<=A)b", "", "ab", True),
+    ("a\\n\\z(?<!\\n)", "", "a\n", False),
+    ("b(?<!^)a", "", "ba", True),
+    ("a(?<=)+", "", "a", True),
+    ("(?<!)*a", "", "a", True),
+    ("(?>a(?<!)|a)b", "", "ab", True),
+    # Alternatives of one character; an assertion as the body.
+    ("(?<=a|b)c", "", "ac", False),
+    ("x(?<=a|b)", "", "x", False),
+    ("e(?<!(c|d))", "", "e", True),
+    ("c(?<!(c|d))", "", "c", False),
+    ("(?i)A(?<=a|b)", "", "A", True),
+    ("a(?<=$)\n", "", "a\n", True),
+    ("a(?<!$)\n", "", "a\n", False),
+    ("a(?<!\\Z)b", "", "ab", True),
+    ("(?m)b\n(?<=^)a", "", "b\na", True),
+    ("(?m)b(?<=^)a", "", "ba", False),
 ]
 
 
@@ -302,6 +324,9 @@ def test_unicode_classes(tmp_path) -> None:
         ("(?'a'x", "missing \\), unterminated subpattern"),
         ("(?|a", "missing \\), unterminated subpattern"),
         ("(?|(?'a'x)|(?'b'y))", "different names for subpatterns of the same number"),
+        ("(?<=ab)c", "look-behind is only supported of one character or anchor"),
+        ("(?<=a|bc)d", "look-behind is only supported of one character or anchor"),
+        ("(?m)a(?<!^)", "start anchor or word boundary inside look-ahead"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

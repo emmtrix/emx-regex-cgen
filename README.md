@@ -431,9 +431,10 @@ It differs from re2 in:
   character before its start ([scan\_word\_boundary.c](tests/golden/scan_word_boundary.c)).
   The bitnfa engine exceeds its position limit with them, as with `\w`.
 - **Look-behind** — `(?<=X)` / `(?<!X)` of one character or class *X*
-  (`(?<=\w)`, `(?<![\d.,])`) or of an anchor (`(?<!^)`; `(?<!\b)` is
-  `\B`); before the input there is no character.  Longer bodies and
-  alternatives (`(?<=ab)`, `(?<=a|b)`) raise `PatternError`.  As for
+  (`(?<=\w)`, `(?<![\d.,])`, also alternatives of one character each:
+  `(?<=a|[bc])`) or of an anchor (`(?<!^)`; `(?<!\b)` is `\B`); before
+  the input there is no character.  Longer bodies (`(?<=ab)`,
+  `(?<=a|bc)`) raise `PatternError`.  As for
   `\b`, the NFA knows which look-behind classes the character before a
   position lies in (at most 6 classes per pattern), and a search decodes
   the character before its start
@@ -527,6 +528,15 @@ starts from the re2 syntax and differs in:
   branch reset `(?|A|B)` the captures of each alternative are numbered
   from the same number on
   ([syntax\_pcre\_groups.c](tests/golden/syntax_pcre_groups.c)).
+- **Look-behind** — `(?<=X)` / `(?<!X)` as in the Oniguruma syntax
+  (see [Look-behind](#oniguruma-syntax)): *X* is one character, class or
+  anchor (`(?<=[^f])`, `(?<=a|b)`, `(?<!^)`); before the input there is
+  no character.  An empty `(?<=)` always holds, `(?<!)` never.  Of
+  another assertion *X* (`$`, `\Z`, multi-line `^`), `(?<=X)` is *X*
+  and `(?<!X)` is `(?!X)` (not of a start anchor: `(?m)(?<!^)` raises
+  `PatternError`, as in a look-ahead).  Longer bodies (`(?<=ab)`,
+  `(?<=a|bc)`) raise `PatternError`
+  ([syntax\_pcre\_lookbehind.c](tests/golden/syntax_pcre_lookbehind.c)).
 - **Comments and callouts** — `(?#…)` is a comment up to the first `)`
   (a `\` escapes nothing there); a quantifier after it repeats the item
   before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to

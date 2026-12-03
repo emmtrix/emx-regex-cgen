@@ -644,6 +644,8 @@ class NFABuilder:
                 return self._lookbehind_intervals(val[2])
             finally:
                 self._pop_runtime_flags(saved)
+        if op == BRANCH:  # "a|[bc]": each alternative is one character
+            return _normalize([iv for alt in val[1] for iv in self._lookbehind_intervals(alt)])
         fold = self.onig_fold and self.case_insensitive
         if op == LITERAL:
             if fold and val in full_folds(self.unicode_version):
