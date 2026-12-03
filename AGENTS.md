@@ -170,7 +170,7 @@ report, `tests/data/support_status.md`, fed by the test providers above:
    - no pattern may go from ✅ to ❌ and no reason may get worse; if one
      does, it is a regression: fix it, do not commit the report as is;
    - every ❌ → ✅ must be one the change is meant to fix;
-   - a group lists only its first 10 patterns; `support_status.json`
+   - a group lists only its first 10 distinct patterns; `support_status.json`
      (written with the report, one line per unsupported pattern) names
      every pattern that changed: read its diff too;
    - commit the regenerated report with the change; the PR description

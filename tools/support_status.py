@@ -425,8 +425,10 @@ def report(providers: list[Provider]) -> str:
         "every subject into the oracle's pieces; one unit may exceed a size limit",
         "where the other does not (`unit=\"auto\"` takes that one).  Generated code",
         "is compiled with `gcc -Werror`.  A pattern is supported when every check",
-        "passes.  The tables group the unsupported patterns by reason;",
-        "[`support_status.json`](support_status.json) lists each one.",
+        "passes.  The tables group the unsupported patterns by reason: *Count*",
+        "counts cases (a pattern can be more than one case), *Patterns* lists",
+        "the first distinct ones; [`support_status.json`](support_status.json)",
+        "lists each one.",
         "",
         "| Provider | Patterns | Oracle | Check | Supported | Total | % |",
         "|---|---|---|---|---:|---:|---:|",
@@ -459,19 +461,20 @@ def report(providers: list[Provider]) -> str:
                 ms = _models([m for c in cases for m in c["models"]])
                 row += " " + ", ".join(ms[:3]) + (f" +{len(ms) - 3}" if len(ms) > 3 else "") + " |"
             pats = list(dict.fromkeys(c["pattern"] for c in cases))
-            cell = ", ".join(_code(pat, 40) for pat in pats[:GROUP_PATTERNS])
+            cell = ", ".join(_code(pat, 60) for pat in pats[:GROUP_PATTERNS])
             lines.append(f"{row} {cell}{', …' if len(pats) > GROUP_PATTERNS else ''} |")
         lines.append("")
     return "\n".join(lines)
 
 
 def status_json(providers: list[Provider]) -> str:
-    """Every unsupported pattern, one line each (``[index, pattern,
-    reason]``), per provider: the report groups them, the diff of this
-    file names each one that changes."""
+    """Every unsupported pattern, one line each (``[pattern, reason]``, in
+    corpus order), per provider: the report groups them, the diff of this
+    file names each one that changes (no case index: one case more or less
+    would change every line after it)."""
     lines = ["{"]
     for n, p in enumerate(providers):
-        rows = [json.dumps([i, c["pattern"], s], ensure_ascii=False) for i, c, s in p.failures()]
+        rows = [json.dumps([c["pattern"], s], ensure_ascii=False) for _, c, s in p.failures()]
         lines.append(f"  {json.dumps(p.name)}: [")
         lines += [f"    {r}," for r in rows[:-1]] + [f"    {r}" for r in rows[-1:]]
         lines.append("  ]" + ("," if n < len(providers) - 1 else ""))

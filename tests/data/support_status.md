@@ -9,8 +9,10 @@ oracle's.  *Scan*: the scan function (unit byte and codepoint) must split
 every subject into the oracle's pieces; one unit may exceed a size limit
 where the other does not (`unit="auto"` takes that one).  Generated code
 is compiled with `gcc -Werror`.  A pattern is supported when every check
-passes.  The tables group the unsupported patterns by reason;
-[`support_status.json`](support_status.json) lists each one.
+passes.  The tables group the unsupported patterns by reason: *Count*
+counts cases (a pattern can be more than one case), *Patterns* lists
+the first distinct ones; [`support_status.json`](support_status.json)
+lists each one.
 
 | Provider | Patterns | Oracle | Check | Supported | Total | % |
 |---|---|---|---|---:|---:|---:|
@@ -25,7 +27,7 @@ passes.  The tables group the unsupported patterns by reason;
 
 | Reason | Count | Patterns |
 |---|---:|---|
-| `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 7 | `\000\001\002\003\004\005\006\007\010\011…`, `word (?:[a-zA-Z0-9]+ ){0,300}otherword`, `(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(…`, `\[(a)]{1000}` |
+| `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 7 | `\000\001\002\003\004\005\006\007\010\011\012\013\014\015\016…`, `word (?:[a-zA-Z0-9]+ ){0,300}otherword`, `(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\s\|$))(\d+(?:\…`, `\[(a)]{1000}` |
 | `error: bad character class range` | 1 | `[A-[:digit:]]+` |
 
 ## PCRE2 (non-re2)
@@ -34,17 +36,17 @@ passes.  The tables group the unsupported patterns by reason;
 
 | Reason | Count | Patterns |
 |---|---:|---|
-| `error: nothing to repeat` | 374 | `^a+(*FAIL)`, `a+b?c+(*FAIL)`, `a+b?(*PRUNE)c+(*FAIL)`, `a+b?(*COMMIT)c+(*FAIL)`, `a+b?(*SKIP)c+(*FAIL)`, `^(?:aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(…`, `^(aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*T…`, `a+b?(*THEN)c+(*FAIL)`, `(A (A\|B(*ACCEPT)\|C) D)(E)`, `^(?=a(*SKIP)b\|ac)`, … |
+| `error: nothing to repeat` | 374 | `^a+(*FAIL)`, `a+b?c+(*FAIL)`, `a+b?(*PRUNE)c+(*FAIL)`, `a+b?(*COMMIT)c+(*FAIL)`, `a+b?(*SKIP)c+(*FAIL)`, `^(?:aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `^(aaa(*THEN)\w{6}\|bbb(*THEN)\w{5}\|ccc(*THEN)\w{4}\|\w{3})`, `a+b?(*THEN)c+(*FAIL)`, `(A (A\|B(*ACCEPT)\|C) D)(E)`, `^(?=a(*SKIP)b\|ac)`, … |
 | `error: look-behind is not supported` | 194 | `(?<!bar)foo`, `\w{3}(?<!bar)foo`, `(?<=(foo)a)bar`, `(?<=a(?i)b)(\w\w)c`, `(?<=(foo))bar\1`, `(?<=foo\n)^bar`, `(?<=(?<!foo)bar)baz`, `(?<=a)b`, `(?<!c)b`, `(?<![cd])b`, … |
-| `error: unknown extension ?(` | 188 | `(?:(a)\|b)(?(1)A\|B)`, `^(a)?(?(1)a\|b)+$`, `^(?(?=abc)\w{3}:\|\d\d)`, `^(?(?!abc)\d\d\|\w{3}:)$`, `(?(?<=foo)bar\|cat)`, `(?(?<!foo)cat\|bar)`, `( \( )? [^()]+ (?(1) \) \|) `, `( \( )? [^()]+ (?(1) \) ) `, `^(?(2)a\|(1)(2))+$`, `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}…`, … |
+| `error: unknown extension ?(` | 188 | `(?:(a)\|b)(?(1)A\|B)`, `^(a)?(?(1)a\|b)+$`, `^(?(?=abc)\w{3}:\|\d\d)`, `^(?(?!abc)\d\d\|\w{3}:)$`, `(?(?<=foo)bar\|cat)`, `(?(?<!foo)cat\|bar)`, `( \( )? [^()]+ (?(1) \) \|) `, `( \( )? [^()]+ (?(1) \) ) `, `^(?(2)a\|(1)(2))+$`, `(?(?=[^a-z]+[a-z])  \d{2}-[a-z]{3}-\d{2}  \|  \d{2}-\d{2}-\d{…`, … |
 | `error: unknown extension ?>` | 146 | `(?>.*\/)foo`, `(?>(\.\d\d[1-9]?))\d+`, `^((?>\w+)\|(?>\s+))*$`, `((?>\d+))(\w)`, `(?>a+)b`, `((?>a+)b)`, `(?>(a+))b`, `(?>b)+`, `(?>a+\|b+\|c+)*c`, `((?>[^()]+)\|\([^()]*\))+`, … |
 | `error: bad escape \1` | 121 | `\A(abc\|def)=(\1){2,3}\Z`, `(cat(a(ract\|tonic)\|erpillar)) \1()2(3)`, `^(a)\1{2,3}(.)`, `^(cow\|)\1(bell)`, `^(a\|)\1*b`, `^(a\|)\1+b`, `^(a\|)\1?b`, `^(a\|)\1{2}b`, `^(a\|)\1{2,3}b`, `(abc)\1`, … |
 | `error: bad repetition operator` | 117 | `[^a]*+`, `[^a]?+X`, `[^a]{2,3}+`, `^(?:a\|ab)++c`, `(?=abc)++abc`, `^(a{2,3}){2,}+a`, `^(a{2,3})++a`, `^(a{2,3})*+a`, `^(\w++\|\s++)*$`, `(\d++)(\w)`, … |
 | `error: unknown extension ?1` | 79 | `^(?=(?1))?[az]([abc])d`, `(a(b)\|(c))(?1)`, `(?1)(a(b)\|(c))`, `^([^()]\|\((?1)*\))*$`, `^>abc>([^()]\|\((?1)*\))*<xyz<$`, `^(?:((.)(?1)\2\|)\|((.)(?3)\4\|.))$`, `^(\d+\|\((?1)([+*-])(?1)\)\|-(?1))$`, `^(x(y\|(?1){2})z)`, `^((.)(?1)\2\|.)$`, `(?:(?1)\|B)(A(*F)\|C)`, … |
-| `error: unknown extension ?[` | 72 | `(?[\n])`, `^(?[\x61])b`, `^(?[\x61])+b`, `(?[ [[:graph:]] ])`, `(?[ [:graph:] ])`, `(?[ [[:graph:]\x02] ])`, `(?[\E\n])`, `(?[\n \Q\E])`, `(?[ ( \x02 + [:graph:] ) \| [ \x02 [:grap…`, `(?[ \d ])`, … |
+| `error: unknown extension ?[` | 72 | `(?[\n])`, `^(?[\x61])b`, `^(?[\x61])+b`, `(?[ [[:graph:]] ])`, `(?[ [:graph:] ])`, `(?[ [[:graph:]\x02] ])`, `(?[\E\n])`, `(?[\n \Q\E])`, `(?[ ( \x02 + [:graph:] ) \| [ \x02 [:graph:] ] ])`, `(?[ \d ])`, … |
 | `error: bad escape \X` | 69 | `\X\X`, `\X{0,3}+`, `\X{1,3}+`, `\X*`, `\X+`, `\X{2,}+`, `\X?+`, `\X++`, `^(\X*)C`, `^(\X*?)C`, … |
 | `error: unknown extension ?C` | 59 | `(?C1)b`, `\w+(?C1)`, `abc(?C)def`, `abc(?C)de(?C1)f`, `(?C1)\dabc(?C2)def`, `(abc)(?C)de(?C1)f`, `(?C0)(abc(?C1))*`, `(\d{3}(?C))*`, `((xyz)(?C)p\|(?C1)xyzabc)`, `(X)((xyz)(?C)p\|(?C1)xyzabc)`, … |
-| `mismatch: 1 of 1 subjects differ` | 32 | `^1234 #comment in extended re<U+000A>  `, `#rhubarb<U+000A>  abcd`, `^abcd#rhubarb`, `^a<U+0009>b<U+000A>    <U+000C>  c`, `a<U+000B>b`, `<(?:[a b])>`, `()()()()()()()()()()()()()()()()()()()()…`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, … |
+| `mismatch: 1 of 1 subjects differ` | 32 | `^1234 #comment in extended re<U+000A>  `, `#rhubarb<U+000A>  abcd`, `^abcd#rhubarb`, `^a<U+0009>b<U+000A>    <U+000C>  c`, `a<U+000B>b`, `<(?:[a b])>`, `()()()()()()()()()()()()()()()()()()()()<U+000A> ()()()()()()()()()…`, `^\w+`, `^>\s+`, `^>[[:space:]]*`, … |
 | `error: bad escape \H` | 28 | `\H\h\V\v`, `\H*\h+\V?\v{3,4}`, `\H{3,4}`, `\H+`, `\H++X`, `\H+\hY`, `X\H*\R`, `X\H+\R`, `X\H++\R`, `^X\H`, … |
 | `error: bad escape \h` | 28 | `.\h{3,4}.`, `\h*X\h?\H+Y\H?Z`, `\h`, `\h*A`, `[\h]`, `[\h]+`, `\h+`, `X\h*\R`, `^X\h`, `^X\h+?`, … |
 | `error: bad escape \K` | 27 | `(foo)\Kbar`, `(foo)(\Kbar\|baz)`, `(foo\Kbar)baz`, `abc\K\|def\K`, `ab\Kc\|de\Kf`, `^abc\K`, `(a\Kb)`, `^a\Kcz\|ac`, `(?:a\Kb)*+`, `(?:a\Kb)*`, … |
@@ -59,31 +61,31 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: unknown Unicode property name: 'Xsp'` | 17 | `^>\p{Xsp}`, `^>\p{Xsp}+`, `^>\p{Xsp}+?`, `^>\p{Xsp}*`, `^>\p{Xsp}{2,9}`, `^>\p{Xsp}{2,9}?`, `^>[\p{Xsp}]`, `^>[\p{Xsp}]+`, `^X\p{Xsp}{1,3}?Z`, `^X\P{Xsp}{1,3}?Z`, … |
 | `error: unknown Unicode property name: 'Xps'` | 16 | `^>\p{Xps}`, `^>\p{Xps}+`, `^>\p{Xps}+?`, `^>\p{Xps}*`, `^>\p{Xps}{2,9}`, `^>\p{Xps}{2,9}?`, `^>[\p{Xps}]`, `^>[\p{Xps}]+` |
 | `error: unknown Unicode property name: 'bidicontrol'` | 16 | `\p{bidicontrol}+`, `[\p{bidicontrol}]+`, `[\p{bidicontrol}]+?`, `[\p{bidicontrol}]++`, `[\p{bidicontrol}<>]+`, `\P{bidicontrol}+`, `\p{^bidicontrol}+`, `\p{bidicontrol}+?`, `\p{bidicontrol}++` |
-| `error: unknown extension ?&` | 16 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<by…`, `^(?&t)(?(DEFINE)(?<t>a\Kb))$`, `(?&t)(?#()(?(DEFINE)(?<t>a))`, `^(?&t)*+(?(DEFINE)(?<t>a))\w$`, `^(?&t)*(?(DEFINE)(?<t>a))\w$`, `(?&word)*  (?(DEFINE) (?<word> \w+ ) )  …`, `(?&word)*  \. (?<word> \w+ )`, `^\W*(?:(?<one>(?<two>.)\W*(?&one)\W*\k<t…`, `(?&abc)X(?<abc>P)`, … |
+| `error: unknown extension ?&` | 16 | `(?<all>(?:(?:a(?&all))\|(b))(c?))`, `\b(?&byte)(\.(?&byte)){3}(?(DEFINE)(?<byte>2[0-4]\d\|25[0-5]\|…`, `^(?&t)(?(DEFINE)(?<t>a\Kb))$`, `(?&t)(?#()(?(DEFINE)(?<t>a))`, `^(?&t)*+(?(DEFINE)(?<t>a))\w$`, `^(?&t)*(?(DEFINE)(?<t>a))\w$`, `(?&word)*  (?(DEFINE) (?<word> \w+ ) )  \.`, `(?&word)*  \. (?<word> \w+ )`, `^\W*(?:(?<one>(?<two>.)\W*(?&one)\W*\k<two>\|)\|(?<three>(?<fo…`, `(?&abc)X(?<abc>P)`, … |
 | `error: unknown extension ?R` | 16 | `\w(?R)*\w`, `(?!\w)(?R)`, `(?=\w)(?R)`, `(a+\|(?R)b)`, `x(ab\|(bc\|(de\|(?R))))`, `[^()]*(?:\((?R)\)[^()]*)*`, `[^()]*(?:\((?R)\))*[^()]*`, `(?:\((?R)\))*[^()]*`, `(?:\((?R)\))\|[^()]*`, `\( (?: [^()]* \| (?R) )* \)`, … |
 | `error: unknown extension ?a` | 16 | `\d(?aD)\d(?-aD)\d`, `\d(?a)\d(?-a)\d`, `>\s(?aS)\s(?-aS)\s<`, `>\s(?a)\s(?-a)\s<`, `\w(?aW)\w(?-aW)\w`, `\w(?a)\w(?-a)\w`, `(?aP)[[:alnum:]]+`, `(?aP)[[:alnum:]\d]+` |
 | `error: bad escape \V` | 15 | `\v*X\v?Y\v+Z\V*\x0a\V+\x0b\V{2,3}\x0c`, `\V+`, `^X\V`, `^X\V+?`, `^X\V+?Z`, `^X\V+Z`, `^A\V`, `[\V\x{d7ff}]+`, `\V?\v{3,4}` |
-| `error: unknown extension ?'` | 13 | `(?'abc'\w+):\k<abc>{2}`, `(?'abc'\w+):\g{abc}{2}`, `^ (?:(?<A>A)\|(?'B'B)(?<A>A)) (?('A')x) (…`, `(?'name'ab)\k{ name }(?P=name)`, `(?<abc>x)(?'xyz'y)`, `(?=(?'abc'\w+))\k<abc>:`, `(?'abc'a\|b)(?<abc>d\|e)\k<abc>{2}`, `(?'abc'a\|b)(?<abc>d\|e)(?&abc){2}`, `(?<A> (?'B' abc (?(R) (?(R&A)1) (?(R&B)2…`, `a\|(?'X'b)c`, … |
+| `error: unknown extension ?'` | 13 | `(?'abc'\w+):\k<abc>{2}`, `(?'abc'\w+):\g{abc}{2}`, `^ (?:(?<A>A)\|(?'B'B)(?<A>A)) (?('A')x) (?(<B>)y)$`, `(?'name'ab)\k{ name }(?P=name)`, `(?<abc>x)(?'xyz'y)`, `(?=(?'abc'\w+))\k<abc>:`, `(?'abc'a\|b)(?<abc>d\|e)\k<abc>{2}`, `(?'abc'a\|b)(?<abc>d\|e)(?&abc){2}`, `(?<A> (?'B' abc (?(R) (?(R&A)1) (?(R&B)2) X  \|  (?1)  (?2)  …`, `a\|(?'X'b)c`, … |
 | `error: unterminated character set` | 13 | `cat[]`, `a[]b`, `a[]+b`, `a[]*+b`, `a[^]b`, `a[^]+b` |
 | `error: bad escape \Q` | 11 | `[z\Qa-d]\E]`, `^[a\Q]bc\E]`, `^[a-\Q\E]`, `[\Qa]\E]+`, `[\Q]a\E]+`, `[\Qabc\E-z]+`, `[\Qa-\Ez]+`, `[z\Qa-d]Ä<U+0080>\E]`, `[\Q\n\E]` |
 | `mismatch: 1 of 2 subjects differ` | 11 | ` ^ a + + b $ `, ` ^ a + #comment<U+000A>  + b $ `, ` ^ a + #comment<U+000A>  #comment<U+000A>  + b $ `, `<(?xxx:[a b])>`, `   (?<word> \w+ )*    \.   `, `>\s+<`, `>[\s]+<`, `^[[:digit:]]+$` |
 | `error: start anchor or word boundary inside look-ahead is not supported` | 10 | `(?!^)abc`, `(?=^)abc`, `(?!\A)x`, `(?!^)x` |
-| `error: unknown extension ?#` | 9 | `   ^    a   (?# begins with a)  b\sc (?#…`, `(?x)   ^    a   (?# begins with a)  b\sc…`, `^a(?#xxx){3}c`, `^a (?#xxx) (?#yyy) {3}c`, `a{(?#XYZ),2}` |
-| `error: bad escape \3` | 8 | `^(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11*(\…`, `((\3\|b)\2(a)x)+`, `((\3\|b)\2(a)){2,}`, `(\3)(\1)(a)` |
+| `error: unknown extension ?#` | 9 | `   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?# the…`, `(?x)   ^    a   (?# begins with a)  b\sc (?# then b c) $ (?#…`, `^a(?#xxx){3}c`, `^a (?#xxx) (?#yyy) {3}c`, `a{(?#XYZ),2}` |
+| `error: bad escape \3` | 8 | `^(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11*(\3\4)\1(?#)2$`, `((\3\|b)\2(a)x)+`, `((\3\|b)\2(a)){2,}`, `(\3)(\1)(a)` |
 | `error: bad escape \N` | 8 | `^\N+`, `^\N{1,}`, `\N{4}`, `A\NB.`, `\N{U+1234}`, `[\N{U+1234}]`, `\N{ U+1234 }` |
-| `error: bad escape \c` | 8 | `^\ca\cA\c[;\c:`, `a\c\X`, `\c@\cA\cb\cC\cd\cE\cf\cG\ch\cI\cJ\cK\cl\…`, `\cU`, `\c[\c\\c]\c^\c_`, `\c?`, `^\ca\cA\c[\c{\c:` |
+| `error: bad escape \c` | 8 | `^\ca\cA\c[;\c:`, `a\c\X`, `\c@\cA\cb\cC\cd\cE\cf\cG\ch\cI\cJ\cK\cl\cm\cN\cO\cp\cq\cr\cS…`, `\cU`, `\c[\c\\c]\c^\c_`, `\c?`, `^\ca\cA\c[\c{\c:` |
 | `error: bad escape \2` | 7 | `(([a-c])b*?\2)*`, `(([a-c])b*?\2){3}`, `(\2\|a)(\1)`, `(Z)(a)\2{1,2}?(?-i)\1X`, `(a)(b)(c)\2`, `(a)bc\|(a)(b)\2` |
-| `error: bad escape \G` | 7 | `\Gabc`, `\Gabc.`, `\G(?:(?=(\1.\|)(.))){1,13}?(?!.*\2.*\2)\1…` |
+| `error: bad escape \G` | 7 | `\Gabc`, `\Gabc.`, `\G(?:(?=(\1.\|)(.))){1,13}?(?!.*\2.*\2)\1\K\2` |
 | `error: bad escape \k` | 7 | `(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?<n>A)(?:(?<n>foo)\|(?<n>bar))\k<n>`, `(?<A>tom\|bon)-\k{A}`, `\k<A>*(?<A>aa)(?<A>bb)`, `[\k<1>]`, `(?:(?<A>ss)\|(?<A>kk)) \k<A>`, `(?:(?<A>s)\|(?<A>k)) \k<A>{3,}!` |
 | `mismatch: 2 of 2 subjects differ` | 7 | `^A\s+Z`, `^A[\s]+Z`, `>[[:space:]]+<` |
-| `error: bad escape \8` | 6 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `^[A\8B\9C]+$`, `A((((((((a))))))))\8B`, `A[\8\9]B`, `A[\8]B[\9]C`, `((((((((((((((((((((((((((((((((((((((((…` |
+| `error: bad escape \8` | 6 | `^(A)(B)(C)(D)(E)(F)(G)(H)(I)\8\9$`, `^[A\8B\9C]+$`, `A((((((((a))))))))\8B`, `A[\8\9]B`, `A[\8]B[\9]C`, `((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((…` |
 | `error: bad escape \E` | 6 | `^\Eabc`, `^[\Eabc]`, `^[a-\Ec]`, `^[a\E\E-\Ec]`, `^[\E\Qa\E-\Qz\E]+`, `a{\E1,2}` |
 | `error: unknown Unicode property name: 'sc:katakana'` | 6 | `\p{sc:katakana}`, `\p{sc:katakana}{3,}`, `\p{sc:katakana}{3,}?` |
-| `error: unknown extension ?P=` | 6 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=…`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))…` |
-| `error: bad escape \b` | 5 | `^[\w][\W][\s][\S][\d][\D][\b][\n][\c]][\…`, `^([^a])([^\b])([^c]*)([^d]{3,4})`, `[\b]` |
+| `error: unknown extension ?P=` | 6 | `(?P<abn>(?P=abn)xxx\|)+`, `(?P<same>a)(?P<same>b)(?P=same)`, `(?P=same)?(?P<same>a)(?P<same>b)`, `(?:(?P=same)?(?:(?P=same)(?P<same>a)(?P=same)\|(?P=same)?(?P<…`, `^(((?P=abc)\|X)(?<abc>x\|y))+`, `(?:(?P=same)?(?:(?P<same>a)\|(?P<same>b))(?P=same))+` |
+| `error: bad escape \b` | 5 | `^[\w][\W][\s][\S][\d][\D][\b][\n][\c]][\022]`, `^([^a])([^\b])([^c]*)([^d]{3,4})`, `[\b]` |
 | `error: bad escape \u` | 5 | `^a\u0041z`, `^a[m\u0041]z`, `^a\u041z`, `^\u{7a}`, `\u` |
 | `error: nothing to repeat at position 1 (line 1, column 2)` | 5 | `(*: A \ and #comment<U+000A>     \ B)x`, `(*:A<U+000A>B)x` |
-| `error: unknown extension ?P>` | 5 | `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(…`, `^(?P>abc)(?<abc>x\|y)`, `^(?P>abc)(?P<abc>x\|y)` |
+| `error: unknown extension ?P>` | 5 | `(?P<L1>(?P<L2>0)(?P>L1)\|(?P>L2))`, `(?P<L1>(?P<L2>0)\|(?P>L2)(?P>L1))`, `^\W*(?:(?P<one>(?P<two>.)\W*(?P>one)\W*(?P=two)\|)\|(?P<three>…`, `^(?P>abc)(?<abc>x\|y)`, `^(?P>abc)(?P<abc>x\|y)` |
 | `error: unknown extension ?r` | 5 | `[sk](?r:[sk])[sk]`, `s(?r)s(?-r)s(?r:s)s`, `(.) (?r:\1)` |
 | `error: bad escape \x0{` | 4 | `A\x0{2,3}Z`, `\x0{ab}` |
 | `error: unknown Unicode property name: 'bidi class:L'` | 4 | `\p{bidi class:L}+`, `\P{bidi class:L}+` |
@@ -155,7 +157,7 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: unknown Unicode property name: 'sc=Tirhuta'` | 4 | `^\p{sc=Tirhuta}` |
 | `error: unknown Unicode property name: 'sc=Yezidi'` | 4 | `^\p{sc=Yezidi}` |
 | `error: unknown Unicode property name: 'sc=Yi'` | 4 | `^\p{sc=Yi}` |
-| `error: unknown extension ?2` | 4 | `(a)(?2){2}(.)`, `(?2)[]a()b](abc)(xyz)`, `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b…`, `^(a(?2))(b)(?1)` |
+| `error: unknown extension ?2` | 4 | `(a)(?2){2}(.)`, `(?2)[]a()b](abc)(xyz)`, `(a)(?2)(?(DEFINE)((*scs:(1)a(*ACCEPT)x)b))`, `^(a(?2))(b)(?1)` |
 | `error: missing flag` | 3 | `(A)(?-1)(?+1)(B)`, `(A)((?-2)B)`, `(ab\|c)(?-1)` |
 | `error: unknown Unicode property name: 'Garay'` | 3 | `^\p{Garay}` |
 | `error: unknown Unicode property name: 'Gurung_Khema'` | 3 | `^\p{Gurung_Khema}` |
@@ -190,7 +192,7 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: unknown Unicode property name: 'sc=Tifinagh'` | 3 | `^\p{sc=Tifinagh}` |
 | `error: unknown Unicode property name: 'sc=Toto'` | 3 | `^\p{sc=Toto}` |
 | `error: unknown extension ?0` | 3 | `(?:b(?0)a\|a+)`, `0(?0)\|(1)(*THEN)(*SKIP:0)(*FAIL)`, `(?:\|(?0).)(?(R)\|\z)` |
-| `error: unknown extension ?7` | 3 | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d…`, `^X(?7)(a)(?\|(b)\|(q)(r)(s))(c)(d)(Y)` |
+| `error: unknown extension ?7` | 3 | `^X(?7)(a)(?\|(b\|(r)(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b\|(?\|(r)\|(t))(s))\|(q))(c)(d)(Y)`, `^X(?7)(a)(?\|(b)\|(q)(r)(s))(c)(d)(Y)` |
 | `error: unknown extension ?J` | 3 | `(?J)^((?P<A>a1)\|(?P<A>a2)b)`, `^(?P<A>a) (?J:(?P<B>b)(?P<B>c)) (?P<C>d)`, `(?J)(?:(?<A>a)\|(?<A>b))` |
 | `mismatch: 1 of 3 subjects differ` | 3 | `   abc\Q abc\Eabc`, `[^\d]+` |
 | `mismatch: 2 of 4 subjects differ` | 3 | `^   a\ b[c ]d       $`, `[^[:ascii:]\W]` |
@@ -199,8 +201,8 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: bad escape \e` | 2 | `abcd\t\n\r\f\a\e\071\x3b\$\\\?caxyz` |
 | `error: bad escape \o` | 2 | `^A\o{123}B`, `\o{ 1234 }` |
 | `error: bad escape \<U+0081>` | 2 | `^\<U+0081>` |
-| `error: unbalanced parenthesis at position 2855 (line 52, column 1)` | 2 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\…` |
-| `error: unbalanced parenthesis at position 7457 (line 170, column 1)` | 2 | `[\040\t]*                    # Nab white…` |
+| `error: unbalanced parenthesis at position 2855 (line 52, column 1)` | 2 | `  (?: [\040\t] \|  \(<U+000A>(?:  [^\\\x80-\xff\n\015()]  \|  \\ [^\x…` |
+| `error: unbalanced parenthesis at position 7457 (line 170, column 1)` | 2 | `[\040\t]*                    # Nab whitespace.<U+000A>(?:<U+000A>\(       …` |
 | `error: unknown Unicode property name: ' bidi_control '` | 2 | `\p{ bidi_control }` |
 | `error: unknown Unicode property name: 'Bidi_Class : AL'` | 2 | `\p{Bidi_Class : AL}++` |
 | `error: unknown Unicode property name: 'Script=Adlm'` | 2 | `^\p{Script=Adlm}` |
@@ -395,11 +397,11 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: unknown Unicode property name: 'Script_Extensions=Yezi'` | 2 | `^\p{Script_Extensions=Yezi}` |
 | `error: unknown Unicode property name: 'bidi class = B'` | 2 | `\p{bidi class = B}+` |
 | `error: unknown Unicode property name: 'bidi class:BN'` | 2 | `\p{bidi class:BN}+` |
-| `error: unknown Unicode property name: 'bidi class:LRE'` | 2 | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{…` |
+| `error: unknown Unicode property name: 'bidi class:LRE'` | 2 | `\p{bidi class:LRE}+\p{bidiclass=lri}*\p{bidiclass:lro}` |
 | `error: unknown Unicode property name: 'bidi class:NSM'` | 2 | `\p{bidi class:NSM}+` |
 | `error: unknown Unicode property name: 'bidi class:ON'` | 2 | `\p{bidi class:ON}+` |
 | `error: unknown Unicode property name: 'bidi class:R'` | 2 | `\p{bidi class:R}+` |
-| `error: unknown Unicode property name: 'bidi class:RLE'` | 2 | `\p{bidi class:RLE}+\p{bidi class:RLI}*\p…` |
+| `error: unknown Unicode property name: 'bidi class:RLE'` | 2 | `\p{bidi class:RLE}+\p{bidi class:RLI}*\p{bidi class:RLO}+` |
 | `error: unknown Unicode property name: 'bidi class:S'` | 2 | `\p{bidi class:S}+\p{bidiclass:WS}+` |
 | `error: unknown Unicode property name: 'bidi_class : AL'` | 2 | `\p{bidi_class : AL}+?` |
 | `error: unknown Unicode property name: 'bidi_control'` | 2 | `\p{bidi_control}++`, `[\p{bidi_control}]` |
@@ -516,7 +518,7 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: unknown Unicode property name: 'scx=Telu'` | 2 | `^\p{scx=Telu}` |
 | `error: unknown Unicode property name: 'scx=Tirh'` | 2 | `^\p{scx=Tirh}` |
 | `error: unknown extension ?# at position 6 (line 1, column 7)` | 2 | `^1234(?# test newlines<U+000A>  inside)` |
-| `error: unknown extension ?( at position 113 (line 3, column 3)` | 2 | `<a[\s]+href[\s]*=[\s]*          # find <…`, `<a\s+href\s*=\s*                # find <…` |
+| `error: unknown extension ?( at position 113 (line 3, column 3)` | 2 | `<a[\s]+href[\s]*=[\s]*          # find <a href=<U+000A> ([\"\'])?  …`, `<a\s+href\s*=\s*                # find <a href=<U+000A> (["'])?    …` |
 | `error: unknown extension ?+` | 2 | `xy(?+1)(abc)`, `^(?+1)(?<a>x\|y){0}z` |
 | `mismatch: 1 of 4 subjects differ` | 2 | `[[:digit:]-   ]`, `[\d-   ]` |
 | `bitnfa: SizeLimitExceeded: NFA has <N> positions (limit: 256); use the DFA engine for this pattern` | 1 | `(\|]+){2,2452}` |
@@ -528,9 +530,9 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: bad escape \xc)` | 1 | `(\x0e00\000000\xc)` |
 | `error: bad escape \x{ 1234 }` | 1 | `\x{ 1234 }` |
 | `error: bad escape \á` | 1 | `^\á<U+0088>´` |
-| `error: bad repetition operator at position 131 (line 7, column 25)` | 1 | `^<U+000A>(?<re><U+000A># A regular expression is zero …` |
+| `error: bad repetition operator at position 131 (line 7, column 25)` | 1 | `^<U+000A>(?<re><U+000A># A regular expression is zero or more of these ite…` |
 | `error: missing >, unterminated name` | 1 | `(?<*(.)..\|(.)...)(\1\|\2)` |
-| `error: nothing to repeat at position 18 (line 2, column 14)` | 1 | `^(?:<U+000A>(?:A\| (?:B\|B(*ACCEPT)) (?<=(.)) D)<U+000A>…` |
+| `error: nothing to repeat at position 18 (line 2, column 14)` | 1 | `^(?:<U+000A>(?:A\| (?:B\|B(*ACCEPT)) (?<=(.)) D)<U+000A>(Z)<U+000A>)+$` |
 | `error: nothing to repeat at position 2 (line 1, column 3)` | 1 | `a(*:any <U+000A>name)` |
 | `error: nothing to repeat at position 3 (line 1, column 4)` | 1 | `x (*MARK:ab cd # comment<U+000A>ef) x` |
 | `error: unknown Unicode property name: '  ^ L u '` | 1 | `\p{  ^ L u }` |
@@ -662,17 +664,17 @@ passes.  The tables group the unsupported patterns by reason;
 | `error: unknown Unicode property name: 'variationselector'` | 1 | `\p{variationselector}\p{vs}` |
 | `error: unknown Unicode property name: 'whitespace'` | 1 | `=\p{whitespace}\p{space}\p{wspace}=` |
 | `error: unknown Unicode property name: 'xidcontinue'` | 1 | `\p{xidcontinue}\p{xidc}` |
-| `error: unknown extension ?& at position 9 (line 1, column 10)` | 1 | `(?<NAME>(?&NAME_PAT))\s+(?<ADDR>(?&ADDRE…` |
-| `error: unknown extension ?( at position 1 (line 1, column 2)` | 1 | `(?(DEFINE)(?<m> 1? (?=(?<cond>2)?) 1 2 (…` |
-| `error: unknown extension ?( at position 106 (line 3, column 6)` | 1 | `(?:a(?<quote> (?<apostrophe>')\|(?<realqu…` |
-| `error: unknown extension ?( at position 158 (line 4, column 6)` | 1 | `^(?!:)                       # colon dis…` |
-| `error: unknown extension ?( at position 40 (line 2, column 35)` | 1 | `^(?: <U+000A>(?: A\| (1? (?=(?<cond>2)?) (1) 2 (…` |
-| `error: unknown extension ?( at position 6 (line 1, column 7)` | 1 | `(?ix)(?(DEFINE)<U+000A>(?<addr_spec>       (?&l…` |
+| `error: unknown extension ?& at position 9 (line 1, column 10)` | 1 | `(?<NAME>(?&NAME_PAT))\s+(?<ADDR>(?&ADDRESS_PAT))<U+000A>  (?(DEFINE…` |
+| `error: unknown extension ?( at position 1 (line 1, column 2)` | 1 | `(?(DEFINE)(?<m> 1? (?=(?<cond>2)?) 1 2 (?('cond')\|3)))<U+000A>    \…` |
+| `error: unknown extension ?( at position 106 (line 3, column 6)` | 1 | `(?:a(?<quote> (?<apostrophe>')\|(?<realquote>")) \|<U+000A>    b(?<qu…` |
+| `error: unknown extension ?( at position 158 (line 4, column 6)` | 1 | `^(?!:)                       # colon disallowed at start<U+000A>  (…` |
+| `error: unknown extension ?( at position 40 (line 2, column 35)` | 1 | `^(?: <U+000A>(?: A\| (1? (?=(?<cond>2)?) (1) 2 (?('cond')\|3)) )<U+000A>(Z)<U+000A>…` |
+| `error: unknown extension ?( at position 6 (line 1, column 7)` | 1 | `(?ix)(?(DEFINE)<U+000A>(?<addr_spec>       (?&local_part) \@ (?&dom…` |
 | `error: unknown extension ?*` | 1 | `\A(?*.*\b(\w++))(?>.*?\b\1\b){3}` |
-| `error: unknown extension ?4 at position 95 (line 5, column 9)` | 1 | `()()()()()()()()()()<U+000A> ()()()()()()()()()…` |
+| `error: unknown extension ?4 at position 95 (line 5, column 9)` | 1 | `()()()()()()()()()()<U+000A> ()()()()()()()()()()<U+000A> ()()()()()()()()…` |
 | `error: unknown extension ?5` | 1 | `^X(?5)(a)(?\|(b)\|(q))(c)(d)(Y)` |
-| `error: unknown extension ?> at position 10 (line 1, column 11)` | 1 | `<a\s+href(?>\s*)=(?>\s*)        # find <…` |
-| `error: unknown extension ?> at position 71 (line 3, column 4)` | 1 | `\(             # ( at start<U+000A>  (?:       …` |
+| `error: unknown extension ?> at position 10 (line 1, column 11)` | 1 | `<a\s+href(?>\s*)=(?>\s*)        # find <a href=<U+000A> (["'])?    …` |
+| `error: unknown extension ?> at position 71 (line 3, column 4)` | 1 | `\(             # ( at start<U+000A>  (?:           # Non-capturing …` |
 | `error: unknown extension ?^` | 1 | `(?i)A(?^)B(?^x:C D)(?^i)e f` |
 | `mismatch: 10 of 19 subjects differ` | 1 | `^[[:^graph:]]+$` |
 | `mismatch: 15 of 24 subjects differ` | 1 | `^[[:^print:]]+$` |
