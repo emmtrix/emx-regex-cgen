@@ -491,6 +491,15 @@ starts from the re2 syntax and differs in:
   vertical white space (`\n` to `\r`, U+0085, U+2028, U+2029); with
   `unicode_classes` `\s` is White_Space.  A range cannot start or end
   at a class escape (`[\d-z]` raises `PatternError`).
+- **Extended classes** — `(?[…])` combines classes as Perl does: `+` or
+  `|` (union), `-` (difference), `^` (symmetric difference), `&`
+  (intersection, binding tighter) and `!` (complement), left to right,
+  with parentheses: `(?[ \p{L} - [a-z] ])`, `(?[ [\d\t] & !\d ])`.
+  An operand is a bracket class, a POSIX class (`[:alpha:]`) or a class
+  escape (`\d`, `\p{Lu}`, `\n`); spaces and tabs are skipped, inside its
+  bracket classes too.  Under `i` each operand is case-folded before
+  the operations: `(?i)(?[ ![k] ])` matches neither `k` nor `K`
+  ([syntax\_pcre\_extended\_class.c](tests/golden/syntax_pcre_extended_class.c)).
 - **Escapes** — `\e` is ESC, `\cX` the control character of *X*
   (upper case, XOR 0x40: `\c?` is DEL), `\o{101}` octal; `\x` takes one or
   two hex digits and braces may hold blanks around the number

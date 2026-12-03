@@ -198,6 +198,13 @@ _POSSESSIVE = _Const("POSSESSIVE")
 # matches the multi-character case folds of its members ("[ß]" matches
 # "ss"), as an Oniguruma bracket class does.
 FOLD_SEQUENCES = _Const("FOLD_SEQUENCES")
+# (FULL_FOLD, None) in an ``IN`` list: an operand or operation of PCRE's
+# extended class "(?[...])"; under (?i) its nested classes fold in full
+# (each operand before the operation), not within ASCII as \s or
+# [:alpha:] do.  (FULL_FOLD, SYMMETRIC): the list is [marker, A, B], the
+# symmetric difference of the nested classes A and B.
+FULL_FOLD = _Const("FULL_FOLD")
+SYMMETRIC = "symmetric"
 
 # Word characters of a bare Oniguruma ``\w`` that its Unicode table lacks.
 _ONIG_LATIN1_WORD = ((RANGE, (0xB2, 0xB3)), (LITERAL, 0xB9), (RANGE, (0xBC, 0xBE)))
@@ -381,6 +388,16 @@ def _char_set(items: list) -> set[int] | None:
         else:
             return None
     return chars if 0 < len(chars) <= _MAX_BACKREF_CHARS else None
+
+
+def _xc_or(a: tuple, b: tuple) -> tuple:
+    """The union of two classes of an extended class."""
+    return (IN, [(FULL_FOLD, None), a, b])
+
+
+def _xc_not(a: tuple) -> tuple:
+    """The complement of a class of an extended class."""
+    return (IN, [(NEGATE, None), (FULL_FOLD, None), a])
 
 
 def _map_items(node: tuple, fn) -> tuple:
@@ -654,6 +671,7 @@ class _Parser:
         # replace (an atomic group, a possessive repeat), by id.
         self._first_nodes: dict[int, tuple] = {}
         self._cc_quoted = False  # PCRE: inside "\Q...\E" in a class
+        self._cc_blanks = False  # PCRE: a class in "(?[...])" skips blanks
         self._group_numbers: dict[int, str] = {}  # PCRE: number -> name
         self._lookaround = 0  # PCRE: depth of look-around bodies (for \K)
         # PCRE subroutine calls: the first group of each number (where its
@@ -1167,6 +1185,9 @@ class _Parser:
 
             if ch == "(" and self._pcre:
                 return self._conditional(start_pos)
+            if ch == "[" and self._pcre:
+                self._advance()
+                return self._extended_class(start_pos)
 
             # Unknown extension — e.g. ``(?<...)``, ``(?U)``
             raise self._error(
@@ -1978,6 +1999,92 @@ class _Parser:
 
         return (IN, items)
 
+    # -- PCRE's extended class "(?[...])" -------------------------------------
+
+    def _extended_class(self, start_pos: int) -> tuple:
+        """PCRE's extended (Perl) class ``(?[...])`` after the ``(?[``: set
+        operations on classes, ``A + B`` or ``A | B`` (union), ``A - B``,
+        ``A ^ B`` (symmetric difference), ``A & B`` (binds tighter) and
+        ``!A``, left to right, with parentheses; spaces and tabs are
+        skipped, in its bracket classes too.  An operand is a bracket
+        class, a POSIX class or a class escape (``\\d``, ``\\p{L}``,
+        ``\\n``).  The result is a nested ``IN`` (``¬(¬A ∪ ¬B)`` for
+        ``A & B``) marked FULL_FOLD: under (?i) each operand folds before
+        the operations, ``(?i)(?[![k]])`` matches neither "k" nor "K"."""
+        node = self._xc_union()
+        if not self.source.startswith("])", self.pos):
+            raise self._error("missing terminating ]) of extended class", start_pos)
+        self.pos += 2
+        return node
+
+    def _xc_skip(self) -> None:
+        """Step over spaces, tabs and empty quotes (``\\Q\\E``, ``\\E``)
+        between the operands of an extended class."""
+        src = self.source
+        while True:
+            if self._peek() in (" ", "\t"):
+                self.pos += 1
+            elif src.startswith("\\E", self.pos):
+                self.pos += 2
+            elif src.startswith("\\Q\\E", self.pos):
+                self.pos += 4
+            else:
+                return
+
+    def _xc_union(self) -> tuple:
+        node = self._xc_intersection()
+        while True:
+            self._xc_skip()
+            op = self._peek()
+            if op is None or op not in "+|-^":
+                return node
+            self._advance()
+            other = self._xc_intersection()
+            if op == "-":
+                node = _xc_not(_xc_or(_xc_not(node), other))
+            elif op == "^":
+                node = (IN, [(FULL_FOLD, SYMMETRIC), node, other])
+            else:
+                node = _xc_or(node, other)
+
+    def _xc_intersection(self) -> tuple:
+        node = self._xc_factor()
+        while True:
+            self._xc_skip()
+            if self._peek() != "&":
+                return node
+            self._advance()
+            node = _xc_not(_xc_or(_xc_not(node), _xc_not(self._xc_factor())))
+
+    def _xc_factor(self) -> tuple:
+        self._xc_skip()
+        pos = self.pos
+        ch = self._peek()
+        if ch == "!":
+            self._advance()
+            return _xc_not(self._xc_factor())
+        if ch == "(":
+            self._advance()
+            node = self._xc_union()
+            if self._peek() != ")":
+                raise self._error("missing ) in extended class", pos)
+            self._advance()
+            return node
+        if ch == "[" and (posix := _POSIX_RE.match(self.source, pos)):
+            return (IN, [(FULL_FOLD, None), self._posix_class(posix)])
+        if ch == "[":
+            self._cc_blanks = True
+            try:
+                node = self._char_class()
+            finally:
+                self._cc_blanks = False
+            if node[0] is IN:
+                return (IN, [*node[1], (FULL_FOLD, None)])
+            return (IN, [(FULL_FOLD, None), node])
+        if ch == "\\" and not self.source.startswith("\\Q", pos):
+            return (IN, [(FULL_FOLD, None), self._cc_escape()])
+        raise self._error("bad operand in extended class", pos)
+
     def _posix_class(self, match: _re.Match) -> tuple:
         """Turn a matched ``[:name:]`` / ``[:^name:]`` into a nested ``IN``."""
         negate, name = match.group(1), match.group(2)
@@ -2003,15 +2110,21 @@ class _Parser:
         position of a class.  Between them (:attr:`_cc_quoted`) every
         character is a literal, ``-`` and ``]`` too: ``[\Qa-z\E]`` is
         ``[az-]``, while ``[\Qa\E-z]`` is the range ``a-z``; a ``\E``
-        alone is ignored."""
+        alone is ignored.  In ``(?[...])`` (:attr:`_cc_blanks`) it steps
+        over spaces and tabs too."""
         if not self._pcre:
             return
         src = self.source
-        while src.startswith("\\E", self.pos) or (
-            not self._cc_quoted and src.startswith("\\Q", self.pos)
-        ):
-            self._cc_quoted = src[self.pos + 1] == "Q"
-            self.pos += 2
+        while True:
+            if src.startswith("\\E", self.pos) or (
+                not self._cc_quoted and src.startswith("\\Q", self.pos)
+            ):
+                self._cc_quoted = src[self.pos + 1] == "Q"
+                self.pos += 2
+            elif self._cc_blanks and not self._cc_quoted and self._peek() in (" ", "\t"):
+                self.pos += 1
+            else:
+                return
 
     def _dash_ends_class(self) -> bool:
         """True when the ``-`` at the current position is the last character
