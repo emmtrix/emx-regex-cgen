@@ -26,9 +26,10 @@ from types import MappingProxyType
 from ._unicode_tables import TABLES as _TABLES
 
 # The Unicode version of each pattern syntax: re2 (google-re2 2025-11) has
-# Unicode 15.1, the Oniguruma of Hugging Face tokenizers (0.23) 16.0.
+# Unicode 15.1, the Oniguruma of Hugging Face tokenizers (0.23) and PCRE2
+# 10.46 have 16.0.
 UNICODE_VERSIONS: MappingProxyType[str, str] = MappingProxyType(
-    {"re2": "15.1.0", "oniguruma": "16.0.0"}
+    {"re2": "15.1.0", "oniguruma": "16.0.0", "pcre": "16.0.0"}
 )
 DEFAULT_VERSION = UNICODE_VERSIONS["re2"]
 
@@ -233,6 +234,11 @@ def resolve_property(name: str, version: str = DEFAULT_VERSION) -> tuple[tuple[i
         return scripts[name]
 
     raise ValueError(f"unknown Unicode property name: {name!r}")
+
+
+def is_script(name: str, version: str = DEFAULT_VERSION) -> bool:
+    """Whether *name* is a script of Unicode *version*."""
+    return name in _script_ranges(version)
 
 
 def _loose(name: str) -> str:

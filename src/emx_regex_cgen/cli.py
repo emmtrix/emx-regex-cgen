@@ -69,15 +69,17 @@ def main(argv: list[str] | None = None) -> None:
         "--syntax",
         choices=SYNTAXES,
         default=_DEFAULTS["syntax"],
-        help="Pattern syntax: re2 (default) or oniguruma (Hugging Face tokenizers: "
+        help="Pattern syntax: re2 (default), oniguruma (Hugging Face tokenizers: "
         "^/$ match at lines, (?m) is dot-all, \\h is a hex digit, ...; implies "
-        "--unicode-classes)",
+        "--unicode-classes) or pcre (PCRE2 in UTF mode: flag x is extended mode, "
+        "$ also matches before a final newline, \\h/\\v are white space, ...)",
     )
     parser.add_argument(
         "--flags",
         default=_DEFAULTS["flags"],
         help="Regex flags: i (case-insensitive), s (dot-all), m (multiline); "
-        "x is accepted and ignored (use inline (?x) for free-spacing)",
+        "x is extended mode with --syntax pcre, else accepted and ignored (use "
+        "inline (?x) for free-spacing)",
     )
     parser.add_argument(
         "--encoding",

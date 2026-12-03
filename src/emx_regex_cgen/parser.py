@@ -18,7 +18,7 @@ import re as _re
 import sys as _sys
 import unicodedata as _unicodedata
 
-from .unicode_data import UNICODE_VERSIONS, onig_property_name
+from .unicode_data import UNICODE_VERSIONS, is_script, onig_property_name
 from .unicode_data import resolve_property as _resolve_property
 
 # ---------------------------------------------------------------------------
@@ -42,9 +42,22 @@ UNGREEDY = 32
 # Oniguruma syntax, as Hugging Face tokenizers compile their regexes
 # (parser only; implies UNICODE_CLASSES).  See :func:`parse`.
 ONIGURUMA = 64
+# PCRE2 syntax (parser only; ``syntax="pcre"``).  See :func:`parse`.
+PCRE = 128
 
 # ``\h``: a hex digit in Oniguruma.
 _HEX_DIGIT = [(0x30, 0x39), (0x41, 0x46), (0x61, 0x66)]
+
+# PCRE's ``\s`` (with VT), ``\h`` (horizontal space) and ``\v``
+# (vertical space).
+_PCRE_SPACE = [(0x09, 0x0D), (0x20, 0x20)]
+_PCRE_HSPACE = [
+    (0x09, 0x09), (0x20, 0x20), (0xA0, 0xA0), (0x1680, 0x1680), (0x180E, 0x180E),
+    (0x2000, 0x200A), (0x202F, 0x202F), (0x205F, 0x205F), (0x3000, 0x3000),
+]
+_PCRE_VSPACE = [(0x0A, 0x0D), (0x85, 0x85), (0x2028, 0x2029)]
+# White space of PCRE's extended mode (UTF): Pattern_White_Space.
+_PCRE_VERBOSE_SPACE = " \t\n\r\v\f\x85\u200e\u200f\u2028\u2029"
 
 
 # POSIX bracket classes ``[:name:]`` (ASCII only, as in re2).
@@ -381,6 +394,28 @@ def _has_start_anchor(items: list) -> bool:
     return False
 
 
+def _pcre_end() -> tuple:
+    """PCRE's ``$`` (not multi-line) and ``\\Z``: the end of the input or
+    before a final ``"\\n"``, ``(?=\\n?\\z)``."""
+    newline = [(REPEAT, (0, 1, [(LITERAL, 10)], False))]
+    return (LOOKAHEAD, (False, [*newline, (AT, AT_END_STRING)]))
+
+
+def _pcre_class(ch: str) -> tuple | None:
+    """PCRE's ``\\s``, ``\\h``, ``\\v`` (*ch* lower case) or their
+    complements (upper case) as an ``IN`` node, or ``None``."""
+    ranges = {"s": _PCRE_SPACE, "h": _PCRE_HSPACE, "v": _PCRE_VSPACE}.get(ch.lower())
+    if ranges is None:
+        return None
+    items = [(RANGE, r) for r in ranges]
+    return (IN, items if ch.islower() else [(NEGATE, None), *items])
+
+
+# PCRE's quantifier "{m}", "{m,}", "{m,n}" or "{,n}": blanks around the
+# numbers are allowed.
+_PCRE_BRACES = _re.compile(r"\{[ \t]*(\d*)[ \t]*(?:(,)[ \t]*(\d*)[ \t]*)?\}")
+
+
 class _Parser:
     """Parse a regex string into an AST list compatible with *NFABuilder*."""
 
@@ -466,6 +501,14 @@ class _Parser:
     def _onig(self) -> bool:
         return bool(self.flags & ONIGURUMA)
 
+    @property
+    def _pcre(self) -> bool:
+        return bool(self.flags & PCRE)
+
+    @property
+    def _syntax(self) -> str:
+        return "oniguruma" if self._onig else "pcre" if self._pcre else "re2"
+
     def _skip_verbose(self) -> None:
         """When VERBOSE is active, skip whitespace and ``#`` comments; in
         Oniguruma syntax skip ``(?#...)`` comments."""
@@ -485,7 +528,9 @@ class _Parser:
             ch = self._peek()
             if self._onig and self.source.startswith("(?#", self.pos):
                 self._skip_verbose()
-            elif ch is not None and ch in " \t\n\r\v\f":
+            elif ch is not None and ch in (
+                _PCRE_VERBOSE_SPACE if self._pcre else " \t\n\r\v\f"
+            ):
                 self._advance()
             elif ch == "#":
                 while not self._at_end and self._peek() != "\n":
@@ -580,6 +625,8 @@ class _Parser:
                 node = self._onig_repeat(quant, node if isinstance(node, list) else [node])
                 self._skip_verbose()
             return node
+        if op is _POSSESSIVE:  # PCRE
+            raise self._error("possessive quantifier is not supported", lazy)
         pos = self.pos
         if self._quantifier() is not None:
             # re2 rejects a repeat of a repeat ("a**", "a*{2}"); taking
@@ -635,12 +682,19 @@ class _Parser:
             if self._onig:
                 return (AT, AT_BEGINNING_LINE_ONIG)
             if self.flags & MULTILINE:
+                if self._pcre:
+                    # PCRE: not after a "\n" that ends the input.
+                    at_end = (LOOKAHEAD, (True, [(AT, AT_END_STRING)]))
+                    line = [(AT, AT_BEGINNING_LINE), at_end]
+                    return (BRANCH, (None, [[(AT, AT_BEGINNING_STRING)], line]))
                 return (AT, AT_BEGINNING_LINE)
             return (AT, AT_BEGINNING)
         if ch == "$":
             self._advance()
             if self.flags & (MULTILINE | ONIGURUMA):
                 return (AT, AT_END_LINE)
+            if self._pcre:
+                return _pcre_end()
             return (AT, AT_END)
         if ch == "\\":
             return self._escape()
@@ -933,7 +987,7 @@ class _Parser:
             self._advance()
             lo, hi = {"*": (0, MAXREPEAT), "+": (1, MAXREPEAT), "?": (0, 1)}[ch]
             lazy = self._lazy()
-            if self._onig and not lazy and self._peek() == "+":
+            if (self._onig or self._pcre) and not lazy and self._peek() == "+":
                 self._advance()
                 return (_POSSESSIVE, lo, hi, pos)
             return (REPEAT, lo, hi, lazy)
@@ -946,6 +1000,8 @@ class _Parser:
 
         ``(?U)`` swaps the meaning: quantifiers are lazy unless marked.
         """
+        if self._pcre:
+            self._skip_verbose()  # PCRE: "(?x)a+ ?" is "a+?"
         marked = self._peek() == "?"
         if marked:
             self._advance()
@@ -957,6 +1013,8 @@ class _Parser:
         Returns ``None`` (and backtracks) when the braces do not form a
         valid quantifier.
         """
+        if self._pcre:
+            return self._pcre_bounded_quantifier()
         saved = self.pos
         self._advance()  # consume '{'
 
@@ -1001,6 +1059,26 @@ class _Parser:
         # Not a valid quantifier — backtrack.
         self.pos = saved
         return None
+
+    def _pcre_bounded_quantifier(self):
+        """PCRE's ``{m}``, ``{m,}``, ``{m,n}`` and ``{,n}`` (blanks around the
+        numbers allowed), or ``None`` (literal text)."""
+        match = _PCRE_BRACES.match(self.source, self.pos)
+        if match is None or not (match.group(1) or match.group(3)):
+            return None
+        m_str, comma, n_str = match.groups()
+        m = int(m_str or "0")
+        n = m if not comma else int(n_str) if n_str else MAXREPEAT
+        if max(m, n if n_str else 0) >= MAXREPEAT:
+            raise self._error("the repetition number is too large", self.pos)
+        if n < m:
+            raise self._error("bad repetition operator: min greater than max", self.pos)
+        self.pos = match.end()
+        lazy = self._lazy()
+        if not lazy and self._peek() == "+":
+            self._advance()
+            return (_POSSESSIVE, m, n, match.start())
+        return (REPEAT, m, n, lazy)
 
     # -- character class -----------------------------------------------------
 
@@ -1125,6 +1203,8 @@ class _Parser:
             raise self._error("bad escape (end of pattern)", esc_pos)
         ch = self._advance()
 
+        if self._pcre and (cls := _pcre_class(ch)) is not None:
+            return cls  # a nested class
         if ch == "d":
             return (CATEGORY, CATEGORY_DIGIT)
         if ch == "D":
@@ -1253,6 +1333,8 @@ class _Parser:
         ch = self._advance()
 
         # Character-class shorthands (wrapped in IN).
+        if self._pcre and (cls := _pcre_class(ch)) is not None:
+            return cls
         if ch == "d":
             return (IN, [(CATEGORY, CATEGORY_DIGIT)])
         if ch == "D":
@@ -1458,11 +1540,17 @@ class _Parser:
         try:
             if self._onig:
                 name = onig_property_name(name)
-            _resolve_property(name, UNICODE_VERSIONS["oniguruma" if self._onig else "re2"])
+            _resolve_property(name, UNICODE_VERSIONS[self._syntax])
         except ValueError:
             raise self._error(
                 f"unknown Unicode property name: {name!r}", esc_pos,
             ) from None
+        if self._pcre and is_script(name, UNICODE_VERSIONS["pcre"]):
+            raise self._error(
+                f"script property \\p{{{name}}} is not supported with syntax 'pcre' "
+                "(PCRE2 matches the Script_Extensions)",
+                esc_pos,
+            )
         return name, negate
 
 
