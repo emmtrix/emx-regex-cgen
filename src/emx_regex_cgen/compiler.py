@@ -50,6 +50,7 @@ from .parser import (
     AT_UNI_NON_BOUNDARY,
     BRANCH,
     BYTE,
+    CASELESS_RESTRICT,
     CATEGORY,
     CATEGORY_DIGIT,
     CATEGORY_NOT_DIGIT,
@@ -401,6 +402,7 @@ class NFABuilder:
         self,
         *,
         case_insensitive: bool = False,
+        fold_restrict: bool = False,
         dot_all: bool = False,
         bytes_mode: bool = False,
         unicode_classes: bool = False,
@@ -430,6 +432,9 @@ class NFABuilder:
         self.loop_entries: dict[tuple[int, int], int] = {}
         self.loop_ends: dict[int, tuple[int, int]] = {}
         self.case_insensitive = case_insensitive
+        # PCRE's (?r): (?i) never matches an ASCII character with a
+        # non-ASCII one ("k" and U+212A Kelvin sign).
+        self.fold_restrict = fold_restrict
         self.dot_all = dot_all
         self.bytes_mode = bytes_mode
         self.unicode_classes = unicode_classes
@@ -701,7 +706,22 @@ class NFABuilder:
             if code < 128 and chr(code).isalpha():
                 return frozenset({ord(chr(code).lower()), ord(chr(code).upper())})
             return frozenset({code})
-        return _case_variants(code, self.unicode_version)
+        variants = _case_variants(code, self.unicode_version)
+        if self.fold_restrict:
+            return frozenset(alt for alt in variants if (alt < 0x80) == (code < 0x80))
+        return variants
+
+    def _fold_ivs(self, ivs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+        """Close normalized *ivs* under ``(?i)``, which :attr:`fold_restrict`
+        keeps on each side of ASCII."""
+        if not self.fold_restrict:
+            return _fold_intervals(ivs, self.unicode_version)
+        sides = ((0, 0x7F), (0x80, _MAX_CP))
+        return _normalize([
+            iv
+            for lo, hi in sides
+            for iv in _clip(_fold_intervals(_clip(ivs, lo, hi), self.unicode_version), lo, hi)
+        ])
 
     def _add_utf8_paths(self, src: int, dst: int) -> None:
         """Add transitions for every valid multi-byte UTF-8 sequence.
@@ -962,20 +982,24 @@ class NFABuilder:
         self._eps(s0, s1)
         return s0, s1
 
-    def _push_runtime_flags(self, add_flags: int, del_flags: int) -> tuple[bool, bool]:
-        old = (self.case_insensitive, self.dot_all)
+    def _push_runtime_flags(self, add_flags: int, del_flags: int) -> tuple[bool, bool, bool]:
+        old = (self.case_insensitive, self.fold_restrict, self.dot_all)
         if add_flags & IGNORECASE:
             self.case_insensitive = True
         if del_flags & IGNORECASE:
             self.case_insensitive = False
+        if add_flags & CASELESS_RESTRICT:
+            self.fold_restrict = True
+        if del_flags & CASELESS_RESTRICT:
+            self.fold_restrict = False
         if add_flags & DOTALL:
             self.dot_all = True
         if del_flags & DOTALL:
             self.dot_all = False
         return old
 
-    def _pop_runtime_flags(self, saved: tuple[bool, bool]) -> None:
-        self.case_insensitive, self.dot_all = saved
+    def _pop_runtime_flags(self, saved: tuple[bool, bool, bool]) -> None:
+        self.case_insensitive, self.fold_restrict, self.dot_all = saved
 
     def _seq(self, items: list) -> tuple[int, int]:
         frags: list[tuple[int, int]] = []
@@ -1230,7 +1254,7 @@ class NFABuilder:
         per class mask of that character (:meth:`lookahead_variant`), and
         the index is the one for mask 0.
         """
-        key = (negate, repr(items), self.case_insensitive, self.dot_all)
+        key = (negate, repr(items), self.case_insensitive, self.fold_restrict, self.dot_all)
         idx = self._lookahead_index.get(key)
         if idx is not None:
             return idx
@@ -1258,6 +1282,7 @@ class NFABuilder:
         """The options a builder of a look-ahead's body shares."""
         return dict(
             case_insensitive=self.case_insensitive,
+            fold_restrict=self.fold_restrict,
             dot_all=self.dot_all,
             bytes_mode=self.bytes_mode,
             unicode_classes=self.unicode_classes,
@@ -1434,9 +1459,9 @@ class NFABuilder:
                 ivs = _complement(ivs)
                 item_negate = False
             if fold and (ascii_fold or self.pcre_props and op == CATEGORY):
-                ivs = _normalize(ivs + _clip(_fold_intervals(ivs, self.unicode_version), 0, 0x7F))
+                ivs = _normalize(ivs + _clip(self._fold_ivs(ivs), 0, 0x7F))
             elif fold:
-                ivs = _fold_intervals(ivs, self.unicode_version)
+                ivs = self._fold_ivs(ivs)
                 if self.onig_fold:
                     ivs = _add_same_folds(ivs, self.unicode_version)
             if item_negate:

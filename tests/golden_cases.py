@@ -84,7 +84,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("syntax_pcre_lookbehind.c", r"\w+(?<![aeiou])x",   {"syntax": "pcre"}),
     ("syntax_pcre_lookbehind_multi.c", r"\w+(?<=ab|c)d", {"syntax": "pcre"}),
     ("syntax_pcre_verbs.c",    r"(*UTF)a(*:m)b|c(*F)",   {"syntax": "pcre"}),
-    ("syntax_pcre_flags.c",    r"(?i)a(?^)b(?Jn:\d)",  {"syntax": "pcre"}),
+    ("syntax_pcre_flags.c",    r"(?i)a(?^)b(?Jnr:\d)(?ir:k)",  {"syntax": "pcre"}),
     ("syntax_pcre_keep.c",     r"ab\K\d+",              {"syntax": "pcre"}),
     ("syntax_pcre_conditional.c", r"(?(?=\d)\d+|[a-z])", {"syntax": "pcre"}),
     ("syntax_pcre_subroutine.c", r"(?(DEFINE)(?<h>[0-9a-f]{2}))#(?&h)(?i)(?1)", {"syntax": "pcre"}),

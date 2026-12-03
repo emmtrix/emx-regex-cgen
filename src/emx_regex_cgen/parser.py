@@ -60,6 +60,9 @@ ASCII_T = 16384
 # PCRE's "(?n)" (PCRE2_NO_AUTO_CAPTURE; parser only): "(...)" does not
 # capture, so it gets no number for subroutine calls.
 NO_AUTO_CAPTURE = 32768
+# PCRE's "(?r)" (PCRE2_EXTRA_CASELESS_RESTRICT; compiler): under (?i) an
+# ASCII and a non-ASCII character never match each other ("k" and U+212A).
+CASELESS_RESTRICT = 65536
 _ASCII_ALL = ASCII_D | ASCII_S | ASCII_W | ASCII_P | ASCII_T
 _ASCII_LETTERS = {"D": ASCII_D, "S": ASCII_S, "W": ASCII_W, "P": ASCII_P, "T": ASCII_T}
 
@@ -782,7 +785,7 @@ class _Parser:
                 self.pos, self.flags, self._ncaptures, self._named, self._group_numbers,
                 self._lookaround,
             ) = saved
-        runtime = IGNORECASE | DOTALL
+        runtime = IGNORECASE | DOTALL | CASELESS_RESTRICT
         return [(FLAGS, (flags & runtime, runtime & ~flags, items))]
 
     def _resolve_backrefs(self, items: list) -> list:
@@ -1704,9 +1707,11 @@ class _Parser:
         saw_removed = False
         caret = self._pcre and self._peek() == "^"
         if caret:
-            # PCRE's "(?^...)" first unsets i, m, n, s and x.
+            # PCRE's "(?^...)" first unsets i, m, n, r, s and x.
             self._advance()
-            del_flags = IGNORECASE | MULTILINE | DOTALL | VERBOSE | NO_AUTO_CAPTURE
+            del_flags = (
+                IGNORECASE | MULTILINE | DOTALL | VERBOSE | NO_AUTO_CAPTURE | CASELESS_RESTRICT
+            )
             saw_any = True
         while not self._at_end:
             ch = self._peek()
@@ -1750,8 +1755,8 @@ class _Parser:
     @property
     def _flag_chars(self) -> str:
         """The inline flag letters: Oniguruma (Ruby) has no ``s`` and ``U``;
-        PCRE also has ``J``, ``n`` and ``a`` (and ``^`` first)."""
-        return "imx" if self._onig else "imsxUJna" if self._pcre else "imsxU"
+        PCRE also has ``J``, ``n``, ``a`` and ``r`` (and ``^`` first)."""
+        return "imx" if self._onig else "imsxUJnar" if self._pcre else "imsxU"
 
     def _flag_bit(self, ch: str) -> int:
         """Map one inline flag character to its parser/compiler bit."""
@@ -1768,6 +1773,8 @@ class _Parser:
             return UNGREEDY
         if ch == "n":
             return NO_AUTO_CAPTURE
+        if ch == "r":
+            return CASELESS_RESTRICT
         if ch == "J":
             # PCRE: duplicate names (allowed anyway): changes nothing.
             return 0
