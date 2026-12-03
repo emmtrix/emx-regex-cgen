@@ -558,6 +558,11 @@ starts from the re2 syntax and differs in:
   255) or `(?C"text")` (also `` ` `` `'` `^` `%` `#` `$` delimiters, doubled
   inside, or `{text}`) matches the empty string; it cannot be repeated
   ([syntax\_pcre\_comment.c](tests/golden/syntax_pcre_comment.c)).
+- **Inline flags** — besides `i`, `m`, `s`, `x` and `U`: `(?^)` first
+  unsets `i`, `m`, `n`, `s` and `x` (`(?^i)`, `(?^:…)`; `(?i^)` and
+  `(?^-i)` raise `PatternError`).  `J` and `n` do not change what
+  matches.  `(?xx)`, `(?r)` and `(?a)` raise `PatternError`
+  ([syntax\_pcre\_flags.c](tests/golden/syntax_pcre_flags.c)).
 - **Flag `x`** — extended mode, as inline `(?x)`: white space
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between

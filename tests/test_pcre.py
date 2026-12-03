@@ -271,6 +271,18 @@ CASES = [
     ("\\p{bidiclass:AN}", "", "\u0660", True),
     ("\\p{bc=R}", "", "\u05ff", True),  # unassigned: R by default
     ("(?i)\\p{Upper}", "", "a", False),
+    # (?^) unsets i, m, n, s and x; J and n do not change what matches.
+    ("(?i)a(?^)a", "", "Aa", True),
+    ("(?i)a(?^)a", "", "AA", False),
+    ("(?i)a(?^i)a", "", "AA", True),
+    ("(?s)(?^:.)", "", "\n", False),
+    ("(?^x)a b", "", "ab", True),
+    ("(?J)(?<a>x)(?<a>y)", "", "xy", True),
+    ("(?n)(a)", "", "a", True),
+    ("(?^n)(a)", "", "a", True),
+    ("(?x)(?-xx)a b", "", "a b", True),
+    ("(?x)(?-xx)a b", "", "ab", False),
+    ("(?i-)a", "", "A", True),
 ]
 
 
@@ -373,6 +385,10 @@ def test_unicode_classes(tmp_path) -> None:
         ("(*LIMIT_MATCH=4294967290)a", "number in \\(\\*LIMIT_...\\) is too big"),
         ("(*napla:a)a", "group \\(\\*napla:...\\) is not supported"),
         ("(*sr:a)", "group \\(\\*sr:...\\) is not supported"),
+        ("(?i^)a", "missing :"),
+        ("(?^-i)a", "bad inline flags: - after \\^"),
+        ("(?a)\\d", "unknown extension \\?a"),
+        ("(?xx)[a b]", "flag xx is not supported"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

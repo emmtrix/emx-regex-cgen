@@ -893,7 +893,7 @@ class _Parser:
                     return self._lookbehind(negate, start_pos)
                 return self._named_group_angle(start_pos)
 
-            if ch is not None and ch in self._flag_chars + "-":
+            if ch is not None and ch in self._flag_chars + ("-^" if self._pcre else "-"):
                 return self._flag_group(start_pos)
             if ch == ")" and not self._onig:
                 # "(?)" is an empty flag group in re2.
@@ -1266,9 +1266,17 @@ class _Parser:
         removing = False
         saw_any = False
         saw_removed = False
+        caret = self._pcre and self._peek() == "^"
+        if caret:
+            # PCRE's "(?^...)" first unsets i, m, n, s and x.
+            self._advance()
+            del_flags = IGNORECASE | MULTILINE | DOTALL | VERBOSE
+            saw_any = True
         while not self._at_end:
             ch = self._peek()
             if ch == "-":
+                if caret:
+                    raise self._error("bad inline flags: - after ^", self.pos)
                 if removing:
                     raise self._error("bad inline flags: repeated -", self.pos)
                 removing = True
@@ -1280,20 +1288,28 @@ class _Parser:
             saw_any = True
             saw_removed = saw_removed or removing
             flag = self._flag_bit(ch)
+            if self._pcre and ch == "x" and self._peek() == "x" and not removing:
+                # "(?xx)" also skips blanks inside character classes
+                # ("(?-xx)" unsets both, as "(?-x)" does here).
+                raise self._error("flag xx is not supported", self.pos - 1)
             if removing:
                 del_flags |= flag
+                add_flags &= ~flag
             else:
                 add_flags |= flag
+                del_flags &= ~flag
         if not saw_any:
             raise self._error("missing flag", self.pos)
-        if removing and not saw_removed:
+        if removing and not saw_removed and not self._pcre:
+            # PCRE takes a trailing "-": "(?i-)" is "(?i)".
             raise self._error("bad inline flags: nothing after -", self.pos)
         return add_flags, del_flags
 
     @property
     def _flag_chars(self) -> str:
-        """The inline flag letters: Oniguruma (Ruby) has no ``s`` and ``U``."""
-        return "imx" if self._onig else "imsxU"
+        """The inline flag letters: Oniguruma (Ruby) has no ``s`` and ``U``;
+        PCRE also has ``J`` and ``n`` (and ``^`` first)."""
+        return "imx" if self._onig else "imsxUJn" if self._pcre else "imsxU"
 
     def _flag_bit(self, ch: str) -> int:
         """Map one inline flag character to its parser/compiler bit."""
@@ -1308,6 +1324,10 @@ class _Parser:
             return VERBOSE
         if ch == "U":
             return UNGREEDY
+        if ch in "Jn":
+            # PCRE: duplicate names (allowed anyway), no auto-capture:
+            # neither changes what matches.
+            return 0
         raise ValueError(f"unsupported flag: {ch}")
 
     def _apply_parse_flags(self, add_flags: int, del_flags: int) -> None:
