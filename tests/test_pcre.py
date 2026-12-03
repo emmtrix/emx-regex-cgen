@@ -204,6 +204,15 @@ CASES = [
     ("[\\Q^\\Ea]", "", "^", True),
     ("[\\E^\\Q\\E]a]", "", "]", False),
     ("[\\E^\\Q\\E]a]", "", "b", True),
+    # (?#...) comments end at the first ")" ("\\" is no escape there); a
+    # quantifier after one repeats the item before it.
+    ("a(?#x){3}", "", "aaa", True),
+    ("a+(?#x)?b", "", "aab", True),
+    ("(?#a(b)c", "", "c", True),
+    ("a{(?#x),2}", "", "a{,2}", True),
+    # Callouts (?C), (?Cn), (?C"text") match the empty string.
+    ("a(?C)b(?C255)c", "", "abc", True),
+    ("a(?C\"x)y\")b(?C'p''q')c(?C{z{})d", "", "abcd", True),
 ]
 
 
@@ -274,6 +283,16 @@ def test_unicode_classes(tmp_path) -> None:
         ("\\N{U+ 41}", "bad escape"),
         ("[a\\Q]", "unterminated character set"),
         ("[a-\\Q-\\E]", "bad character class range"),
+        ("(?#x", "end pattern in group"),
+        ("(?#x)+", "nothing to repeat"),
+        ("(?#a\\)b)", "unbalanced parenthesis"),
+        ("a(?C1)+", "nothing to repeat"),
+        ("a(?C256)", "greater than 255"),
+        ("a(?C{x}})", "missing \\) after \\(\\?C"),
+        ("a(?C\"x)", "missing terminating delimiter"),
+        ("a(?Cx)", "missing \\) after \\(\\?C"),
+        ("a(?C" + chr(0xB2) + ")", "missing \\) after \\(\\?C"),
+        ("a(?C" + chr(0x661) + ")", "missing \\) after \\(\\?C"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:

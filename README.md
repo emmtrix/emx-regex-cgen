@@ -520,6 +520,12 @@ starts from the re2 syntax and differs in:
   group matches the empty string) and for alternatives of these, the
   first that matches (`(?>A|B)` is `(?>A)|(?!A)(?>B)`: `(?>a+|b+)`).
   Others (`(?>.*a)`, `(?>a+b)`) raise `PatternError`.
+- **Comments and callouts** — `(?#…)` is a comment up to the first `)`
+  (a `\` escapes nothing there); a quantifier after it repeats the item
+  before it (`a(?#x){3}` is `a{3}`).  A callout `(?C)`, `(?Cn)` (n up to
+  255) or `(?C"text")` (also `` ` `` `'` `^` `%` `#` `$` delimiters, doubled
+  inside, or `{text}`) matches the empty string; it cannot be repeated
+  ([syntax\_pcre\_comment.c](tests/golden/syntax_pcre_comment.c)).
 - **Flag `x`** — extended mode, as inline `(?x)`: white space
   (Pattern_White_Space: also VT, U+0085, U+200E, U+200F, U+2028, U+2029)
   and `#` comments up to `\n` are skipped outside classes, also between
