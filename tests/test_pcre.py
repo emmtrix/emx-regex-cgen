@@ -311,6 +311,8 @@ CASES = [
     ("(?xx)[a\nb]", "", "\n", True),
     ("(?xx)[a\\ b]", "", " ", True),
     ("(?xx)[ ^a]", "", "^", True),
+    ("(?xx)[ ^a]", "", "b", True),
+    ("(?xx)[ ^a]", "", "a", False),
     ("(?xx)[ ]a]", "", "]", True),
     ("(?xx)[a - c]", "", "b", True),
     ("(?xx)[a- c]", "", "-", False),
@@ -320,6 +322,11 @@ CASES = [
     ("(?xx)(?^)[a b]", "", " ", True),
     ("(?x)(?xx:[a b])", "", " ", False),
     ("(?xxx)[a b]", "", " ", False),
+    # A group that sets xx anywhere keeps it; x alone unsets it.
+    ("(?xxix)[a b]", "", " ", False),
+    ("(?xix)[a b]", "", " ", True),
+    ("(?xx)(?ix)[a b]", "", " ", True),
+    ("(?x-x)[a b]", "", " ", True),
     # [[:<:]] is \b(?=\w), [[:>:]] \b(?<=\w); a quantifier repeats the
     # look-around only.
     ("[[:<:]]red[[:>:]]", "", "red", True),
@@ -714,6 +721,8 @@ def test_unicode_classes(tmp_path) -> None:
         ("[:alpha:]", "POSIX named classes are supported only within a class"),
         ("[.a.]", "POSIX collating elements are not supported"),
         ("[a[:<:]]", "unknown POSIX class \\[:<:\\]"),
+        ("[a-[:al pha:]]", "bad character class range"),
+        ("[a-[.x.]]", "bad character class range"),
         ("(?[ a ])", "bad operand in extended class"),
         ("(?[ \\Qa\\E ])", "bad operand in extended class"),
         ("(?[ \\d\\d ])", "missing terminating \\]\\) of extended class"),

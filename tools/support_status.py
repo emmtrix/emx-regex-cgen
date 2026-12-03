@@ -123,7 +123,11 @@ def _gcc(srcs: list[Path], exe: Path) -> str | None:
 # PCRE2 options of a case that have an inline form: (*UCP) at the start,
 # the flags after the pattern's own start options.
 _INLINE_FLAGS = {"xx": "xx", "ungreedy": "U", "no_auto_capture": "n"}
-_START_OPTIONS = re.compile(r"(?:\(\*[A-Z][A-Z0-9_]*(?:=[0-9]+)?\))*")
+_START_OPTIONS = re.compile(
+    r"(?:\(\*(?:UTF|UCP|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT"
+    r"|NOTEMPTY(?:_ATSTART)?|CR|LF|CRLF|ANYCRLF|ANY|NUL|BSR_ANYCRLF|BSR_UNICODE"
+    r"|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=[0-9]+)\))*"
+)
 
 
 def _pattern(case: dict) -> str:

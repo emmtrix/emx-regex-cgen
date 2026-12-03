@@ -2012,6 +2012,7 @@ class _Parser:
         removing = False
         saw_any = False
         saw_removed = False
+        single_x = False
         caret = self._pcre and self._peek() == "^"
         if caret:
             # PCRE's "(?^...)" first unsets i, m, n, r, s and x.
@@ -2047,19 +2048,20 @@ class _Parser:
                 more = self._peek() == "x"
                 while self._peek() == "x":  # "(?xxx)" is "(?xx)"
                     self._advance()
-                # "(?xx)" sets both, "(?-x)" and "(?-xx)" unset both, and
-                # "(?x)" sets x and unsets xx.
+                # "(?xx)" sets both, "(?-x)" and "(?-xx)" unset both, and a
+                # group that sets x but no xx unsets xx (decided at its end).
                 flag = VERBOSE | VERBOSE_MORE
                 if not (more or removing):
-                    add_flags = (add_flags | VERBOSE) & ~VERBOSE_MORE
-                    del_flags = (del_flags | VERBOSE_MORE) & ~VERBOSE
-                    continue
+                    single_x = True
+                    flag = VERBOSE
             if removing:
                 del_flags |= flag
                 add_flags &= ~flag
             else:
                 add_flags |= flag
                 del_flags &= ~flag
+        if single_x and not add_flags & VERBOSE_MORE:
+            del_flags |= VERBOSE_MORE
         if not saw_any:
             raise self._error("missing flag", self.pos)
         if removing and not saw_removed and not self._pcre:
@@ -2290,7 +2292,10 @@ class _Parser:
                 self._skip_class_quotes()
                 if self._at_end:  # "[a-\\E"
                     raise self._error("unterminated character set")
-                if not self._cc_quoted and self._posix_match():
+                if not self._cc_quoted and (
+                    _POSIX_RE.match(self.source, self.pos)
+                    or (self._pcre and _pcre_posix_end(self.source, self.pos) is not None)
+                ):
                     raise self._error("bad character class range")
                 if self._onig and self._peek() == "[":
                     # "[a-[x]]": Oniguruma's reading is not a range either.
