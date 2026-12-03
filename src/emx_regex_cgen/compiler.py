@@ -54,6 +54,7 @@ from .parser import (
     PCRE,
     RANGE,
     REPEAT,
+    REPEATED,
     SEARCH,
     UNICODE_CLASSES,
     UNICODE_PROPERTY,
@@ -2128,9 +2129,11 @@ _AT_END = (LOOKAHEAD, (True, [_ANY_CHAR]))
 
 
 def _greedy_grapheme_repeat(val) -> bool:
-    """Whether REPEAT *val* is a greedy, backtracking ``\\X{lo,hi}``."""
+    """Whether REPEAT *val* is a greedy ``\\X{lo,hi}`` of a bare ``\\X``,
+    which backtracks as :func:`_grapheme_repeat_tail` describes; a group's
+    (``(?:\\X)*``) gives back whole clusters, an ordinary repeat."""
     lo, hi, body, lazy = val
-    return not lazy and hi > lo and len(body) == 1 and body[0][0] == GRAPHEME
+    return not lazy and hi > lo and body == [(GRAPHEME, REPEATED)]
 
 
 def _grapheme_repeat_tail(most: int | None) -> tuple[list, list[list]]:
@@ -2143,18 +2146,19 @@ def _grapheme_repeat_tail(most: int | None) -> tuple[list, list[list]]:
     (pcre2_match, OP_EXTUNI), not to the cluster ends: in a run of
     regional indicators or before "ZWJ EP" it backs up further.
     """
-    lazy = True  # these repeats are not expanded again
+    # In PCRE's order (for a search): the most clusters, then back.  The
+    # repeats of (GRAPHEME, None) are ordinary ones.
+    one = [(GRAPHEME, None)]
     if most is None:
         to_end = [[(REPEAT, (1, MAXREPEAT, [_ANY_CHAR], False)), _AT_END]]
-        before = [(REPEAT, (0, MAXREPEAT, [(GRAPHEME, None)], lazy))]
+        before = [(REPEAT, (0, MAXREPEAT, one, False))]
     else:
-        to_end = [[(REPEAT, (most, most, [(GRAPHEME, None)], lazy))]]
+        to_end = [[(REPEAT, (most, most, one, False))]]
         if most > 1:
-            to_end.append([(REPEAT, (1, most - 1, [(GRAPHEME, None)], lazy)), _AT_END])
-        before = [(REPEAT, (0, most - 1, [(GRAPHEME, None)], lazy))] if most > 1 else []
+            to_end.append([(REPEAT, (1, most - 1, one, False)), _AT_END])
+        before = [(REPEAT, (0, most - 1, one, False))] if most > 1 else []
     at_break = [*before, (GRAPHEME, _PAIRWISE)]
-    ends = [[], at_break]
-    return [(BRANCH, (None, [*ends, *to_end]))], ends
+    return [(BRANCH, (None, [*to_end, at_break, []]))], [at_break, []]
 
 
 def _has_grapheme(items: list) -> bool:

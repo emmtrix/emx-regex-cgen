@@ -439,6 +439,9 @@ CASES = [
     # A greedy \X repeat backs up to where PCRE's table breaks between two
     # characters, not to the cluster ends: over a run of regional indicators.
     ("\\X*(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", False),
+    # A group gives back whole clusters.
+    ("(\\X)*(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", True),
+    ("(?:\\X)*(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", True),
     ("\\X*?(.)", "", "\U0001f1e9\U0001f1ea\U0001f1e9", True),
     ("\\X+(.)", "", "a\u200d\U0001f469", True),
     ("\\X{2}(.)", "", "a\u0301bc", True),
@@ -482,6 +485,12 @@ SCAN_CASES = [
     ("\\n^", "m", "\n\n", [(0, 1)]),
     ("\\h+|\\v", "", "a \t\n\xa0b", [(1, 3), (3, 4), (4, 6)]),
     ("\\s+$", "", "a  \n", [(1, 4)]),
+    ("a\\X", "", "ab", [(0, 2)]),
+    ("a\\X*", "", "abc", [(0, 3)]),
+    ("a\\X?", "", "abc", [(0, 2)]),
+    ("a\\X*b", "", "abab", [(0, 4)]),
+    ("a\\X*?b", "", "a\u0301bab", [(0, 4), (4, 6)]),
+    ("a(?:\\X)*b", "", "abab", [(0, 4)]),
 ]
 
 

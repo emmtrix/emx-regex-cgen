@@ -235,7 +235,8 @@ class _ScanBuilder:
                     if thread not in seen_threads:
                         seen_threads.add(thread)
                         out.append(thread)
-                    continue
+                    if self.only_reads(q):
+                        continue
                 end = nfa.loop_ends.get(q)
                 if end is not None and end[0] in empty:  # empty iteration
                     stack.append((end[1], pending, empty - {end[0]}))
@@ -260,6 +261,15 @@ class _ScanBuilder:
                 stack.extend(reversed(succ))
         return out
 
+    def only_reads(self, q: int) -> bool:
+        """Whether NFA state *q* waits for a byte and has no epsilons; a
+        state with both (inside ``\\X``) reads first, the longer cluster,
+        then follows its epsilons."""
+        nfa = self.nfa
+        return q in self.state_bytes and not (
+            q in nfa.epsilon or q in nfa.assertion_epsilon or q in nfa.lookahead_epsilon
+        )
+
     def checks(self, kernel: tuple) -> tuple[int, ...]:
         """The checked look-aheads the closure of *kernel* may enter."""
         if not self.checked:
@@ -279,7 +289,7 @@ class _ScanBuilder:
             stack = [q]
             while stack:
                 r = stack.pop()
-                if r in self.state_bytes:
+                if self.only_reads(r):
                     continue
                 nxt = list(nfa.epsilon.get(r, ()))
                 nxt += [t for t, _ in nfa.assertion_epsilon.get(r, ())]

@@ -187,8 +187,11 @@ LOOKBEHIND = _Const("LOOKBEHIND")
 # _escape() and _resolve_backrefs(), which replaces it.
 BACKREF = _Const("BACKREF")
 # (GRAPHEME, None): PCRE's ``\X``, an extended grapheme cluster; the
-# compiler marks it (NFABuilder._mark_graphemes).
+# compiler marks it (NFABuilder._mark_graphemes).  (GRAPHEME, REPEATED) is
+# the body of a quantifier of a bare \X, which backtracks differently from
+# a group's ("\X*" vs "(?:\X)*").
 GRAPHEME = _Const("GRAPHEME")
+REPEATED = "repeated"
 # A possessive quantifier, only between _quantifier() and _piece().
 _POSSESSIVE = _Const("POSSESSIVE")
 # (FOLD_SEQUENCES, None) in an ``IN`` list: under (?i) the class also
@@ -971,6 +974,8 @@ class _Parser:
             # "\Qab\E*" repeats the "b" only.
             *head, last = atom_result
             body = [last]
+        elif atom_result == (GRAPHEME, None) and op is not _POSSESSIVE:
+            body = [(GRAPHEME, REPEATED)]  # a possessive one gives nothing back
         else:
             body = atom_result if isinstance(atom_result, list) else [atom_result]
         if op is _POSSESSIVE:  # PCRE
@@ -993,7 +998,7 @@ class _Parser:
         if not _one_end(body):
             raise self._error(
                 "possessive quantifier is only supported of a group whose matches "
-                "have one length",
+                "have one length (or of \\X)",
                 pos,
             )
         if lo == hi or width == 0:
@@ -1008,7 +1013,7 @@ class _Parser:
             one = one[0][1][2]
         # \X matches where any character follows (no look-behind inside).
         not_x = (LOOKAHEAD, (True, [(FLAGS, (DOTALL, 0, [(ANY, None)]))]
-                             if one == [(GRAPHEME, None)] else body))
+                             if len(one) == 1 and one[0][0] is GRAPHEME else body))
         if hi == MAXREPEAT:
             return [(REPEAT, (lo, hi, body, False)), not_x]
         return [(BRANCH, (None, [
@@ -1313,8 +1318,8 @@ class _Parser:
         lowered = self._first_match(items, start_pos)
         if lowered is None:
             raise self._error(
-                "atomic group is only supported of matches of one length, of a "
-                "repeat of one length or of alternatives of these",
+                "atomic group is only supported of matches of one length (or \\X), "
+                "of a repeat of these or of alternatives of these",
                 start_pos,
             )
         return [self._first_node(lowered)]
