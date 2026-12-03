@@ -21,10 +21,11 @@ oracle recorded:
   other does not (``unit="auto"`` takes that one).
 
 Generated code is compiled with ``gcc -Werror``.  A pattern is supported
-when every check passes.  The tool writes ``support_status.md`` into
-``--out`` (default ``tests/data``).  It never fails on an unsupported
-pattern: the report is the result (pytest does not test these corpora; a
-PR shows its effect in the report).
+when every check passes.  The tool writes ``support_status.md`` (the
+unsupported patterns grouped by reason) and ``support_status.json`` (each
+unsupported pattern on a line) into ``--out`` (default ``tests/data``).
+It never fails on an unsupported pattern: the report is the result (pytest
+does not test these corpora; a PR shows its effect in the report).
 """
 
 from __future__ import annotations
@@ -86,6 +87,8 @@ int main(void) {
 
 FULLMATCH = "full match"
 SCAN = "scan"
+# A failure group of the report lists this many of its patterns.
+GROUP_PATTERNS = 10
 
 
 def _reason(exc: Exception) -> str:
@@ -344,6 +347,14 @@ def _code(text: str, limit: int = 90) -> str:
     return f"{fence}{pad}{body}{pad}{fence}"
 
 
+def _percent(n: int, total: int) -> str:
+    """*n* of *total* in percent, one decimal; never rounded up to 100."""
+    if not total:
+        return "–"
+    tenths = n * 1000 // total
+    return f"{tenths // 10}.{tenths % 10} %"
+
+
 def _models(entries: list[str]) -> list[str]:
     return list(dict.fromkeys(e.split(" ")[0] for e in entries))
 
@@ -414,15 +425,19 @@ def report(providers: list[Provider]) -> str:
         "every subject into the oracle's pieces; one unit may exceed a size limit",
         "where the other does not (`unit=\"auto\"` takes that one).  Generated code",
         "is compiled with `gcc -Werror`.  A pattern is supported when every check",
-        "passes.",
+        "passes.  The tables group the unsupported patterns by reason: *Count*",
+        "counts cases (a pattern can be more than one case), *Patterns* lists",
+        "the first distinct ones; [`support_status.json`](support_status.json)",
+        "lists each one.",
         "",
-        "| Provider | Patterns | Oracle | Check | Supported | Total |",
-        "|---|---|---|---|---:|---:|",
+        "| Provider | Patterns | Oracle | Check | Supported | Total | % |",
+        "|---|---|---|---|---:|---:|---:|",
     ]
     for p in providers:
         lines.append(
             f"| {p.name} | [`{p.source.name}`]({p.source.relative_to(DATA).as_posix()}) "
-            f"| {p.oracle} | {p.kind} | {p.n_ok} | {len(p.status)} |"
+            f"| {p.oracle} | {p.kind} | {p.n_ok} | {len(p.status)} "
+            f"| {_percent(p.n_ok, len(p.status))} |"
         )
     lines.append("")
     for p in providers:
@@ -434,16 +449,37 @@ def report(providers: list[Provider]) -> str:
         if not fails:
             lines += ["None.", ""]
             continue
-        cols = "| # | Reason | Models | Pattern |" if p.kind == SCAN else "| # | Reason | Pattern |"
-        lines += [cols, "|---:|---|" + ("---|" if p.kind == SCAN else "") + "---|"]
-        for i, case, s in sorted(fails, key=lambda f: (f[2], f[0])):
-            row = f"| {i} | {_code(s, 120)} |"
+        groups: dict[str, list[dict]] = {}
+        for _, case, reason in sorted(fails, key=lambda f: f[0]):
+            groups.setdefault(reason, []).append(case)
+        models = " Models |" if p.kind == SCAN else ""
+        sep = "|---|---:|" + ("---|" if models else "") + "---|"
+        lines += [f"| Reason | Count |{models} Patterns |", sep]
+        for reason, cases in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0])):
+            row = f"| {_code(reason, 120)} | {len(cases)} |"
             if p.kind == SCAN:
-                ms = _models(case["models"])
+                ms = _models([m for c in cases for m in c["models"]])
                 row += " " + ", ".join(ms[:3]) + (f" +{len(ms) - 3}" if len(ms) > 3 else "") + " |"
-            lines.append(f"{row} {_code(case['pattern'])} |")
+            pats = list(dict.fromkeys(c["pattern"] for c in cases))
+            cell = ", ".join(_code(pat, 60) for pat in pats[:GROUP_PATTERNS])
+            lines.append(f"{row} {cell}{', …' if len(pats) > GROUP_PATTERNS else ''} |")
         lines.append("")
     return "\n".join(lines)
+
+
+def status_json(providers: list[Provider]) -> str:
+    """Every unsupported pattern, one line each (``[pattern, reason]``, in
+    corpus order), per provider: the report groups them, the diff of this
+    file names each one that changes (no case index: one case more or less
+    would change every line after it)."""
+    lines = ["{"]
+    for n, p in enumerate(providers):
+        rows = [json.dumps([c["pattern"], s], ensure_ascii=False) for _, c, s in p.failures()]
+        lines.append(f"  {json.dumps(p.name)}: [")
+        lines += [f"    {r}," for r in rows[:-1]] + [f"    {r}" for r in rows[-1:]]
+        lines.append("  ]" + ("," if n < len(providers) - 1 else ""))
+    lines.append("}")
+    return "\n".join(lines) + "\n"
 
 
 def main() -> None:
@@ -468,6 +504,7 @@ def main() -> None:
             p.status = list(futures[p.name])
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "support_status.md").write_text(report(providers), encoding="utf-8")
+    (args.out / "support_status.json").write_text(status_json(providers), encoding="utf-8")
     for p in providers:
         print(f"{p.name}: {p.n_ok} of {len(p.status)} patterns supported")
 
