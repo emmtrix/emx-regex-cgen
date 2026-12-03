@@ -457,6 +457,90 @@ def _zero_width(node: tuple) -> bool:
     return False
 
 
+# PCRE look-behind of more than one character: at most this many
+# alternatives (after expanding "b?", "x{2,3}", ...), each this long.
+_MAX_LOOKBEHIND_ALTERNATIVES = 512
+_MAX_LOOKBEHIND_LENGTH = 255
+_NOT_AT_END = (LOOKAHEAD, (True, [(AT, AT_END_STRING)]))
+# The start anchors a look-behind alternative may begin with.
+_LOOKBEHIND_ANCHORS = (AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE)
+
+
+def _lookbehind_sequences(items: list) -> list[list[tuple]] | None:
+    """The alternatives of a PCRE look-behind body *items* as sequences of
+    one-character nodes (each under the flags of its group), maybe led by
+    a start anchor (``^``, ``\\A``); ``None`` when the body is not such a
+    bounded set (``a+``, a nested assertion, too many alternatives).
+    ``ab?c`` becomes ``abc`` and ``ac``."""
+    def expand(seq: list) -> list[list[tuple]] | None:
+        out: list[list[tuple]] = [[]]
+        for node in seq:
+            alts = expand_node(node)
+            if alts is None:
+                return None
+            out = [a + b for a in out for b in alts]
+            if len(out) > _MAX_LOOKBEHIND_ALTERNATIVES:
+                return None
+        return out
+
+    def expand_node(node: tuple) -> list[list[tuple]] | None:
+        op, val = node
+        if _one_character(node) and op is not FLAGS and op is not BRANCH:
+            return [[node]]
+        if op is AT:
+            return [[node]] if val in _LOOKBEHIND_ANCHORS else None
+        if node == _NOT_AT_END:  # of multi-line "^": "^(?!\\z)"
+            return [[node]]
+        if op is FLAGS:
+            add, delete, body = val
+            alts = expand(body)
+            return None if alts is None else [
+                [n if n[0] is AT else (FLAGS, (add, delete, [n])) for n in alt] for alt in alts
+            ]
+        if op is BRANCH:
+            out = []
+            for branch in val[1]:
+                alts = expand(branch)
+                if alts is None:
+                    return None
+                out += alts
+            return out
+        if op is REPEAT:
+            lo, hi, body, _lazy = val
+            if hi > _MAX_LOOKBEHIND_LENGTH:
+                return None
+            once = expand(body)
+            if once is None:
+                return None
+            out, power = [], [[]]
+            for n in range(hi + 1):
+                if n >= lo:
+                    out += power
+                if n < hi:
+                    power = [a + b for a in power for b in once]
+                if len(out) + len(power) > _MAX_LOOKBEHIND_ALTERNATIVES:
+                    return None
+            return out
+        return None
+
+    sequences = expand(items)
+    if sequences is None:
+        return None
+    unique: dict[str, list[tuple]] = {}
+    for seq in sequences:
+        if _NOT_AT_END in seq:
+            # "(?!\\z)" after a multi-line "^" holds when a character follows.
+            i = seq.index(_NOT_AT_END)
+            if not (i == 1 and seq[0] == (AT, AT_BEGINNING_LINE) and len(seq) > 2):
+                return None
+            seq = [seq[0], *seq[2:]]
+        # A start anchor only leads an alternative.
+        if any(n[0] is AT for n in seq[1:]) or len(seq) > _MAX_LOOKBEHIND_LENGTH + 1:
+            return None
+        unique.setdefault(repr(seq), seq)
+    return list(unique.values())
+
+
 def _one_character(node: tuple) -> bool:
     """Whether *node* matches exactly one character: a character, a class,
     ``.``, or a group or alternatives of these (``a|[bc]``)."""
@@ -1168,9 +1252,14 @@ class _Parser:
                 )
             return (LOOKAHEAD, (True, items))
         if not (len(one) == 1 and _one_character(one[0])):
-            raise self._error(
-                "look-behind is only supported of one character or anchor", start_pos
-            )
+            sequences = _lookbehind_sequences(items) if self._pcre else None
+            if sequences is None:
+                raise self._error(
+                    "look-behind is only supported of one character or anchor"
+                    + (", or of bounded alternatives of characters" if self._pcre else ""),
+                    start_pos,
+                )
+            return (LOOKBEHIND, (negate, [(BRANCH, (None, sequences))]))
         return (LOOKBEHIND, (negate, items))
 
     def _named_group_P(self, start_pos: int):

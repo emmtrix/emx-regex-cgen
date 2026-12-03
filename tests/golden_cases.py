@@ -82,6 +82,7 @@ CASES: list[tuple[str, str, dict]] = [
     ("syntax_pcre_comment.c",  r"a(?#note)+(?C1)b",      {"syntax": "pcre"}),
     ("syntax_pcre_groups.c",   r"(?|(a)|bc)(?'n'd)",     {"syntax": "pcre"}),
     ("syntax_pcre_lookbehind.c", r"\w+(?<![aeiou])x",   {"syntax": "pcre"}),
+    ("syntax_pcre_lookbehind_multi.c", r"\w+(?<=ab|c)d", {"syntax": "pcre"}),
     ("syntax_pcre_verbs.c",    r"(*UTF)a(*:m)b|c(*F)",   {"syntax": "pcre"}),
     ("syntax_pcre_flags.c",    r"(?i)a(?^)b(?Jn:\d)",  {"syntax": "pcre"}),
     ("syntax_pcre_keep.c",     r"ab\K\d+",              {"syntax": "pcre"}),
