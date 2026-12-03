@@ -63,6 +63,9 @@ NO_AUTO_CAPTURE = 32768
 # PCRE's "(?r)" (PCRE2_EXTRA_CASELESS_RESTRICT; compiler): under (?i) an
 # ASCII and a non-ASCII character never match each other ("k" and U+212A).
 CASELESS_RESTRICT = 65536
+# PCRE's "(?xx)" (PCRE2_EXTENDED_MORE; parser only): VERBOSE, and a
+# character class skips unescaped spaces and tabs.
+VERBOSE_MORE = 131072
 _ASCII_ALL = ASCII_D | ASCII_S | ASCII_W | ASCII_P | ASCII_T
 _ASCII_LETTERS = {"D": ASCII_D, "S": ASCII_S, "W": ASCII_W, "P": ASCII_P, "T": ASCII_T}
 
@@ -111,6 +114,27 @@ _POSIX_CLASSES: dict[str, list[tuple[int, int]]] = {
     "xdigit": [(0x30, 0x39), (0x41, 0x46), (0x61, 0x66)],
 }
 _POSIX_RE = _re.compile(r"\[:(\^?)([A-Za-z]+):\]")
+
+
+def _pcre_posix_end(source: str, pos: int) -> int | None:
+    """PCRE's check_posix_syntax: the end of a ``[:...:]``, ``[.....]`` or
+    ``[=...=]`` at *pos* (no ``]`` and no other ``[:`` inside, ``\\]`` and
+    ``\\\\`` skipped), or ``None``.  PCRE reads one as a POSIX class (an
+    unknown name is an error) wherever :data:`_POSIX_RE` does not match."""
+    if not source.startswith(("[:", "[.", "[="), pos):
+        return None
+    term = source[pos + 1]
+    i = pos + 2
+    while len(source) - i >= 2:
+        if source[i] == "\\" and source[i + 1] in "]\\":
+            i += 2
+            continue
+        if source[i] == "]" or (source[i] == "[" and source[i + 1] == term):
+            return None
+        if source[i] == term and source[i + 1] == "]":
+            return i + 2
+        i += 1
+    return None
 # The POSIX classes of PCRE2_UCP: a property (``\p{..}`` name), or None
 # for those that stay as they are.
 _UCP_POSIX: dict[str, str | None] = {
@@ -1336,6 +1360,8 @@ class _Parser:
                 return self._pcre_verb()
             return self._group()
         if ch == "[":
+            if self._pcre and self.source.startswith(("[[:<:]]", "[[:>:]]"), self.pos):
+                return self._word_edge()
             return self._char_class()
         if ch == ".":
             self._advance()
@@ -2022,12 +2048,14 @@ class _Parser:
         removing = False
         saw_any = False
         saw_removed = False
+        single_x = False
         caret = self._pcre and self._peek() == "^"
         if caret:
             # PCRE's "(?^...)" first unsets i, m, n, r, s and x.
             self._advance()
             del_flags = (
-                IGNORECASE | MULTILINE | DOTALL | VERBOSE | NO_AUTO_CAPTURE | CASELESS_RESTRICT
+                IGNORECASE | MULTILINE | DOTALL | VERBOSE | VERBOSE_MORE | NO_AUTO_CAPTURE
+                | CASELESS_RESTRICT
             )
             saw_any = True
         while not self._at_end:
@@ -2052,16 +2080,24 @@ class _Parser:
                     self._advance()
             else:
                 flag = self._flag_bit(ch)
-            if self._pcre and ch == "x" and self._peek() == "x" and not removing:
-                # "(?xx)" also skips blanks inside character classes
-                # ("(?-xx)" unsets both, as "(?-x)" does here).
-                raise self._error("flag xx is not supported", self.pos - 1)
+            if self._pcre and ch == "x":
+                more = self._peek() == "x"
+                while self._peek() == "x":  # "(?xxx)" is "(?xx)"
+                    self._advance()
+                # "(?xx)" sets both, "(?-x)" and "(?-xx)" unset both, and a
+                # group that sets x but no xx unsets xx (decided at its end).
+                flag = VERBOSE | VERBOSE_MORE
+                if not (more or removing):
+                    single_x = True
+                    flag = VERBOSE
             if removing:
                 del_flags |= flag
                 add_flags &= ~flag
             else:
                 add_flags |= flag
                 del_flags &= ~flag
+        if single_x and not add_flags & VERBOSE_MORE:
+            del_flags |= VERBOSE_MORE
         if not saw_any:
             raise self._error("missing flag", self.pos)
         if removing and not saw_removed and not self._pcre:
@@ -2245,6 +2281,15 @@ class _Parser:
 
     # -- character class -----------------------------------------------------
 
+    def _word_edge(self) -> _Quoted:
+        """PCRE's ``[[:<:]]`` (start of a word) is ``\\b(?=\\w)`` and
+        ``[[:>:]]`` (end of a word) ``\\b(?<=\\w)``; a quantifier repeats
+        the look-around only (``[[:<:]]?`` still needs the ``\\b``)."""
+        start = self.source[self.pos + 3] == "<"
+        self.pos += len("[[:<:]]")
+        sub = _Parser(r"\b(?=\w)" if start else r"\b(?<=\w)", self.flags)
+        return _Quoted(sub.parse())
+
     def _char_class(self):
         """Parse ``[...]`` character class.
 
@@ -2253,6 +2298,20 @@ class _Parser:
         intersection becomes ``¬(¬A ∪ ¬B)`` in a nested ``IN``: the
         compiler resolves a nested class before case folding, as
         Oniguruma folds the whole class once."""
+        blanks = self._cc_blanks
+        if self._pcre and self.flags & VERBOSE_MORE:  # "(?xx)": skip blanks
+            self._cc_blanks = True
+        try:
+            return self._char_class_body()
+        finally:
+            self._cc_blanks = blanks
+
+    def _char_class_body(self):
+        """The rest of :meth:`_char_class`, from the ``[``."""
+        if self._pcre and _pcre_posix_end(self.source, self.pos) is not None:
+            if self.source[self.pos + 1] != ":":  # "[.a.]", "[=a=]"
+                raise self._error("POSIX collating elements are not supported")
+            raise self._error("POSIX named classes are supported only within a class")
         self._advance()  # consume '['
         negate = False
         while True:
@@ -2273,7 +2332,7 @@ class _Parser:
             self._skip_class_quotes()
             if self._at_end or (self._peek() == "]" and not self._cc_quoted):
                 break
-            posix = None if self._cc_quoted else _POSIX_RE.match(self.source, self.pos)
+            posix = None if self._cc_quoted else self._posix_match()
             if posix:
                 items.append(self._posix_class(posix))
                 continue
@@ -2301,7 +2360,10 @@ class _Parser:
                 self._skip_class_quotes()
                 if self._at_end:  # "[a-\\E"
                     raise self._error("unterminated character set")
-                if not self._cc_quoted and _POSIX_RE.match(self.source, self.pos):
+                if not self._cc_quoted and (
+                    _POSIX_RE.match(self.source, self.pos)
+                    or (self._pcre and _pcre_posix_end(self.source, self.pos) is not None)
+                ):
                     raise self._error("bad character class range")
                 if self._onig and self._peek() == "[":
                     # "[a-[x]]": Oniguruma's reading is not a range either.
@@ -2426,7 +2488,7 @@ class _Parser:
                 raise self._error("missing ) in extended class", pos)
             self._advance()
             return node
-        if ch == "[" and (posix := _POSIX_RE.match(self.source, pos)):
+        if ch == "[" and (posix := self._posix_match()):
             return (IN, [(FULL_FOLD, None), self._posix_class(posix)])
         if ch == "[":
             self._cc_blanks = True
@@ -2460,6 +2522,20 @@ class _Parser:
             self.pos = match.end()
         items.extend((RANGE, r) for r in ranges)
         return (IN, items)
+
+    def _posix_match(self) -> _re.Match | None:
+        """The POSIX class ``[:name:]`` at the current position, or ``None``;
+        PCRE: an error for what it reads as one that is not
+        (``[:al pha:]``, ``[.a.]``)."""
+        match = _POSIX_RE.match(self.source, self.pos)
+        if match is None and self._pcre:
+            end = _pcre_posix_end(self.source, self.pos)
+            if end is not None:
+                text = self.source[self.pos : end]
+                if text[1] != ":":
+                    raise self._error("POSIX collating elements are not supported")
+                raise self._error(f"unknown POSIX class {text}")
+        return match
 
     def _skip_class_quotes(self) -> None:
         r"""PCRE: step over the ``\Q`` and ``\E`` marks at the current
