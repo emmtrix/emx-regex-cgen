@@ -77,6 +77,18 @@ _PCRE_HSPACE = [
     (0x2000, 0x200A), (0x202F, 0x202F), (0x205F, 0x205F), (0x3000, 0x3000),
 ]
 _PCRE_VSPACE = [(0x0A, 0x0D), (0x85, 0x85), (0x2028, 0x2029)]
+# PCRE's newline conventions "(*LF)" (the default), "(*CR)", "(*CRLF)",
+# "(*ANYCRLF)", "(*ANY)" and "(*NUL)": the characters that are a newline on
+# their own (None: only "\r\n" is one).  With ANYCRLF and ANY, "\r\n" is
+# one newline too.
+_PCRE_NEWLINES: dict[str, list[tuple[int, int]] | None] = {
+    "LF": [(0x0A, 0x0A)],
+    "CR": [(0x0D, 0x0D)],
+    "CRLF": None,
+    "ANYCRLF": [(0x0A, 0x0A), (0x0D, 0x0D)],
+    "ANY": _PCRE_VSPACE,
+    "NUL": [(0, 0)],
+}
 # White space of PCRE's extended mode (UTF): Pattern_White_Space.
 _PCRE_VERBOSE_SPACE = " \t\n\r\v\f\x85\u200e\u200f\u2028\u2029"
 
@@ -645,13 +657,6 @@ def _has_start_anchor(items: list) -> bool:
     return False
 
 
-def _pcre_end() -> tuple:
-    """PCRE's ``$`` (not multi-line) and ``\\Z``: the end of the input or
-    before a final ``"\\n"``, ``(?=\\n?\\z)``."""
-    newline = [(REPEAT, (0, 1, [(LITERAL, 10)], False))]
-    return (LOOKAHEAD, (False, [*newline, (AT, AT_END_STRING)]))
-
-
 def _zero_width(node: tuple) -> bool:
     """Whether *node* is an assertion: an anchor, a look-around, or a
     group or alternatives of assertions."""
@@ -670,6 +675,7 @@ def _zero_width(node: tuple) -> bool:
 _MAX_LOOKBEHIND_ALTERNATIVES = 512
 _MAX_LOOKBEHIND_LENGTH = 255
 _NOT_AT_END = (LOOKAHEAD, (True, [(AT, AT_END_STRING)]))
+_CRLF = [(LITERAL, 13), (LITERAL, 10)]
 # The start anchors a look-behind alternative may begin with.
 _LOOKBEHIND_ANCHORS = (AT_BEGINNING, AT_BEGINNING_STRING, AT_BEGINNING_LINE)
 
@@ -787,11 +793,11 @@ def _pcre_class(ch: str, unicode_classes: bool) -> tuple | None:
 # PCRE's quantifier "{m}", "{m,}", "{m,n}" or "{,n}": blanks around the
 # numbers are allowed.
 _PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\}")
-# PCRE's start-of-pattern options that do not change what matches: UTF
-# mode, the default newline (LF) and \R (Unicode), optimizations, limits.
+# PCRE's start-of-pattern options: UTF mode, UCP, the newline convention,
+# what \R matches (BSR_...), optimizations and limits.
 _PCRE_START_OPTION = _re.compile(
-    r"\(\*(?:UTF8?|UCP|LF|BSR_UNICODE|NO_AUTO_POSSESS|NO_DOTSTAR_ANCHOR|NO_JIT"
-    r"|NO_START_OPT|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=([0-9]+))\)"
+    r"\(\*(?:UTF8?|UCP|CR|LF|CRLF|ANYCRLF|ANY|NUL|BSR_UNICODE|BSR_ANYCRLF|NO_AUTO_POSSESS"
+    r"|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=([0-9]+))\)"
 )
 # PCRE's backtracking verbs "(*NAME)" / "(*NAME:arg)" ("(*:arg)" is a mark).
 _PCRE_VERB = _re.compile(r"\(\*([A-Za-z0-9_=]*)(?::([^)]*))?\)")
@@ -840,6 +846,8 @@ class _Parser:
         self._cc_blanks = False  # PCRE: a class in "(?[...])" skips blanks
         self._group_numbers: dict[int, str] = {}  # PCRE: number -> name
         self._lookaround = 0  # PCRE: depth of look-around bodies (for \K)
+        self._newline = "LF"  # PCRE's newline convention ("(*CRLF)", ...)
+        self._bsr_anycrlf = False  # PCRE's "(*BSR_ANYCRLF)": \R is \r, \n or \r\n
         # PCRE subroutine calls: the first group of each number (where its
         # content starts and the flags there), the groups being parsed, the
         # calls (number or name, position) and the groups of the first pass
@@ -887,14 +895,27 @@ class _Parser:
 
     def parse(self) -> list:
         if self._pcre:
-            # Start-of-pattern options that do not change what matches.
+            # Start-of-pattern options (the last newline convention wins).
+            newline_pos = 0
             while match := _PCRE_START_OPTION.match(self.source, self.pos):
                 limit = match.group(1)
                 if limit is not None and int(limit) > _PCRE_LIMIT_MAX:
                     raise self._error("number in (*LIMIT_...) is too big", self.pos)
-                if match.group() == "(*UCP)":
+                name = match.group()[2:-1]
+                if name == "UCP":
                     self.flags |= UCP
+                elif name in _PCRE_NEWLINES:
+                    self._newline, newline_pos = name, self.pos
+                elif name.startswith("BSR_"):
+                    self._bsr_anycrlf = name == "BSR_ANYCRLF"
                 self.pos = match.end()
+            if self.flags & SEARCH and self._newline in ("CRLF", "ANYCRLF", "ANY"):
+                # A search does not start a match between "\r" and "\n"
+                # unless the pattern names one of them (PCRE2_HASCRORLF),
+                # which is not modelled.
+                raise self._error(
+                    f"newline (*{self._newline}) is not supported in a search", newline_pos
+                )
         result = self._regex()
         if not self._at_end:
             raise self._error("unbalanced parenthesis")
@@ -1096,10 +1117,15 @@ class _Parser:
             ):
                 self._advance()
             elif ch == "#":
-                while not self._at_end and self._peek() != "\n":
-                    self._advance()
-                if not self._at_end:
-                    self._advance()  # consume '\n'
+                # The comment ends after a newline (PCRE: of its convention).
+                chars = _PCRE_NEWLINES[self._newline] if self._pcre else [(0x0A, 0x0A)]
+                while not self._at_end:
+                    if chars is None and self.source.startswith("\r\n", self.pos):
+                        self.pos += 2
+                        break
+                    code = ord(self._advance())
+                    if chars and any(lo <= code <= hi for lo, hi in chars):
+                        break
             else:
                 break
 
@@ -1313,6 +1339,8 @@ class _Parser:
             return self._char_class()
         if ch == ".":
             self._advance()
+            if self._newline != "LF" and not self.flags & DOTALL:
+                return self._not_newline()
             return (ANY, None)
         if ch == "^":
             self._advance()
@@ -1320,18 +1348,26 @@ class _Parser:
                 return (AT, AT_BEGINNING_LINE_ONIG)
             if self.flags & MULTILINE:
                 if self._pcre:
-                    # PCRE: not after a "\n" that ends the input.
+                    # PCRE: not after a newline that ends the input.
                     at_end = (LOOKAHEAD, (True, [(AT, AT_END_STRING)]))
                     line = [(AT, AT_BEGINNING_LINE), at_end]
+                    if self._newline != "LF":  # after a newline
+                        after = [(BRANCH, (None, [self._newline_char()]))]
+                        line = [(LOOKBEHIND, (False, after)), at_end]
                     return (BRANCH, (None, [[(AT, AT_BEGINNING_STRING)], line]))
                 return (AT, AT_BEGINNING_LINE)
             return (AT, AT_BEGINNING)
         if ch == "$":
             self._advance()
+            if self._newline != "LF":
+                if self.flags & MULTILINE:  # before a newline or at the end
+                    branches = [self._newline_char(), [(AT, AT_END_STRING)]]
+                    return (LOOKAHEAD, (False, [(BRANCH, (None, branches))]))
+                return self._pcre_end()
             if self.flags & (MULTILINE | ONIGURUMA):
                 return (AT, AT_END_LINE)
             if self._pcre:
-                return _pcre_end()
+                return self._pcre_end()
             return (AT, AT_END)
         if ch == "\\":
             return self._escape()
@@ -2061,6 +2097,33 @@ class _Parser:
             return 0
         raise ValueError(f"unsupported flag: {ch}")
 
+    def _newline_char(self) -> list:
+        """A character that is a newline on its own (``"\\r\\n"`` with CRLF):
+        what PCRE's multi-line ``^`` looks behind and ``$`` ahead for."""
+        chars = _PCRE_NEWLINES[self._newline]
+        return _CRLF if chars is None else [(IN, [(RANGE, r) for r in chars])]
+
+    def _pcre_end(self) -> tuple:
+        """PCRE's ``$`` (not multi-line) and ``\\Z``: the end of the input or
+        before a final newline, ``(?=\\n?\\z)``."""
+        if self._newline == "LF":
+            newline = [(LITERAL, 10)]
+        elif self._newline.startswith("ANY"):  # "\r\n" or one character
+            newline = [(BRANCH, (None, [_CRLF, self._newline_char()]))]
+        else:
+            newline = self._newline_char()
+        return (LOOKAHEAD, (False, [(REPEAT, (0, 1, newline, False)), (AT, AT_END_STRING)]))
+
+    def _not_newline(self) -> tuple:
+        """PCRE's ``.`` (not dot-all) and ``\\N``: a character that does not
+        start a newline (with CRLF, a ``"\\r"`` not before ``"\\n"``)."""
+        chars = _PCRE_NEWLINES[self._newline]
+        if chars is None:
+            not_cr = [(IN, [(NEGATE, None), (LITERAL, 13)])]
+            lone_cr = [(LITERAL, 13), (LOOKAHEAD, (True, [(LITERAL, 10)]))]
+            return (BRANCH, (None, [not_cr, lone_cr]))
+        return (IN, [(NEGATE, None), *[(RANGE, r) for r in chars]])
+
     def _apply_parse_flags(self, add_flags: int, del_flags: int) -> None:
         """Apply parser-visible flags so later tokens parse under the new mode."""
         self.flags = (self.flags | add_flags) & ~del_flags
@@ -2652,17 +2715,18 @@ class _Parser:
                     )
                 return _Keep()
             if ch == "Z":
-                return _pcre_end()
+                return self._pcre_end()
             if ch == "N" and not _PCRE_CODE_POINT.match(self.source, self.pos):
                 if self._peek() == "{" and not self._pcre_bounded_quantifier_at():
                     # "\N{name}": PCRE2 knows no character names.
                     raise self._error("bad escape \\N{...} (only \\N{U+hh})", esc_pos)
-                return (IN, [(NEGATE, None), (LITERAL, 10)])  # whatever the flags
+                return self._not_newline()  # whatever the flags
             if ch == "R":
-                # A line break: "(?>\r\n|\v)", "\r\n" taken whole.
-                crlf = [(LITERAL, 13), (LITERAL, 10)]
-                vspace = (IN, [(RANGE, r) for r in _PCRE_VSPACE])
-                branches = [crlf, [(LOOKAHEAD, (True, crlf)), vspace]]
+                # A line break: "(?>\r\n|\v)" ("(?>\r\n|\r|\n)" with
+                # BSR_ANYCRLF), "\r\n" taken whole.
+                breaks = [(0x0A, 0x0A), (0x0D, 0x0D)] if self._bsr_anycrlf else _PCRE_VSPACE
+                vspace = (IN, [(RANGE, r) for r in breaks])
+                branches = [_CRLF, [(LOOKAHEAD, (True, _CRLF)), vspace]]
                 return (BRANCH, (None, branches))
 
         if self._onig:
