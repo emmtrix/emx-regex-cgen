@@ -280,6 +280,9 @@ CASES = [
     ("(?J)(?<a>x)(?<a>y)", "", "xy", True),
     ("(?n)(a)", "", "a", True),
     ("(?^n)(a)", "", "a", True),
+    ("(?x)(?-xx)a b", "", "a b", True),
+    ("(?x)(?-xx)a b", "", "ab", False),
+    ("(?i-)a", "", "A", True),
 ]
 
 

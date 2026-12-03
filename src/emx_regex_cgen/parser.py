@@ -1288,8 +1288,9 @@ class _Parser:
             saw_any = True
             saw_removed = saw_removed or removing
             flag = self._flag_bit(ch)
-            if self._pcre and ch == "x" and self._peek() == "x":
-                # "(?xx)" also skips blanks inside character classes.
+            if self._pcre and ch == "x" and self._peek() == "x" and not removing:
+                # "(?xx)" also skips blanks inside character classes
+                # ("(?-xx)" unsets both, as "(?-x)" does here).
                 raise self._error("flag xx is not supported", self.pos - 1)
             if removing:
                 del_flags |= flag
@@ -1299,7 +1300,8 @@ class _Parser:
                 del_flags &= ~flag
         if not saw_any:
             raise self._error("missing flag", self.pos)
-        if removing and not saw_removed:
+        if removing and not saw_removed and not self._pcre:
+            # PCRE takes a trailing "-": "(?i-)" is "(?i)".
             raise self._error("bad inline flags: nothing after -", self.pos)
         return add_flags, del_flags
 
