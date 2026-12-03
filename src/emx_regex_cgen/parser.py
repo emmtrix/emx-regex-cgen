@@ -722,6 +722,9 @@ def _negated_assertions(items: list) -> list | None:
         if op is AT:
             look = LOOKAHEAD if val in _LOOKAHEAD_ANCHORS else LOOKBEHIND
             negated = [(look, (True, [node]))]
+        elif op is LOOKBEHIND and val[1][0][0] is AT:
+            # "(?<!A)" of an anchor A (only the negated form exists).
+            negated = [val[1][0]] if val[0] else [(LOOKBEHIND, (True, val[1]))]
         elif op in (LOOKAHEAD, LOOKBEHIND):
             negated = [(op, (not val[0], val[1]))]
         elif op is FLAGS:

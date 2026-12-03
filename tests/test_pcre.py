@@ -417,6 +417,11 @@ CASES = [
     ("(?(?=^)|^)b", "", "b", True),
     ("(?=\\ba)\\w+", "", "ab", True),
     ("(?!\\ba)\\w+", "", "ab", False),
+    ("(?!(?<!^)a)a", "", "a", True),
+    ("b(?!(?<!^)a)a", "", "ba", False),
+    ("(?!(?<!\\b)a)\\wa", "", "xa", True),
+    ("(?!(?!^)a)a", "", "a", True),
+    ("b(?!(?!^)a)a", "", "ba", False),
     # Newline conventions: what ".", "\N", "^", "$" and "\Z" see as a newline.
     ("(*CR)a.b", "", "a\rb", False),
     ("(*CR)a.b", "", "a\nb", True),
