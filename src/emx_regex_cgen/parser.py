@@ -886,7 +886,8 @@ _PCRE_BRACES = _re.compile(r"\{[ \t]*([0-9]*)[ \t]*(?:(,)[ \t]*([0-9]*)[ \t]*)?\
 # what \R matches (BSR_...), optimizations and limits.
 _PCRE_START_OPTION = _re.compile(
     r"\(\*(?:UTF8?|UCP|CR|LF|CRLF|ANYCRLF|ANY|NUL|BSR_UNICODE|BSR_ANYCRLF|NO_AUTO_POSSESS"
-    r"|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=([0-9]+))\)"
+    r"|NO_DOTSTAR_ANCHOR|NO_JIT|NO_START_OPT|NOTEMPTY|NOTEMPTY_ATSTART"
+    r"|LIMIT_(?:HEAP|MATCH|DEPTH|RECURSION)=([0-9]+))\)"
 )
 # PCRE's backtracking verbs "(*NAME)" / "(*NAME:arg)" ("(*:arg)" is a mark).
 _PCRE_VERB = _re.compile(r"\(\*([A-Za-z0-9_=]*)(?::([^)]*))?\)")
@@ -937,6 +938,8 @@ class _Parser:
         self._lookaround = 0  # PCRE: depth of look-around bodies (for \K)
         self._newline = "LF"  # PCRE's newline convention ("(*CRLF)", ...)
         self._bsr_anycrlf = False  # PCRE's "(*BSR_ANYCRLF)": \R is \r, \n or \r\n
+        # PCRE's "(*NOTEMPTY)" / "(*NOTEMPTY_ATSTART)": its name, or None.
+        self._not_empty: str | None = None
         # PCRE subroutine calls: the first group of each number (where its
         # content starts and the flags there), the groups being parsed, the
         # calls (number or name, position) and the groups of the first pass
@@ -997,6 +1000,11 @@ class _Parser:
                     self._newline, newline_pos = name, self.pos
                 elif name.startswith("BSR_"):
                     self._bsr_anycrlf = name == "BSR_ANYCRLF"
+                elif name.startswith("NOTEMPTY"):
+                    if self.flags & SEARCH:
+                        raise self._error(f"(*{name}) is not supported in a search")
+                    if self._not_empty != "NOTEMPTY":  # the stricter one stays
+                        self._not_empty = name
                 self.pos = match.end()
             if self.flags & SEARCH and self._newline in ("CRLF", "ANYCRLF", "ANY"):
                 # A search does not start a match between "\r" and "\n"
@@ -1018,6 +1026,12 @@ class _Parser:
             result = self._resolve_backrefs(result)
         if self._marks:
             result = self._resolve_conditions(result)
+        if self._not_empty:
+            # A full match is empty only for the empty input ("\K" is
+            # refused with (*NOTEMPTY); (*NOTEMPTY_ATSTART) allows an empty
+            # match after the start).
+            anything = (FLAGS, (DOTALL, 0, [(ANY, None)]))
+            result = [(LOOKAHEAD, (False, [anything])), *result]
         return result
 
     def _resolve_conditions(self, items: list) -> list:
@@ -2251,18 +2265,19 @@ class _Parser:
     # -- quantifiers ---------------------------------------------------------
 
     def _quantifier(self):
-        """Parse a quantifier: ``(REPEAT, min, max, lazy)``, Oniguruma's
-        ``(_POSSESSIVE, min, max, position)`` or ``None``."""
+        """Parse a quantifier: ``(REPEAT, min, max, lazy)``, a possessive
+        ``(_POSSESSIVE, min, max, position)`` (Oniguruma and PCRE) or
+        ``None``."""
         ch = self._peek()
         if ch is not None and ch in "*+?":
             pos = self.pos
             self._advance()
             lo, hi = {"*": (0, MAXREPEAT), "+": (1, MAXREPEAT), "?": (0, 1)}[ch]
-            lazy = self._lazy()
-            if (self._onig or self._pcre) and not lazy and self._peek() == "+":
-                self._advance()
+            marked = self._lazy_mark()
+            if (self._onig or self._pcre) and not marked and self._peek() == "+":
+                self._advance()  # "a++" is possessive, also under "(?U)"
                 return (_POSSESSIVE, lo, hi, pos)
-            return (REPEAT, lo, hi, lazy)
+            return (REPEAT, lo, hi, marked != bool(self.flags & UNGREEDY))
         if ch == "{":
             return self._bounded_quantifier()
         return None
@@ -2272,12 +2287,16 @@ class _Parser:
 
         ``(?U)`` swaps the meaning: quantifiers are lazy unless marked.
         """
+        return self._lazy_mark() != bool(self.flags & UNGREEDY)
+
+    def _lazy_mark(self) -> bool:
+        """Consume an optional ``?`` after a quantifier; whether there was one."""
         if self._pcre:
             self._skip_verbose()  # PCRE: "(?x)a+ ?" is "a+?"
         marked = self._peek() == "?"
         if marked:
             self._advance()
-        return marked != bool(self.flags & UNGREEDY)
+        return marked
 
     def _bounded_quantifier(self):
         """Try to parse ``{m}``, ``{m,}``, ``{m,n}``.
@@ -2352,11 +2371,11 @@ class _Parser:
         if n < m:
             raise self._error("bad repetition operator: min greater than max", self.pos)
         self.pos = match.end()
-        lazy = self._lazy()
-        if not lazy and self._peek() == "+":
+        marked = self._lazy_mark()
+        if not marked and self._peek() == "+":
             self._advance()
             return (_POSSESSIVE, m, n, match.start())
-        return (REPEAT, m, n, lazy)
+        return (REPEAT, m, n, marked != bool(self.flags & UNGREEDY))
 
     # -- character class -----------------------------------------------------
 
@@ -2695,8 +2714,8 @@ class _Parser:
             negate = negate ^ (ch == "P")
             return (UNICODE_PROPERTY, (name, negate))
 
-        if self._pcre and ch in "89":
-            return (LITERAL, ord(ch))  # "[\8]" is "8"
+        if self._pcre and ch in "89gk":
+            return (LITERAL, ord(ch))  # "[\8]" is "8", "[\g<1>]" is "[g<1>]"
         return self._punct_escape(ch, esc_pos)
 
     def _char_escape(self, ch: str, esc_pos: int, in_class: bool = False) -> int | None:
@@ -2873,6 +2892,9 @@ class _Parser:
                         "\\K is not supported in a search (it moves the start of the match)",
                         esc_pos,
                     )
+                if self._not_empty == "NOTEMPTY":
+                    # The reported match (after the last "\K") must not be empty.
+                    raise self._error("\\K is not supported with (*NOTEMPTY)", esc_pos)
                 return _Keep()
             if ch == "Z":
                 return self._pcre_end()

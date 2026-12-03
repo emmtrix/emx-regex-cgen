@@ -19,6 +19,19 @@ IDEO_SPACE = chr(0x3000)
 ARABIC_THREE = chr(0x663)  # a Unicode digit, not a quantifier count
 
 CASES = [
+    # "\g" and "\k" in a class are the letters; "a++" is possessive under
+    # "(?U)" too.
+    ("[\\g<1>]", "", "<", True),
+    ("[\\g<1>]", "", "g", True),
+    ("[\\g<1>]", "", "\\", False),
+    ("[\\ka]", "", "k", True),
+    ("[\\ka]", "", "x", False),
+    ("x(?U)a++b", "", "xaab", True),
+    ("(?U)a++a", "", "aa", False),
+    ("(?U)a+?a", "", "aa", True),
+    ("(?U)a?+a", "", "a", False),
+    ("(?U)xa{1,3}+a", "", "xaaa", False),
+    ("(?U)(?x)a+ +a", "", "aa", False),
     # $ (not multi-line): the end of the input, or before a final "\n".
     ("a$", "", "a", True),
     ("a$\\n", "", "a\n", True),
@@ -422,6 +435,15 @@ CASES = [
     ("(?!(?<!\\b)a)\\wa", "", "xa", True),
     ("(?!(?!^)a)a", "", "a", True),
     ("b(?!(?!^)a)a", "", "ba", False),
+    # (*NOTEMPTY) and (*NOTEMPTY_ATSTART): a full match of the empty input
+    # is the only empty one.
+    ("(*NOTEMPTY)a*?b*?", "", "", False),
+    ("(*NOTEMPTY)a*?b*?", "", "ab", True),
+    ("(*NOTEMPTY_ATSTART)a*", "", "", False),
+    ("(*NOTEMPTY_ATSTART)a*", "", "aa", True),
+    ("(*NOTEMPTY_ATSTART)a\\K", "", "a", True),
+    ("(*UTF)(*NOTEMPTY)", "", "", False),
+    ("(*NOTEMPTY)(?=a)a*", "", "a", True),
     # Newline conventions: what ".", "\N", "^", "$" and "\Z" see as a newline.
     ("(*CR)a.b", "", "a\rb", False),
     ("(*CR)a.b", "", "a\nb", True),
@@ -827,6 +849,22 @@ def test_crlf_newline_in_search(newline: str) -> None:
     with pytest.raises(PatternError, match=f"newline \\(\\*{newline}\\) is not supported"):
         generate(f"(*{newline})a", syntax="pcre", scan=True)
     generate(f"(*{newline})(*LF)a", syntax="pcre", scan=True)  # the last one wins
+
+
+@pytest.mark.parametrize("option", ["NOTEMPTY", "NOTEMPTY_ATSTART"])
+def test_not_empty_in_search(option: str) -> None:
+    """A search with (*NOTEMPTY) skips empty matches (not modelled)."""
+    with pytest.raises(PatternError, match=f"\\(\\*{option}\\) is not supported in a search"):
+        generate(f"(*{option})a*", syntax="pcre", scan=True)
+
+
+def test_keep_with_not_empty() -> None:
+    """With (*NOTEMPTY) the part after the last ``\\K`` must not be empty."""
+    with pytest.raises(PatternError, match="\\\\K is not supported with \\(\\*NOTEMPTY\\)"):
+        generate("(*NOTEMPTY)a\\K", syntax="pcre")
+    for pattern in ("(*NOTEMPTY)(*NOTEMPTY_ATSTART)a\\K", "(*NOTEMPTY_ATSTART)(*NOTEMPTY)a\\K"):
+        with pytest.raises(PatternError, match="is not supported with"):
+            generate(pattern, syntax="pcre")
 
 
 def test_group_condition_after_reordered_repeat_in_search() -> None:
