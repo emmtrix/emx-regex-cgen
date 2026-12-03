@@ -60,6 +60,7 @@ from .parser import (
     DOTALL,
     FLAGS,
     FOLD_SEQUENCES,
+    FULL_FOLD,
     GRAPHEME,
     IGNORECASE,
     IN,
@@ -74,6 +75,7 @@ from .parser import (
     RANGE,
     REPEAT,
     SEARCH,
+    SYMMETRIC,
     UNICODE_CLASSES,
     UNICODE_PROPERTY,
     VERBOSE,
@@ -1386,6 +1388,9 @@ class NFABuilder:
         """
         if fold is None:
             fold = self.case_insensitive
+        if items and items[0] == (FULL_FOLD, SYMMETRIC):  # PCRE's "(?[A ^ B])"
+            a, b = (self._class_intervals(node[1], fold) for node in items[1:])
+            return _intersect(_normalize(a + b), _complement(_intersect(a, b)))
         negate = False
         acc: list[tuple[int, int]] = []
         for op, value in items:
@@ -1413,10 +1418,11 @@ class NFABuilder:
                 ivs = list(_resolve_property(prop_name, self.unicode_version))
             elif op == IN:
                 if not self.onig_fold:
-                    # Nested class (POSIX [:name:], PCRE's \s / \h / \v); folds
-                    # and negates itself.  PCRE folds these within ASCII; a
-                    # nested class of literals would need the full fold.
-                    acc.extend(self._class_intervals(value, ascii_fold=self.pcre_props))
+                    # Nested class (POSIX [:name:], PCRE's \s / \h / \v, an
+                    # operand of "(?[...])"); folds and negates itself.  PCRE
+                    # folds the first ones within ASCII, the last in full.
+                    ascii_nested = self.pcre_props and (FULL_FOLD, None) not in value
+                    acc.extend(self._class_intervals(value, ascii_fold=ascii_nested))
                     continue
                 # Oniguruma folds the whole class once: a nested class
                 # ("[a[^x]]", "&&") is resolved unfolded, then folded here.

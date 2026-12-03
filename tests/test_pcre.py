@@ -475,6 +475,24 @@ CASES = [
     ("\\X++", "", "ab", True),
     ("\\X*+.", "", "ab", False),
     ("(?>\\X{2})c", "", "a\u0301bc", True),
+    # Extended classes: & binds tighter, the others go left to right.
+    ("(?[ [\\d] + \\n & [\\n\\t] ])", "", "5", True),
+    ("(?[ [\\d] + \\n & [\\n\\t] ])", "", "\t", False),
+    ("(?[ [\\d] - [2] + [2] ])", "", "2", True),
+    ("(?[ [\\d] - ([2] + [2]) ])", "", "2", False),
+    ("(?[ [AC] ^ [BC] ])", "", "B", True),
+    ("(?[ [AC] ^ [BC] ])", "", "C", False),
+    ("(?[ !\\n & [^\\n\\t] ])", "", "a", True),
+    ("(?[ \\p{L} - \\p{Lu} ])", "", "A", False),
+    ("^(?[ [ab] ])+c$", "", "abac", True),
+    # Blanks are skipped inside its bracket classes too.
+    ("(?[ [a - c] ])", "", "b", True),
+    ("(?[ [a b] ])", "", " ", False),
+    ("(?[ [ ^a] ])", "", "b", True),
+    # (?i) folds each operand first; a POSIX class within ASCII.
+    ("(?i)(?[ ![k] ])", "", "\u212a", False),
+    ("(?i)(?[ [\\x{212a}] ])", "", "k", True),
+    ("(?i)(?[ [:upper:] ])", "", "\u212a", False),
 ]
 
 # \X after a character that may be a regional indicator: the byte
@@ -645,6 +663,11 @@ def test_unicode_classes(tmp_path) -> None:
         ("(*UCP)\\b+a", "quantifier does not follow a repeatable item"),
         ("(*UCP)\\B{2}a", "quantifier does not follow a repeatable item"),
         ("(?xx)[a b]", "flag xx is not supported"),
+        ("(?[ a ])", "bad operand in extended class"),
+        ("(?[ \\Qa\\E ])", "bad operand in extended class"),
+        ("(?[ \\d\\d ])", "missing terminating \\]\\) of extended class"),
+        ("(?[ [a] ]", "missing terminating \\]\\) of extended class"),
+        ("(?[ (\\n ])", "missing \\) in extended class"),
     ],
 )
 def test_pattern_errors(pattern: str, message: str) -> None:
@@ -659,6 +682,14 @@ def test_pattern_errors(pattern: str, message: str) -> None:
 def test_long_lookbehind_needs_whole_match(pattern: str, scan: bool) -> None:
     with pytest.raises(ValueError, match="only supported in a whole match, outside look-aheads"):
         generate(pattern, syntax="pcre", scan=scan)
+
+
+def test_extended_class_symmetric_chain(tmp_path) -> None:
+    """A chain of "^" is resolved once per operand, not twice per link."""
+    pattern = "(?[ " + " ^ ".join(f"[{c}]" for c in "abcdefghijklmnopqrstuvwxyzabcd") + " ])"
+    exe = build_matcher(pattern, tmp_path, syntax="pcre")
+    assert run_matcher(exe, "e", tmp_path)  # odd count: e appears once
+    assert not run_matcher(exe, "a", tmp_path)  # even count: a appears twice
 
 
 def test_keep_in_search() -> None:
