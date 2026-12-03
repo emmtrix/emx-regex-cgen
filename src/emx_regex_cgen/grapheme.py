@@ -7,8 +7,7 @@ from __future__ import annotations
 
 from functools import cache
 
-from .intervals import _normalize, _remove_surrogates
-from .parser import (
+from .ast_nodes import (
     ANY,
     BRANCH,
     DOTALL,
@@ -20,6 +19,7 @@ from .parser import (
     REPEAT,
     REPEATED,
 )
+from .intervals import _normalize, _remove_surrogates
 from .unicode_data import pcre_grapheme_breaks
 
 # PCRE2's grapheme break table (pcre2_ucd.c, without GB9c): the Grapheme_

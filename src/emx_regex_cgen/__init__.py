@@ -8,9 +8,9 @@ With ``scan=True`` the DFA instead searches text for the matches a
 backtracking engine reports (as Hugging Face tokenizers split text).
 """
 
+from .ast_nodes import PatternError
 from .codegen import generate
 from .compiler import DFAStateLimitExceeded, SizeLimitExceeded
-from .parser import PatternError
 from .result import GeneratedCode
 
 __all__ = [
