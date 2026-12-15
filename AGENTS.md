@@ -10,7 +10,9 @@ portable, static C code that performs a fullmatch, or (scan mode) a
 leftmost-first search as Hugging Face tokenizers need it.  Patterns use
 re2 syntax, with `syntax="oniguruma"` the Oniguruma (Ruby) syntax of
 Hugging Face tokenizers, or with `syntax="pcre"` PCRE2's syntax; the
-parser switches on its `ONIGURUMA` / `PCRE` flag bit.
+parser switches on its `ONIGURUMA` / `PCRE` flag bit.  PCRE2 compile
+options (`pcre_options`: `alt_bsux`, `allow_empty_class`) are flag bits
+too (`ALT_BSUX`, `ALLOW_EMPTY_CLASS`), kept apart from the inline flags.
 
 ## Architecture
 

@@ -22,6 +22,8 @@ from .ast_nodes import (
     _NEGATED_BOUNDARY,
     _ONIG_LATIN1_WORD,
     _POSSESSIVE,
+    ALLOW_EMPTY_CLASS,
+    ALT_BSUX,
     ANY,
     ASCII_D,
     ASCII_P,
@@ -330,6 +332,9 @@ class _Parser:
         self.source = source
         self.pos = 0
         self.flags = flags
+        # PCRE2 compile options (not inline flags: "(?^)" keeps them).
+        self._alt_bsux = bool(flags & ALT_BSUX)
+        self._allow_empty_class = bool(flags & ALLOW_EMPTY_CLASS)
         # Capture groups by number: their node and whether (?i) was on.
         self._captures: dict[int, tuple[tuple, bool]] = {}
         self._ncaptures = 0
@@ -340,6 +345,7 @@ class _Parser:
         self._first_nodes: dict[int, tuple] = {}
         self._cc_quoted = False  # PCRE: inside "\Q...\E" in a class
         self._cc_blanks = False  # PCRE: a class in "(?[...])" skips blanks
+        self._xclass = False  # PCRE: parsing a class in "(?[...])"
         self._group_numbers: dict[int, str] = {}  # PCRE: number -> name
         self._lookaround = 0  # PCRE: depth of look-around bodies (for \K)
         self._newline = "LF"  # PCRE's newline convention ("(*CRLF)", ...)
@@ -1830,8 +1836,11 @@ class _Parser:
         operands: list[list] = [[]]  # the operands of "&&"
         items: list = operands[0]
 
-        # ``]`` immediately after ``[`` or ``[^`` is a literal.
-        if self._peek() == "]" and not self._cc_quoted:
+        # ``]`` immediately after ``[`` or ``[^`` is a literal, unless PCRE2's
+        # ALLOW_EMPTY_CLASS makes it end the class ("[]" never matches,
+        # "[^]" matches any character); not in "(?[...])".
+        empty_ok = self._allow_empty_class and not self._xclass
+        if self._peek() == "]" and not self._cc_quoted and not empty_ok:
             items.append((LITERAL, ord("]")))
             self._advance()
 
@@ -1998,11 +2007,11 @@ class _Parser:
         if ch == "[" and (posix := self._posix_match()):
             return (IN, [(FULL_FOLD, None), self._posix_class(posix)])
         if ch == "[":
-            self._cc_blanks = True
+            self._cc_blanks = self._xclass = True
             try:
                 node = self._char_class()
             finally:
-                self._cc_blanks = False
+                self._cc_blanks = self._xclass = False
             if node[0] is IN:
                 return (IN, [*node[1], (FULL_FOLD, None)])
             return (IN, [(FULL_FOLD, None), node])
@@ -2144,6 +2153,17 @@ class _Parser:
                 raise self._error(f"bad escape \\N{{U+{digits}}}", esc_pos)
             self.pos = end + 1
             return int(digits, 16)
+        if self._alt_bsux and ch in "uUx":
+            # PCRE2's ALT_BSUX: "\uhhhh" and "\xhh" take exactly four / two
+            # hex digits; otherwise "\u", "\U" and "\x" are the letters.
+            n = {"u": 4, "x": 2}.get(ch, 0)
+            digits = self.source[self.pos : self.pos + n]
+            if n and len(digits) == n and _is_hex(digits):
+                if not self._code_point_ok(int(digits, 16)):
+                    raise self._error(f"bad escape \\{ch}{digits}", esc_pos)
+                self.pos += n
+                return int(digits, 16)
+            return ord(ch)
         octal = "1" <= ch <= "7" and (self._octal_follows() or (self._pcre and in_class))
         if ch == "x" or ch == "0" or octal:
             braced = ch == "x" and self._peek() == "{"

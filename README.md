@@ -127,6 +127,7 @@ generate(
     max_dfa_states=10000,
     scan=False,
     syntax="re2",
+    pcre_options=(),
     unit="auto",
     linkage="extern",
 )
@@ -153,6 +154,7 @@ Library arguments map directly to the generator settings:
 | `max_dfa_states` | `int` | `10000` | Limit for the subset construction; beyond it (or beyond the NFA's limit) `unit` `"auto"` (unless `alphabet_compression="yes"`) and `"codepoint"` build the DFA over code-point classes in UTF-8 mode (see [Code-point classes](#code-point-classes)), then `engine="auto"` falls back to bitnfa and `"dfa"` raises `DFAStateLimitExceeded`; other size limits raise `SizeLimitExceeded`, its base class. |
 | `scan` | `bool` | `False` | Generate the search function `<prefix>_find` instead of `<prefix>_match` (see [Scan mode](#scan-mode)). DFA only: `"auto"` does not fall back to bitnfa, `"bitnfa"` raises `ValueError`; it always stops early, so `early_exit=True` raises `ValueError`. |
 | `syntax` | `str` | `"re2"` | Pattern syntax: `"re2"`, `"oniguruma"` (Hugging Face tokenizers, see [Oniguruma syntax](#oniguruma-syntax)) or `"pcre"` (PCRE2, see [PCRE syntax](#pcre-syntax)). `"oniguruma"` implies `unicode_classes=True`; flag `m` raises `ValueError` with it. `"oniguruma"` and `"pcre"` raise `ValueError` with `encoding="bytes"`. |
+| `pcre_options` | iterable of `str` | `()` | PCRE2 compile options for `syntax="pcre"`, by their lower-case PCRE2 names: `"alt_bsux"` and `"allow_empty_class"` (see [PCRE compile options](#pcre-compile-options)). An unknown name or another syntax raises `ValueError`, a `str` `TypeError`. |
 
 Example with multiple options:
 
@@ -212,9 +214,9 @@ gcc -O2 -o scanner scanner.c
 ```
 usage: emx-regex-cgen [-h] [-o OUTPUT] [--emit-main] [--scan]
                       [--prefix PREFIX] [--linkage {extern,static}]
-                      [--syntax {re2,oniguruma,pcre}] [--flags FLAGS]
-                      [--encoding {utf8,bytes}] [--unicode-classes]
-                      [--max-dfa-states MAX_DFA_STATES]
+                      [--syntax {re2,oniguruma,pcre}] [--pcre-option NAME]
+                      [--flags FLAGS] [--encoding {utf8,bytes}]
+                      [--unicode-classes] [--max-dfa-states MAX_DFA_STATES]
                       [--unit {auto,byte,codepoint}]
                       [--row-dedup {auto,yes,no}]
                       [--comb-compression {auto,yes,no}]
@@ -251,6 +253,10 @@ options:
                         (PCRE2 in UTF mode: flag x is extended mode, $ also
                         matches before a final newline, \h/\v are white space,
                         ...)
+  --pcre-option NAME    PCRE2 compile option for --syntax pcre (repeatable):
+                        alt_bsux (\uhhhh/\xhh with exactly 4/2 hex digits,
+                        else the letters u/U/x) or allow_empty_class ([] never
+                        matches, [^] matches any character)
   --flags FLAGS         Regex flags: i (case-insensitive), s (dot-all), m
                         (multiline); x is extended mode with --syntax pcre,
                         else accepted and ignored (use inline (?x) for free-
@@ -704,6 +710,19 @@ starts from the re2 syntax and differs in:
   properties (`Hyphen`, `Other_Alphabetic`, `gc=`, …) raise
   `PatternError`.
 
+#### PCRE compile options
+
+`pcre_options` (`--pcre-option NAME`, repeatable) turns on PCRE2 compile
+options, by their lower-case PCRE2 names
+([syntax\_pcre\_options.c](tests/golden/syntax_pcre_options.c)):
+
+- `"alt_bsux"` (`PCRE2_ALT_BSUX`): `\uhhhh` and `\xhh` take exactly four
+  / two hex digits, also in a class; otherwise `\u`, `\U` and `\x` are
+  the letters (`\u{3}` is `uuu`, `\x{41}` is 41 `x`).
+- `"allow_empty_class"` (`PCRE2_ALLOW_EMPTY_CLASS`): a `]` right after
+  `[` or `[^` ends the class, so `[]` never matches and `[^]` matches any
+  character, `\n` too; not in `(?[…])`.
+
 ### Scan mode
 
 `generate(..., scan=True)` (`--scan`) emits
@@ -777,6 +796,7 @@ match is decided.
 | `--scan` | Leftmost-first search `regex_find` instead of a fullmatch (with `--emit-main`) | [scan.c](tests/golden/scan.c) · [codepoint](tests/golden/scan_unit_codepoint.c) · [checked look-ahead](tests/golden/scan_lookahead_checked.c) · [code-point classes](tests/golden/scan_codepoint_classes.c) · [word boundary](tests/golden/scan_word_boundary.c) · [look-behind](tests/golden/scan_lookbehind.c) · [`\G`](tests/golden/scan_search_start.c) |
 | `--syntax oniguruma` | Read the pattern as Hugging Face tokenizers' Oniguruma does | [syntax\_oniguruma.c](tests/golden/syntax_oniguruma.c) · [atomic group](tests/golden/syntax_atomic.c) · [back-reference](tests/golden/syntax_backref.c) |
 | `--syntax pcre` | Read the pattern as PCRE2 does in UTF mode | [syntax\_pcre.c](tests/golden/syntax_pcre.c) · [syntax\_possessive.c](tests/golden/syntax_possessive.c) |
+| `--pcre-option NAME` | PCRE2 compile option `alt_bsux` or `allow_empty_class` (with `--syntax pcre`) | [syntax\_pcre\_options.c](tests/golden/syntax_pcre_options.c) |
 
 ### Bit-NFA Variants
 

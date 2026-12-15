@@ -167,6 +167,7 @@ def generate_codepoint_c_code(
     early_exit: bool = False,
     unicode_classes: bool = False,
     syntax: str = "re2",
+    pcre_options: tuple[str, ...] = (),
     linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit C code for a table-driven matcher over code-point classes."""
@@ -186,7 +187,9 @@ def generate_codepoint_c_code(
 
     fields: list[tuple[str, str]] = []
     if pattern is not None:
-        fields += pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
+        fields += pattern_fields(
+            pattern, flags, encoding, unicode_classes, syntax, pcre_options
+        )
     fields += [
         ("unit", "codepoint"),
         ("row-deduplication", "yes" if tables.row_dedup else "no"),

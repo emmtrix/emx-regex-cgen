@@ -7,6 +7,8 @@ full match: ``PCRE2_ANCHORED | PCRE2_ENDANCHORED``).
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from emx_regex_cgen import PatternError, generate
@@ -885,6 +887,73 @@ def test_group_conditions_expansion_limit() -> None:
 def test_option_errors() -> None:
     with pytest.raises(ValueError, match="syntax 'pcre' requires encoding='utf8'"):
         generate("a", syntax="pcre", encoding="bytes")
+
+
+# PCRE2 compile options (generate(pcre_options=...)): PCRE2's results.
+PCRE_OPTION_CASES = [
+    # ALT_BSUX: "\uhhhh" / "\xhh" with exactly four / two hex digits,
+    # otherwise "\u", "\U" and "\x" are the letters.
+    ("alt_bsux", "\\u0041", "A", True),
+    ("alt_bsux", "\\u00e9", "\u00e9", True),
+    ("alt_bsux", "\\u004", "u004", True),
+    ("alt_bsux", "\\u{3}", "uuu", True),
+    ("alt_bsux", "\\U", "U", True),
+    ("alt_bsux", "\\x41", "A", True),
+    ("alt_bsux", "\\x4g", "x4g", True),
+    ("alt_bsux", "\\x{2}", "xx", True),
+    ("alt_bsux", "[\\u0041-\\u0043]", "B", True),
+    ("alt_bsux", "[\\u0041-\\u0043]", "D", False),
+    ("alt_bsux", "[\\x]", "x", True),
+    ("alt_bsux", "(?i)\\u0061", "A", True),
+    # ALLOW_EMPTY_CLASS: "]" right after "[" or "[^" ends the class.
+    ("allow_empty_class", "a[]", "a", False),
+    ("allow_empty_class", "[]a]", "]a", False),
+    ("allow_empty_class", "[]|b", "b", True),
+    ("allow_empty_class", "[^]", "\n", True),
+    ("allow_empty_class", "[^]", "\u00e9", True),
+    ("allow_empty_class", "[^]]", "]", False),
+    ("allow_empty_class", "[^]]", "a]", True),
+    ("allow_empty_class", "(?xx)[ ]a]", "a]", False),
+    ("allow_empty_class", "(?[ []] ])", "]", True),  # not in "(?[...])"
+]
+
+
+@pytest.mark.parametrize("engine", ["dfa", "bitnfa"])
+@pytest.mark.parametrize(("option", "pattern", "subject", "expected"), PCRE_OPTION_CASES)
+def test_pcre_options(
+    option: str, pattern: str, subject: str, expected: bool, engine: str, tmp_path
+) -> None:
+    exe = build_matcher(pattern, tmp_path, engine=engine, syntax="pcre", pcre_options=[option])
+    assert run_matcher(exe, subject, tmp_path) is expected
+
+
+def test_pcre_options_scan(tmp_path) -> None:
+    options = ["alt_bsux", "allow_empty_class"]
+    exe = _build("\\u0041[]?|[^]", tmp_path, syntax="pcre", pcre_options=options)
+    assert _matches(exe, b"xA") == [(0, 1), (1, 2)]
+
+
+def test_pcre_options_off() -> None:
+    """Without the options "\\u" is an error and "[]a]" a class."""
+    with pytest.raises(PatternError, match="bad escape"):
+        generate("\\u0041", syntax="pcre")
+    with pytest.raises(PatternError, match="bad escape"):
+        generate("\\ud800", syntax="pcre", pcre_options=["alt_bsux"])
+
+
+def test_pcre_options_metadata() -> None:
+    code = generate("[]", syntax="pcre", pcre_options=("alt_bsux", "allow_empty_class"))
+    assert re.search(r"\* pcre-options: +allow_empty_class, alt_bsux\n", code.render())
+    assert "pcre-options" not in generate("a", syntax="pcre").render()
+
+
+def test_pcre_options_errors() -> None:
+    with pytest.raises(ValueError, match="unknown option 'ucp'"):
+        generate("a", syntax="pcre", pcre_options=["ucp"])
+    with pytest.raises(TypeError, match="not a str"):
+        generate("a", syntax="pcre", pcre_options="alt_bsux")
+    with pytest.raises(ValueError, match="requires syntax='pcre'"):
+        generate("a", pcre_options=["alt_bsux"])
 
 
 def test_unknown_pcre_special() -> None:

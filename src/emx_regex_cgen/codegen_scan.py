@@ -282,6 +282,7 @@ def generate_scan_c_code(
     encoding: str = "utf8",
     unicode_classes: bool = False,
     syntax: str = "re2",
+    pcre_options: tuple[str, ...] = (),
     linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit ``bool <prefix>_find(input, len, from, *start, *end)``.
@@ -394,7 +395,9 @@ def generate_scan_c_code(
 
     fields: list[tuple[str, str]] = []
     if pattern is not None:
-        fields += pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
+        fields += pattern_fields(
+            pattern, flags, encoding, unicode_classes, syntax, pcre_options
+        )
     fields.append(("scan", "leftmost-first"))
     if cmap is not None:
         fields.append(("unit", "codepoint"))

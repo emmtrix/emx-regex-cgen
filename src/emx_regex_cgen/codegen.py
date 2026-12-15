@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Iterable
 from typing import Any, NamedTuple
 
 from .c_util import (
@@ -25,6 +26,7 @@ from .compiler import (
     SizeLimitExceeded,
     check_choice,
     check_max_dfa_states,
+    check_pcre_options,
     compile_nfa,
     compile_regex,
 )
@@ -380,6 +382,7 @@ def generate_c_code(
     early_exit: bool = False,
     unicode_classes: bool = False,
     syntax: str = "re2",
+    pcre_options: tuple[str, ...] = (),
     linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit C code for a table-driven DFA matcher."""
@@ -403,7 +406,9 @@ def generate_c_code(
 
     fields: list[tuple[str, str]] = []
     if pattern is not None:
-        fields += pattern_fields(pattern, flags, encoding, unicode_classes, syntax)
+        fields += pattern_fields(
+            pattern, flags, encoding, unicode_classes, syntax, pcre_options
+        )
     fields += [
         ("alphabet-compression", "yes" if do_alphabet else "no"),
         ("row-deduplication", "yes" if do_dedup else "no"),
@@ -451,6 +456,7 @@ def generate(
     max_dfa_states: int = MAX_DFA_STATES,
     scan: bool = False,
     syntax: str = "re2",
+    pcre_options: Iterable[str] = (),
     unit: str = "auto",
     linkage: str = "extern",
 ) -> GeneratedCode:
@@ -473,6 +479,13 @@ def generate(
     final ``"\\n"``, ``\\s`` includes VT, ``\\h`` / ``\\v`` are horizontal /
     vertical white space, ``{,n}`` is ``{0,n}``, ...; it rejects
     ``encoding="bytes"``.
+
+    *pcre_options* (``syntax="pcre"`` only) turns on PCRE2 compile options
+    by their lower-case PCRE2 names: ``"alt_bsux"`` (PCRE2_ALT_BSUX:
+    ``\\uhhhh`` and ``\\xhh`` take exactly four / two hex digits, otherwise
+    ``\\u``, ``\\U`` and ``\\x`` are the letters) and
+    ``"allow_empty_class"`` (PCRE2_ALLOW_EMPTY_CLASS: ``[]`` never matches,
+    ``[^]`` matches any character).
 
     *scan* generates a search function instead of a full match:
     ``bool <prefix>_find(input, len, from, *start, *end)`` reports the
@@ -516,6 +529,7 @@ def generate(
     check_prefix(prefix)
     check_max_dfa_states(max_dfa_states)
     check_choice("syntax", syntax, SYNTAXES)
+    pcre_options = check_pcre_options(pcre_options, syntax)
     check_choice("unit", unit, UNITS)
     check_choice("linkage", linkage, LINKAGES)
     check_choice("row_dedup", row_dedup, MODES)
@@ -556,10 +570,14 @@ def generate(
             encoding=encoding,
             unicode_classes=unicode_classes,
             syntax=syntax,
+            pcre_options=pcre_options,
             linkage=linkage,
         )
         scan_args: dict[str, Any] = dict(
-            unicode_classes=unicode_classes, max_dfa_states=max_dfa_states, syntax=syntax
+            unicode_classes=unicode_classes,
+            max_dfa_states=max_dfa_states,
+            syntax=syntax,
+            pcre_options=pcre_options,
         )
         try:
             sdfa = compile_scan(pattern, flags, encoding, **scan_args)
@@ -586,6 +604,7 @@ def generate(
             unicode_classes=unicode_classes,
             max_dfa_states=max_dfa_states,
             syntax=syntax,
+            pcre_options=pcre_options,
         )
         nfa = limit = None
         if unit != "codepoint":
@@ -620,6 +639,7 @@ def generate(
             encoding=encoding,
             unicode_classes=unicode_classes,
             syntax=syntax,
+            pcre_options=pcre_options,
             linkage=linkage,
         )
 
@@ -637,6 +657,7 @@ def generate(
         early_exit=early_exit,
         unicode_classes=unicode_classes,
         syntax=syntax,
+        pcre_options=pcre_options,
         linkage=linkage,
     )
     regex_args: dict[str, Any] = dict(
@@ -644,6 +665,7 @@ def generate(
         unicode_classes=unicode_classes,
         max_dfa_states=max_dfa_states,
         syntax=syntax,
+        pcre_options=pcre_options,
     )
     try:
         dfa = compile_regex(pattern, flags, **regex_args)
