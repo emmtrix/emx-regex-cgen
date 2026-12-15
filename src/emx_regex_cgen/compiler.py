@@ -123,11 +123,12 @@ def check_pcre_options(pcre_options: Iterable[str], syntax: str) -> tuple[str, .
     *syntax* ``"pcre"``); the names sorted, without duplicates."""
     if isinstance(pcre_options, str):
         raise TypeError("pcre_options must be a sequence of option names, not a str")
-    names = tuple(sorted(set(pcre_options)))
+    names = tuple(pcre_options)
     for name in names:
         if name not in PCRE_OPTIONS:
             allowed = ", ".join(repr(o) for o in PCRE_OPTIONS)
             raise ValueError(f"pcre_options: unknown option {name!r}; must be one of {allowed}")
+    names = tuple(sorted(set(names)))
     if names and syntax != "pcre":
         raise ValueError("pcre_options requires syntax='pcre'")
     return names

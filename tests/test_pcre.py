@@ -933,10 +933,12 @@ def test_pcre_options_scan(tmp_path) -> None:
     assert _matches(exe, b"xA") == [(0, 1), (1, 2)]
 
 
-def test_pcre_options_off() -> None:
+def test_pcre_options_off(tmp_path) -> None:
     """Without the options "\\u" is an error and "[]a]" a class."""
     with pytest.raises(PatternError, match="bad escape"):
         generate("\\u0041", syntax="pcre")
+    exe = build_matcher("[]a]", tmp_path, syntax="pcre")
+    assert run_matcher(exe, "a", tmp_path)
     with pytest.raises(PatternError, match="bad escape"):
         generate("\\ud800", syntax="pcre", pcre_options=["alt_bsux"])
 
@@ -952,6 +954,8 @@ def test_pcre_options_errors() -> None:
         generate("a", syntax="pcre", pcre_options=["ucp"])
     with pytest.raises(TypeError, match="not a str"):
         generate("a", syntax="pcre", pcre_options="alt_bsux")
+    with pytest.raises(ValueError, match="unknown option 1"):
+        generate("a", syntax="pcre", pcre_options=["alt_bsux", 1])  # ty: ignore[invalid-argument-type]
     with pytest.raises(ValueError, match="requires syntax='pcre'"):
         generate("a", pcre_options=["alt_bsux"])
 
