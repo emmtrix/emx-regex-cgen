@@ -112,16 +112,23 @@ def main_function(func_name: str) -> str:
 
 
 def pattern_fields(
-    pattern: str, flags: str, encoding: str, unicode_classes: bool, syntax: str = "re2"
+    pattern: str,
+    flags: str,
+    encoding: str,
+    unicode_classes: bool,
+    syntax: str = "re2",
+    pcre_options: tuple[str, ...] = (),
 ) -> list[tuple[str, str]]:
     """Metadata fields that describe the compiled pattern and its options.
 
-    ``syntax`` and ``unicode-classes`` appear only when not the default, so
-    output for the default options is unchanged.
+    ``syntax``, ``pcre-options`` and ``unicode-classes`` appear only when
+    not the default, so output for the default options is unchanged.
     """
     fields = [("regex", f'"{comment_text(pattern)}"')]
     if syntax != "re2":
         fields.append(("syntax", syntax))
+    if pcre_options:
+        fields.append(("pcre-options", ", ".join(pcre_options)))
     fields += [
         ("flags", f'"{comment_text(flags)}"'),
         ("encoding", encoding),

@@ -36,6 +36,7 @@ to the end of the input: a search costs O(n**3) in the worst case.
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Iterable
 
 from .compiler import (
     _BYTE_CTXS,
@@ -78,6 +79,7 @@ def compile_scan(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     syntax: str = "re2",
+    pcre_options: Iterable[str] = (),
     codepoint: bool = False,
 ) -> dict:
     """Compile *pattern* to a minimised leftmost-first scan DFA.
@@ -141,6 +143,7 @@ def compile_scan(
         max_dfa_states,
         full_match=False,
         syntax=syntax,
+        pcre_options=pcre_options,
         codepoint=codepoint,
     )
     try:

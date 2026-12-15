@@ -9,12 +9,15 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections import deque
+from collections.abc import Iterable
 from functools import cache
 from types import MappingProxyType
 from typing import Any, NamedTuple, cast
 
 from .ast_nodes import (
     _ONIG_LATIN1_WORD,
+    ALLOW_EMPTY_CLASS,
+    ALT_BSUX,
     ANY,
     AT,
     AT_BEGINNING,
@@ -110,6 +113,25 @@ ENCODINGS = ("utf8", "bytes")
 
 # Accepted pattern syntaxes.
 SYNTAXES = ("re2", "oniguruma", "pcre")
+# PCRE2 compile options ``generate(pcre_options=...)`` takes (syntax "pcre"),
+# by their pcre2test names, and the parser flag of each.
+PCRE_OPTIONS = {"allow_empty_class": ALLOW_EMPTY_CLASS, "alt_bsux": ALT_BSUX}
+
+
+def check_pcre_options(pcre_options: Iterable[str], syntax: str) -> tuple[str, ...]:
+    """Validate *pcre_options* (names of :data:`PCRE_OPTIONS`, only with
+    *syntax* ``"pcre"``); the names sorted, without duplicates."""
+    if isinstance(pcre_options, str):
+        raise TypeError("pcre_options must be a sequence of option names, not a str")
+    names = tuple(pcre_options)
+    for name in names:
+        if name not in PCRE_OPTIONS:
+            allowed = ", ".join(repr(o) for o in PCRE_OPTIONS)
+            raise ValueError(f"pcre_options: unknown option {name!r}; must be one of {allowed}")
+    names = tuple(sorted(set(names)))
+    if names and syntax != "pcre":
+        raise ValueError("pcre_options requires syntax='pcre'")
+    return names
 
 
 def check_choice(name: str, value: str, choices: tuple[str, ...]) -> None:
@@ -2229,11 +2251,13 @@ def _build_nfa(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     syntax: str = "re2",
+    pcre_options: Iterable[str] = (),
 ) -> tuple[NFABuilder, int, int]:
     """Shared front-end: parse *pattern* and build a Thompson NFA whose
     look-aheads are resolved into ordinary states."""
     builder, start, accept = parse_to_nfa(
-        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax=syntax
+        pattern, flags, encoding, unicode_classes, max_dfa_states, syntax=syntax,
+        pcre_options=pcre_options,
     )
     return _resolve_lookaheads(builder, start, accept)
 
@@ -2247,6 +2271,7 @@ def parse_to_nfa(
     *,
     full_match: bool = True,
     syntax: str = "re2",
+    pcre_options: Iterable[str] = (),
     codepoint: bool = False,
 ) -> tuple[NFABuilder, int, int]:
     """Parse *pattern* and build its Thompson NFA (look-aheads unresolved).
@@ -2258,6 +2283,7 @@ def parse_to_nfa(
     """
     check_choice("encoding", encoding, ENCODINGS)
     check_choice("syntax", syntax, SYNTAXES)
+    pcre_names = check_pcre_options(pcre_options, syntax)
     onig = syntax == "oniguruma"
     if syntax != "re2" and encoding == "bytes":
         raise ValueError(f"syntax {syntax!r} requires encoding='utf8'")
@@ -2298,6 +2324,8 @@ def parse_to_nfa(
         re_flags |= ONIGURUMA
     if syntax == "pcre":
         re_flags |= PCRE
+    for name in pcre_names:
+        re_flags |= PCRE_OPTIONS[name]
     if not full_match:
         re_flags |= SEARCH
 
@@ -2348,6 +2376,7 @@ def compile_regex(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     syntax: str = "re2",
+    pcre_options: Iterable[str] = (),
     codepoint: bool = False,
 ) -> dict:
     """Compile *pattern* to a minimised, renumbered DFA.
@@ -2376,6 +2405,9 @@ def compile_regex(
         tokenizers (Ruby syntax).  It implies *unicode_classes*, gives
         ``\\w`` its Unicode meaning, makes ``^``/``$`` line anchors, and
         rejects flag ``m`` and ``encoding="bytes"``.
+    pcre_options:
+        PCRE2 compile options of syntax ``"pcre"``: see
+        :func:`~emx_regex_cgen.generate`.
     codepoint:
         Build the DFA over code-point classes (:class:`_Atoms`, in
         ``"atoms"``) instead of bytes.
@@ -2383,7 +2415,7 @@ def compile_regex(
     check_max_dfa_states(max_dfa_states)
     builder, start, accept = parse_to_nfa(
         pattern, flags, encoding, unicode_classes, max_dfa_states, syntax=syntax,
-        codepoint=codepoint,
+        pcre_options=pcre_options, codepoint=codepoint,
     )
     atoms = builder.atoms
     builder, start, accept = _resolve_lookaheads(builder, start, accept)
@@ -2657,6 +2689,7 @@ def compile_nfa(
     unicode_classes: bool = False,
     max_dfa_states: int = MAX_DFA_STATES,
     syntax: str = "re2",
+    pcre_options: Iterable[str] = (),
     codepoint: bool = False,
 ) -> dict:
     """Compile *pattern* to NFA data for bit-parallel simulation.
@@ -2682,7 +2715,7 @@ def compile_nfa(
     check_max_dfa_states(max_dfa_states)
     builder, start, accept = parse_to_nfa(
         pattern, flags, encoding, unicode_classes, max_dfa_states, syntax=syntax,
-        codepoint=codepoint,
+        pcre_options=pcre_options, codepoint=codepoint,
     )
     atoms = builder.atoms
     builder, start, accept = _resolve_lookaheads(builder, start, accept)

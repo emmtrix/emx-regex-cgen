@@ -49,6 +49,13 @@ CASELESS_RESTRICT = 65536
 # PCRE's "(?xx)" (PCRE2_EXTENDED_MORE; parser only): VERBOSE, and a
 # character class skips unescaped spaces and tabs.
 VERBOSE_MORE = 131072
+# PCRE2's compile options (``generate(pcre_options=...)``; parser only).
+# PCRE2_ALT_BSUX: "\uhhhh" (exactly four hex digits) and "\xhh" (exactly
+# two) are code points, else "\u" and "\x" are the letters; "\U" is "U".
+ALT_BSUX = 262144
+# PCRE2_ALLOW_EMPTY_CLASS: "]" right after "[" or "[^" ends the class, so
+# "[]" never matches and "[^]" matches any character.
+ALLOW_EMPTY_CLASS = 524288
 
 
 class PatternError(_re.error):

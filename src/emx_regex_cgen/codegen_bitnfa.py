@@ -109,6 +109,7 @@ def _metadata(
     encoding: str,
     unicode_classes: bool,
     syntax: str,
+    pcre_options: tuple[str, ...],
     engine: str,
     reader: _Reader,
 ) -> list[str]:
@@ -116,7 +117,9 @@ def _metadata(
     if pattern is None:
         return metadata_comment(fields)
     return metadata_comment(
-        pattern_fields(pattern, flags, encoding, unicode_classes, syntax) + fields
+        pattern_fields(
+            pattern, flags, encoding, unicode_classes, syntax, pcre_options
+        ) + fields
     )
 
 
@@ -132,6 +135,7 @@ def _emit_single_word(
     encoding: str,
     unicode_classes: bool,
     syntax: str,
+    pcre_options: tuple[str, ...],
     linkage: str,
 ) -> GeneratedCode:
     initial = nfa["initial"]
@@ -164,7 +168,8 @@ def _emit_single_word(
     globals_str = "\n".join(global_lines)
 
     match_lines = _metadata(
-        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa ({state_t})", reader
+        pattern, flags, encoding, unicode_classes, syntax, pcre_options,
+        f"bitnfa ({state_t})", reader,
     )
 
     func_name = f"{prefix}_match"
@@ -205,6 +210,7 @@ def _emit_array_variant(
     encoding: str,
     unicode_classes: bool,
     syntax: str,
+    pcre_options: tuple[str, ...],
     linkage: str,
 ) -> GeneratedCode:
     initial = nfa["initial"]
@@ -244,8 +250,8 @@ def _emit_array_variant(
     globals_str = "\n".join(global_lines)
 
     match_lines = _metadata(
-        pattern, flags, encoding, unicode_classes, syntax, f"bitnfa (uint32_t[{num_words}])",
-        reader,
+        pattern, flags, encoding, unicode_classes, syntax, pcre_options,
+        f"bitnfa (uint32_t[{num_words}])", reader,
     )
 
     func_name = f"{prefix}_match"
@@ -322,6 +328,7 @@ def generate_bitnfa_c_code(
     encoding: str = "utf8",
     unicode_classes: bool = False,
     syntax: str = "re2",
+    pcre_options: tuple[str, ...] = (),
     linkage: str = "extern",
 ) -> GeneratedCode:
     """Emit C code for a bit-parallel NFA matcher; over code-point classes
@@ -347,6 +354,7 @@ def generate_bitnfa_c_code(
             encoding=encoding,
             unicode_classes=unicode_classes,
             syntax=syntax,
+            pcre_options=pcre_options,
             linkage=linkage,
         )
 
@@ -361,5 +369,6 @@ def generate_bitnfa_c_code(
         encoding=encoding,
         unicode_classes=unicode_classes,
         syntax=syntax,
+        pcre_options=pcre_options,
         linkage=linkage,
     )

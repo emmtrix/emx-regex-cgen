@@ -7,6 +7,7 @@ import inspect
 import sys
 
 from .codegen import ENCODINGS, ENGINES, LINKAGES, MODES, SYNTAXES, UNITS, generate
+from .compiler import PCRE_OPTIONS
 
 # Option defaults come from generate() so the two cannot drift apart.
 _DEFAULTS = {
@@ -73,6 +74,17 @@ def main(argv: list[str] | None = None) -> None:
         "^/$ match at lines, (?m) is dot-all, \\h is a hex digit, ...; implies "
         "--unicode-classes) or pcre (PCRE2 in UTF mode: flag x is extended mode, "
         "$ also matches before a final newline, \\h/\\v are white space, ...)",
+    )
+    parser.add_argument(
+        "--pcre-option",
+        dest="pcre_options",
+        action="append",
+        choices=sorted(PCRE_OPTIONS),
+        default=[],
+        metavar="NAME",
+        help="PCRE2 compile option for --syntax pcre (repeatable): alt_bsux "
+        "(\\uhhhh/\\xhh with exactly 4/2 hex digits, else the letters u/U/x) "
+        "or allow_empty_class ([] never matches, [^] matches any character)",
     )
     parser.add_argument(
         "--flags",
@@ -194,6 +206,7 @@ def main(argv: list[str] | None = None) -> None:
             max_dfa_states=args.max_dfa_states,
             scan=args.scan,
             syntax=args.syntax,
+            pcre_options=args.pcre_options,
             unit=args.unit,
             linkage=args.linkage,
         )

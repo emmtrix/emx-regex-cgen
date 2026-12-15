@@ -49,6 +49,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
 from emx_regex_cgen import SizeLimitExceeded, generate  # noqa: E402
+from emx_regex_cgen.compiler import PCRE_OPTIONS  # noqa: E402
 from emx_regex_cgen.parser import _PCRE_START_OPTION  # noqa: E402
 from tests.suites import CODEGEN_SUITES, format_exception  # noqa: E402
 
@@ -144,11 +145,20 @@ def _pattern(case: dict) -> str:
     return pattern
 
 
+def _options(case: dict, options: dict) -> dict:
+    """The suite's *options* plus the case's PCRE2 options that
+    ``generate(pcre_options=...)`` takes."""
+    names = [o for o in case.get("pcre2_options", ()) if o in PCRE_OPTIONS]
+    return {**options, "pcre_options": names} if names else options
+
+
 def _check_engine(case: dict, options: dict, engine: str, unit: str, tmp: Path) -> str | None:
     """The problem of one engine on a full-match *case*, or ``None``."""
     flags = "".join(c for c in case.get("flags", "") if c in "imsx")
     try:
-        code = generate(_pattern(case), flags=flags, engine=engine, unit=unit, **options)
+        code = generate(
+            _pattern(case), flags=flags, engine=engine, unit=unit, **_options(case, options)
+        )
     except Exception as exc:  # noqa: BLE001 - every failure is a status
         if unit == "codepoint" and "well-formed UTF-8" in str(exc):
             return None  # \C: the codepoint unit does not apply
@@ -227,7 +237,7 @@ def check_fullmatch(job: tuple[list[dict], dict]) -> list[str]:
             try:
                 code = generate(
                     _pattern(case), flags=flags, engine=engine, unit=unit,
-                    prefix=f"m{len(entries)}", **options,
+                    prefix=f"m{len(entries)}", **_options(case, options),
                 )
             except Exception as exc:  # noqa: BLE001 - every failure is a status
                 if not (unit == "codepoint" and "well-formed UTF-8" in str(exc)):
